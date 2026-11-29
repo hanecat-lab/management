@@ -405,20 +405,39 @@ const rim = new THREE.Mesh(new THREE.TorusGeometry((RIM_IN + RIM_OUT) / 2, WALL 
 // ---- 底の板・穴・ふた・渦 ----
 const plate = new THREE.Mesh(new THREE.CircleGeometry(PLATE_R, 48), new THREE.MeshPhysicalMaterial({ color: '#efe6ff', roughness: 0.35, clearcoat: 0.6 }));
 plate.rotation.x = -PI / 2; plate.position.y = 0.002; scene.add(plate);
-const hole = new THREE.Mesh(new THREE.CircleGeometry(HOLE_R, 40), new THREE.MeshBasicMaterial({ color: '#3b2d57' }));
-hole.rotation.x = -PI / 2; hole.position.y = 0.006; scene.add(hole);
-const lid = new THREE.Group(); lid.position.y = 0.035; scene.add(lid);
+
+// ---- 吸い込み容器（うつわの手前に置く、底に穴のある透明なすり鉢。穴には水色の渦）----
+const FX = 0.55, FZ = 3.55, F_HR = 0.3, F_RT = 1.3, F_YB = FLOOR_Y + 0.52, F_H = 1.0;
+const fProf = rho => F_YB + F_H * Math.pow(clamp((rho - F_HR) / (F_RT - F_HR), 0, 1), 1.5);
+const fSlope = rho => F_H * 1.5 * Math.sqrt(clamp((rho - F_HR) / (F_RT - F_HR), 0, 1)) / (F_RT - F_HR);
+const funnel = new THREE.Group(); funnel.position.set(FX, 0, FZ); scene.add(funnel);
+const fPts = (off, rMax) => { const a = []; for (let i = 0; i <= 24; i++) { const rho = F_HR + (rMax - F_HR) * i / 24; a.push(new THREE.Vector2(rho, fProf(rho) + off)); } return a; };
 {
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(HOLE_R + 0.05, HOLE_R + 0.05, 0.05, 40), PINK); lid.add(disc);
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), new THREE.MeshPhysicalMaterial({ color: '#fff3a8', roughness: 0.2, clearcoat: 1 })); knob.scale.y = 0.7; knob.position.y = 0.05; lid.add(knob);
+  const fs = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(90,150,200,0.38)'], [0.6, 'rgba(90,150,200,0.16)'], [1, 'rgba(90,150,200,0)']]), transparent: true, depthWrite: false }));
+  fs.rotation.x = -PI / 2; fs.position.y = FLOOR_Y + 0.004; funnel.add(fs);
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(F_HR + 0.1, 0.62, F_YB - FLOOR_Y, 32), PINK); st.position.y = (F_YB + FLOOR_Y) / 2; funnel.add(st);
+  const fg = new THREE.Mesh(new THREE.LatheGeometry(fPts(0, F_RT), 48), bowlMat.clone()); fg.material.uniforms.uTint.value = new THREE.Color('#d2f3ff'); fg.renderOrder = 3; funnel.add(fg);
+  const fr = new THREE.Mesh(new THREE.TorusGeometry(F_RT, 0.06, 10, 48), rimMat); fr.rotation.x = PI / 2; fr.position.y = F_YB + F_H; funnel.add(fr);
+  const hr = new THREE.Mesh(new THREE.TorusGeometry(F_HR, 0.045, 8, 32), new THREE.MeshPhysicalMaterial({ color: '#9fe6ff', roughness: 0.2, clearcoat: 1, transparent: true, opacity: 0.9 })); hr.rotation.x = PI / 2; hr.position.y = F_YB; funnel.add(hr);
 }
-const swirlTex = canvasTex(256, 256, (g, w, h) => {
-  g.translate(w / 2, h / 2); g.lineCap = 'round';
-  for (let k = 0; k < 3; k++) { g.beginPath(); for (let i = 0; i <= 90; i++) { const a = i * 0.12 + k * TAU / 3, r = 6 + i * 1.2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 7; g.stroke(); }
+const holeIn = new THREE.Mesh(new THREE.CircleGeometry(F_HR, 32), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(255,255,255,0.95)'], [0.25, 'rgba(120,215,250,0.95)'], [0.7, 'rgba(70,185,240,0.9)'], [1, 'rgba(140,220,255,0.75)']]), transparent: true, depthWrite: false }));
+holeIn.rotation.x = -PI / 2; holeIn.position.y = F_YB + 0.003; holeIn.renderOrder = 2; funnel.add(holeIn);
+// 渦: すり鉢の内側に沿う、透明感のある水色の渦巻き（テクスチャを回して流れを見せる）
+const vortTex = canvasTex(256, 128, (g, w, h) => {
+  const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, 'rgba(170,232,255,0.05)'); l.addColorStop(0.6, 'rgba(120,214,252,0.32)'); l.addColorStop(1, 'rgba(70,190,245,0.6)');
+  g.fillStyle = l; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+  for (let k = 0; k < 4; k++) for (const sh of [-w, 0, w]) {
+    g.beginPath();
+    for (let i = 0; i <= 40; i++) { const v = i / 40, u = (k / 4) * w - 0.75 * w * v + sh; g.lineTo(u, v * h); }
+    g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 6; g.stroke();
+    g.strokeStyle = 'rgba(80,195,245,0.45)'; g.lineWidth = 3; g.beginPath();
+    for (let i = 0; i <= 40; i++) { const v = i / 40, u = (k / 4 + 0.1) * w - 0.75 * w * v + sh; g.lineTo(u, v * h); } g.stroke();
+  }
 });
-const swirl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-swirl.rotation.x = -PI / 2; swirl.position.y = 0.02; scene.add(swirl);
-const lidS = { open: 0, target: 0 };
+vortTex.wrapS = THREE.RepeatWrapping;
+const vortex = new THREE.Mesh(new THREE.LatheGeometry(fPts(0.012, F_RT * 0.9), 48), new THREE.MeshBasicMaterial({ map: vortTex, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+vortex.renderOrder = 2; funnel.add(vortex);
+const drainS = { k: 0, target: 0 };
 
 // ---- 入れるときの口（スパウト）----
 const spout = new THREE.Group(); spout.position.set(0, SPOUT_Y, 0.3); spout.scale.setScalar(0.001); spout.visible = false; scene.add(spout);
@@ -535,7 +554,7 @@ function step(h) {
   act.length = 0;
   for (const b of balls) {
     if (b.st === 'gone' || b.st === 'pop') continue;
-    if (b.st === 'sink') { b.vy -= G * 0.6 * h; b.y += b.vy * h; b.x *= 1 - 3 * h; b.z *= 1 - 3 * h; continue; }
+    if (b.st === 'sink') { b.vy -= G * 0.6 * h; b.y += b.vy * h; b.x = FX + (b.x - FX) * (1 - 3 * h); b.z = FZ + (b.z - FZ) * (1 - 3 * h); continue; }
     act.push(b);
     if (b.st === 'kin' || b.asleep) continue;
     b.vy -= G * h; const dm = 1 - 0.25 * h; b.vx *= dm; b.vy *= dm; b.vz *= dm;
@@ -756,15 +775,19 @@ function skip() { if (flows > 0) { skipReq = true; runTimers(); } }
 // ---- ボールの個別アニメ（ホップ・ふちから渦・両替ポップ・吸い込み）----
 const REff = r => RS - r;
 let onSunk = null;
-function vortPos(b, a, u) {
-  const R = REff(b.r), al = a.alE + (a.al0 - a.alE) * (1 - Math.pow(u, 1.15)), phi = a.phi0 + TAU * a.turns * (u + 0.6 * u * u) / 1.6;
-  const s = Math.sin(al);
-  return [R * s * Math.cos(phi), Math.max(b.r * 0.98, CY - R * Math.cos(al)), R * s * Math.sin(phi)];
+const F_PSI0 = Math.atan2(-FZ, -FX);   // 容器のうつわ側の縁（ここから入って渦に乗る）
+function funnelPos(rhoS, psi, r) {   // すり鉢の面の点 rhoS に半径 r の球が乗ったときの中心
+  const m = fSlope(rhoS), L = Math.sqrt(1 + m * m), rho = Math.max(0, rhoS - r * m / L);
+  return [FX + rho * Math.cos(psi), fProf(rhoS) + r / L, FZ + rho * Math.sin(psi)];
 }
-function startVortex(b, phi0) {
-  const R = REff(b.r), yT = RIM_H - 0.32;
-  const al0 = Math.acos(clamp((CY - yT) / R, -1, 1)), alE = Math.asin(clamp((HOLE_R * 0.7) / R, 0, 1));
-  b.anim = { type: 'vort', t0: simT, T: rnd(1.35, 1.6), al0, alE, phi0, turns: rnd(2.1, 2.5) };
+const fRhoS = r => Math.max(F_HR + 0.1, F_RT - r * 0.9 - 0.08);
+function startFly(b) {   // ねこに弾かれて、うつわの外の容器へ飛ぶ
+  b.anim = { type: 'fly', t0: simT, T: 0.6, from: [b.x, b.y, b.z], to: funnelPos(fRhoS(b.r), F_PSI0, b.r), H: 1.9 };
+}
+function fvPos(b, a, u) {
+  const sc = 1 - 0.6 * (u < 0.55 ? 0 : Math.pow((u - 0.55) / 0.45, 2)), r = b.r * sc;
+  const rhoS = a.rho0 - (a.rho0 - F_HR * 0.75) * Math.pow(u, 1.4), psi = F_PSI0 + TAU * a.turns * (u + 1.2 * u * u * u) / 2.2;
+  return [funnelPos(Math.max(F_HR * 0.75, rhoS), psi, r), sc];
 }
 function teePos(b, phi) { const R = REff(b.r), yT = RIM_H - 0.32, al = Math.acos(clamp((CY - yT) / R, -1, 1)); return [R * Math.sin(al) * Math.cos(phi), CY - R * Math.cos(al), R * Math.sin(al) * Math.sin(phi)]; }
 function updBalls(dt) {
@@ -785,11 +808,16 @@ function updBalls(dt) {
         const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 0.5, dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
         b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.16 * Math.sin(u * PI); b.sqv = 0;
         if (!a.sw && u >= clamp((a.T - 0.1) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.24); }
-        if (u >= 1) { startVortex(b, a.phi0); Snd.peshi(); }
-      } else if (a.type === 'vort') {
-        const p = vortPos(b, a, u); b.x = p[0]; b.y = p[1]; b.z = p[2];
+        if (u >= 1) { startFly(b); Snd.peshi(); }
+      } else if (a.type === 'fly') {
+        b.x = a.from[0] + (a.to[0] - a.from[0]) * u; b.y = a.from[1] + (a.to[1] - a.from[1]) * u + 4 * a.H * u * (1 - u); b.z = a.from[2] + (a.to[2] - a.from[2]) * u;
+        const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 4 * a.H * (1 - 2 * u), dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
+        b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.18 * Math.sin(u * PI); b.sqv = 0;
+        if (u >= 1) { b.anim = { type: 'fv', t0: simT, T: rnd(1.5, 1.75), rho0: fRhoS(b.r), turns: rnd(2.2, 2.6) }; b.sq = 0.3; b.sqv = 0; b.nx = 0; b.ny = 1; b.nz = 0; burst(b.x, b.y - b.r * 0.6, b.z, '#a8e8ff', 6, 1.3); bump(3, b.r); }
+      } else if (a.type === 'fv') {
+        const q = fvPos(b, a, u); b.x = q[0][0]; b.y = q[0][1]; b.z = q[0][2]; b.s = q[1];
         if (u >= 1) {
-          b.anim = null; b.st = 'sink'; b.vy = -1.5; b.vx = b.vz = 0; Snd.pokon(); burst(b.x, 0.3, b.z, b.tint, 6, 1.6);
+          b.anim = null; b.st = 'sink'; b.vy = -1.5; b.vx = b.vz = 0; b.sinkS = b.s; b.sinkY = b.y; Snd.pokon(); burst(FX, F_YB + 0.12, FZ, '#8fdcff', 8, 1.5);
           if (onSunk) onSunk(b);
         }
       } else if (a.type === 'pop') {
@@ -799,8 +827,8 @@ function updBalls(dt) {
       if (b.st === 'kin' && dt > 0) { b.vx = clamp((b.x - ox) / dt, -12, 12); b.vy = clamp((b.y - oy) / dt, -12, 12); b.vz = clamp((b.z - oz) / dt, -12, 12); }
     }
     if (b.st === 'sink') {
-      b.s = clamp((b.y + 0.5) / 0.7, 0, 1);
-      if (b.s <= 0.03 || b.y < -1) removeBall(b);
+      b.s = b.sinkS * clamp(1 - (b.sinkY - b.y) / 0.45, 0, 1);
+      if (b.s <= 0.03 || b.y < FLOOR_Y - 1) removeBall(b);
     }
   }
 }
@@ -855,8 +883,8 @@ function tick(dt) {
   const n = clamp(Math.ceil(dt / (1 / 120)), 1, 4), h = dt / n;
   if (balls.length) for (let i = 0; i < n; i++) step(h);
   updBalls(dt); cleanGone();
-  lidS.open += (lidS.target - lidS.open) * Math.min(1, dt * 9);
-  lid.position.x = lidS.open * 1.05; swirl.material.opacity = lidS.open * 0.55; swirl.rotation.z -= dt * 5 * lidS.open;
+  drainS.k += (drainS.target - drainS.k) * Math.min(1, dt * 4);
+  vortex.material.opacity = 0.55 + 0.45 * drainS.k; vortTex.offset.x = (vortTex.offset.x + dt * (0.08 + 0.75 * drainS.k)) % 1;
   spoutS.k += (spoutS.target - spoutS.k) * Math.min(1, dt * 8); spout.visible = spoutS.k > 0.02;
   spout.scale.setScalar(Math.max(0.001, spoutS.k * (1 + 0.05 * Math.sin(simT * 14)))); spout.position.y = SPOUT_Y + (1 - spoutS.k) * 1.2;
   updParticles(dt);
@@ -948,7 +976,7 @@ function applyBreakNow(br) {   // 両替の結果を今すぐ置く（selの欠�
 function finishSpend(plan) {   // スキップ / アニメなし: 最終形へ
   for (const br of plan.breaks) if (!br.done) { removeBall(br.ball); br.done = true; br.pieces.forEach(p => { if (!p.sel) mkBall(p.v, br.ball.x + rnd(-0.2, 0.2), br.ball.y + rnd(0, 0.2), br.ball.z + rnd(-0.2, 0.2)); }); }
   for (const b of plan.sel) if (b.st !== 'gone') removeBall(b);
-  cleanGone(); lidS.open = lidS.target = 0; lid.position.x = 0; swirl.material.opacity = 0; C.flick = false; spoutS.target = 0;
+  cleanGone(); drainS.target = 0; C.flick = false; spoutS.target = 0;
   settleOffline();
 }
 async function spendAnim(X, sunkCb) {
@@ -963,10 +991,10 @@ async function spendAnim(X, sunkCb) {
     }
     if (plan.breaks.length) { await waitUntil(() => plan.breaks.every(b => b.done), 1.5); await wait(0.25); }
     if (skipReq) { finishSpend(plan); return plan; }
-    plan.sel.forEach(b => setSelected(b, true)); lidS.target = 1; Snd.blip();   // 2) 光る + ふたが開く
+    plan.sel.forEach(b => setSelected(b, true)); drainS.target = 1; Snd.blip();   // 2) 光る + 容器の渦が強まる
     await wait(0.5);
     if (skipReq) { finishSpend(plan); return plan; }
-    C.flick = true; C.thetaT = -0.3; C.spd = 2.4;   // 3) ねこが弾く
+    C.flick = true; C.thetaT = 0.3; C.spd = 2.4;   // 3) ねこが弾く
     await waitUntil(() => Math.abs(C.theta - C.thetaT) < 0.03, 1.2);
     const order = plan.sel.slice().sort((p, q) => q.v - p.v || q.y - p.y), N = order.length, dl = clamp(4.8 / N, 0.06, 0.6), hop = N > 30 ? 0.24 : 0.32;
     for (let i = 0; i < N; i++) {
@@ -975,9 +1003,9 @@ async function spendAnim(X, sunkCb) {
       b.st = 'kin'; b.asleep = false; b.anim = { type: 'hop', t0: simT, T: hop, from: [b.x, b.y, b.z], to, phi0: phi, side: i % 2, last: i === N - 1 && N > 1 };
       await wait(dl);
     }
-    if (!skipReq) await waitUntil(() => plan.sel.every(b => b.st === 'gone'), 9);
+    if (!skipReq) await waitUntil(() => plan.sel.every(b => b.st === 'gone'), 11);
     if (skipReq) { finishSpend(plan); return plan; }
-    lidS.target = 0; C.flick = false; C.spd = 0.32; C.cheerT = simT; wakeAll();
+    drainS.target = 0; C.flick = false; C.spd = 0.32; C.cheerT = simT; wakeAll();
     await wait(0.4);
     if (!skipReq) await waitUntil(allAsleep, 3.5);
     if (skipReq) settleOffline();
@@ -1007,7 +1035,7 @@ return {
   rain, spendAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
-  anim: () => flows > 0 ? (lidS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
+  anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
   diag: () => ({ fps: fpsVal, calls: renderer.info.render.calls, fix: diagFix, merge: diagMerge, cat: C.sleep > 0.5 ? 'sleep' : C.peek > 0.5 ? 'peek' : 'normal' })
 };
 }   // initStage ここまで
