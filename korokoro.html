@@ -377,9 +377,25 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(3, 7, 4)
 
 // ---- 床・影・足 ----
 const FLOOR_Y = -0.37;
-const floor = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(255,240,248,0.95)'], [0.6, 'rgba(255,236,246,0.55)'], [1, 'rgba(255,236,246,0)']]), transparent: true, depthWrite: false }));
+const marbleTex = canvasTex(1024, 1024, (g, w, h) => {   // ほぼ白の淡いラベンダーに、薄い灰紫の筋を数本（縁は透明にぼかす）
+  const base = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  base.addColorStop(0, 'rgba(252,250,254,0.96)'); base.addColorStop(0.62, 'rgba(250,247,253,0.8)'); base.addColorStop(1, 'rgba(250,247,253,0)');
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.globalCompositeOperation = 'source-atop'; g.lineCap = 'round';
+  for (let k = 0; k < 6; k++) {
+    const x0 = rr() * w * 0.3 - w * 0.1, y0 = h * (0.1 + 0.8 * rr()), y3 = y0 + (rr() - 0.5) * h * 0.6;
+    const c1 = [w * 0.35, y0 + (rr() - 0.5) * h * 0.5], c2 = [w * 0.65, y3 + (rr() - 0.5) * h * 0.5];
+    for (const [lw, a] of [[14, 0.03], [5, 0.05], [1.6, 0.075]]) {
+      g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], w * 1.1, y3);
+      g.strokeStyle = `rgba(184,174,208,${a})`; g.lineWidth = lw * (0.6 + rr() * 0.8); g.stroke();
+    }
+  }
+});
+const floor = new THREE.Mesh(new THREE.CircleGeometry(7.5, 48), new THREE.MeshBasicMaterial({ map: marbleTex, transparent: true, depthWrite: false }));
 floor.rotation.x = -PI / 2; floor.position.y = FLOOR_Y; scene.add(floor);
-const shadow = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(120,80,170,0.42)'], [0.55, 'rgba(120,80,170,0.22)'], [1, 'rgba(120,80,170,0)']]), transparent: true, depthWrite: false }));
+const CONTACT = radialTex([[0, 'rgba(110,104,128,0.26)'], [0.6, 'rgba(110,104,128,0.12)'], [1, 'rgba(110,104,128,0)']]);   // 台の真下だけの薄い接地影
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40), new THREE.MeshBasicMaterial({ map: CONTACT, transparent: true, depthWrite: false }));
 shadow.rotation.x = -PI / 2; shadow.position.y = FLOOR_Y + 0.004; scene.add(shadow);
 const PINK = new THREE.MeshPhysicalMaterial({ color: '#ff9cc2', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 });
 const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.3, 40), PINK); foot.position.y = -0.22; scene.add(foot);
@@ -413,7 +429,7 @@ const fSlope = rho => F_H * 1.5 * Math.sqrt(clamp((rho - F_HR) / (F_RT - F_HR), 
 const funnel = new THREE.Group(); funnel.position.set(FX, 0, FZ); scene.add(funnel);
 const fPts = (off, rMax) => { const a = []; for (let i = 0; i <= 24; i++) { const rho = F_HR + (rMax - F_HR) * i / 24; a.push(new THREE.Vector2(rho, fProf(rho) + off)); } return a; };
 {
-  const fs = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(90,150,200,0.38)'], [0.6, 'rgba(90,150,200,0.16)'], [1, 'rgba(90,150,200,0)']]), transparent: true, depthWrite: false }));
+  const fs = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: CONTACT, transparent: true, depthWrite: false }));
   fs.rotation.x = -PI / 2; fs.position.y = FLOOR_Y + 0.004; funnel.add(fs);
   const st = new THREE.Mesh(new THREE.CylinderGeometry(F_HR + 0.1, 0.62, F_YB - FLOOR_Y, 32), PINK); st.position.y = (F_YB + FLOOR_Y) / 2; funnel.add(st);
   const fg = new THREE.Mesh(new THREE.LatheGeometry(fPts(0, F_RT), 48), bowlMat.clone()); fg.material.uniforms.uTint.value = new THREE.Color('#d2f3ff'); fg.renderOrder = 3; funnel.add(fg);
@@ -670,7 +686,15 @@ const C = {
   tap: null, yawnT: -9, take: -9, cheerT: -9, sw: [{ t0: -9, dur: 0.25 }, { t0: -9, dur: 0.25 }], whipT: -9, sleep: 0, peek: 0, stillT: false
 };
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
-function catSwat(side, dur) { C.sw[side].t0 = simT; C.sw[side].dur = dur; Snd.peshi(); }
+function catSwat(side, dur) { C.sw[side].t0 = simT; C.sw[side].dur = dur; }
+const SW_HIT = 0.6;   // 振りかぶり(0〜0.4) → 打つ(0.4〜0.6) → 行き過ぎて戻る(0.6〜1)。打つ瞬間 = dur × SW_HIT
+function swatPose(p) {   // [前足の rotation.x への加算, rotation.z への加算]
+  if (p < 0 || p >= 1) return [0, 0];
+  if (p < 0.4) { const e = 1 - Math.pow(1 - p / 0.4, 2); return [-2.6 * e, 0.45 * e]; }
+  if (p < SW_HIT) { const k = Math.pow((p - 0.4) / (SW_HIT - 0.4), 2); return [-2.6 + 2.0 * k, 0.45 + 0.55 * k]; }
+  const k = (p - SW_HIT) / (1 - SW_HIT); return [-0.6 * (1 - k) + 0.35 * Math.sin(k * PI) * (1 - k), 1.0 * (1 - k)];
+}
+const swatPulse = (t, sw) => { const p = (t - sw.t0) / sw.dur; return p > 0.45 && p < 0.9 ? Math.sin((p - 0.45) / 0.45 * PI) : 0; };
 function pickBehavior(t) {
   const r = Math.random();
   if (r < 0.4) { C.thetaT = clamp(C.theta + (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9), -1.1, 1.1); C.spd = 0.32; C.nextBeh = t + rnd(2, 4); }
@@ -716,6 +740,8 @@ function catUpdate(t, dt, mo) {
   if (tk >= 0 && tk < 1) { jy = Math.sin(tk * PI) * 0.7; sy += 0.12 * Math.sin(tk * PI) - 0.2 * Math.max(0, 1 - tk * 6); sur = Math.sin(Math.min(1, tk * 1.4) * PI); }
   if (cheer >= 0) jy += Math.abs(Math.sin(cheer * PI * 2)) * 0.32;
   jy += Math.abs(Math.sin(t * 7)) * 0.05 * C.walk;
+  const hitP = Math.max(swatPulse(t, C.sw[0]), swatPulse(t, C.sw[1]));   // 打つ瞬間に体を前へ突き出してつぶす
+  sy -= 0.1 * hitP;
   const lean = (C.flick ? 0.32 : 0) + tapA * 0.3 + C.peek * 0.6 + C.sleep * 0.25 + (C.rainWatch ? -0.1 : 0);
   C.lean += (lean - C.lean) * (mo ? Math.min(1, dt * 8) : 1);
   const look = (C.rainWatch ? -0.55 : 0) - yawn * 0.4 - C.sleep * 0.7 + C.peek * 0.45 + tapA * 0.25;
@@ -725,7 +751,10 @@ function catUpdate(t, dt, mo) {
   root.rotation.set(0, C.yaw, Math.sin(t * 0.7) * 0.02 * (mo ? 1 : 0) + C.walk * Math.sin(t * 7) * 0.05);
   const sq2 = 1 - 0.28 * C.sleep, sxz = 1 / Math.sqrt(sy * sq2);
   root.scale.set(CAT_S * sxz, CAT_S * sy * sq2, CAT_S * sxz);
-  cat.body.rotation.x = C.lean;
+  cat.body.rotation.x = C.lean + 0.45 * hitP;
+  let twist = 0;   // 振りかぶりで体をひねり、打つ瞬間に逆へ振る
+  C.sw.forEach((sw, i) => { const p = (t - sw.t0) / sw.dur, sx = i ? 1 : -1; if (p >= 0 && p < 1) twist += p < 0.4 ? sx * 0.4 * Math.sin(p / 0.4 * PI / 2) : sx * 0.4 * Math.cos((p - 0.4) / 0.6 * PI) * (1 - (p - 0.4) / 0.6); });
+  cat.body.rotation.y = twist;
   cat.head.position.y = 0.6 + Math.sin(t * 2.2 + 0.6) * 0.008 * (mo ? 1 : 0);
   cat.head.rotation.x = C.look; cat.head.rotation.y = mo && C.sleep < 0.5 ? Math.sin(t * 0.6) * 0.12 * (1 - C.peek) : 0;
   const ph = t % 3.7, bl = ph > 3.5 ? 1 - Math.sin((ph - 3.5) / 0.2 * PI) * 0.92 : 1;   // まばたき
@@ -741,9 +770,10 @@ function catUpdate(t, dt, mo) {
     g.rotation.z = (i ? 0 : 0.9) + (i ? whipA * 0.55 * Math.sin(whip * PI * 3) : 0);
   });
   cat.arms.forEach((a, i) => {
-    const sw = C.sw[i], p = (t - sw.t0) / sw.dur, s = p >= 0 && p < 1 ? Math.sin(p * PI) : 0, sx = i ? 1 : -1;
-    a.rotation.x = -0.1 + Math.sin(t * 1.3 + i) * 0.08 * (mo ? 1 : 0) - sur * 0.5 - s * 1.5 - (C.tap && C.tap.arm === i ? tapA * 1.3 : 0) - (cheer >= 0 ? 1.2 : 0) + C.sleep * 0.7;
-    a.rotation.z = -sx * (0.12 + sur * 0.5 + (cheer >= 0 ? 0.5 : 0)) + s * 0.9;
+    const sw = C.sw[i], sp = swatPose((t - sw.t0) / sw.dur), sx = i ? 1 : -1;
+    a.rotation.x = -0.1 + Math.sin(t * 1.3 + i) * 0.08 * (mo ? 1 : 0) - sur * 0.5 + sp[0] - (C.tap && C.tap.arm === i ? tapA * 1.3 : 0) - (cheer >= 0 ? 1.2 : 0) + C.sleep * 0.7;
+    a.rotation.z = -sx * (0.12 + sur * 0.5 + (cheer >= 0 ? 0.5 : 0)) + sp[1];
+    a.scale.y = 1 + 0.4 * swatPulse(t, sw);   // 打つ瞬間に前足をぐっと伸ばす
   });
   cat.head.getWorldPosition(catHeadPos);
 }
@@ -781,8 +811,16 @@ function funnelPos(rhoS, psi, r) {   // すり鉢の面の点 rhoS に半径 r �
   return [FX + rho * Math.cos(psi), fProf(rhoS) + r / L, FZ + rho * Math.sin(psi)];
 }
 const fRhoS = r => Math.max(F_HR + 0.1, F_RT - r * 0.9 - 0.08);
-function startFly(b) {   // ねこに弾かれて、うつわの外の容器へ飛ぶ
-  b.anim = { type: 'fly', t0: simT, T: 0.6, from: [b.x, b.y, b.z], to: funnelPos(fRhoS(b.r), F_PSI0, b.r), H: 1.9 };
+function startFly(b) {   // ねこに弾かれて、うつわの外の容器へ飛ぶ（当たった印の火花 + 速い回転）
+  const to = funnelPos(fRhoS(b.r), F_PSI0, b.r), dx = to[0] - b.x, dz = to[2] - b.z, dl = Math.hypot(dx, dz) || 1;
+  b.anim = { type: 'fly', t0: simT, T: 0.6, from: [b.x, b.y, b.z], to, H: 1.9 };
+  b.wx = dz / dl * 22; b.wy = 0; b.wz = -dx / dl * 22;
+  burst(b.x, b.y + b.r * 0.3, b.z, '#ffffff', 10, 3.2); burst(b.x, b.y + b.r * 0.3, b.z, '#ffe27a', 7, 2.6);
+}
+function spinQ(b, h) {   // 角速度で姿勢を回す（step と同じ式）
+  const hx = b.wx * h * 0.5, hy = b.wy * h * 0.5, hz = b.wz * h * 0.5, x = b.qx, y = b.qy, z = b.qz, w = b.qw;
+  b.qx += hx * w + hy * z - hz * y; b.qy += hy * w + hz * x - hx * z; b.qz += hz * w + hx * y - hy * x; b.qw += -hx * x - hy * y - hz * z;
+  const n = 1 / Math.sqrt(b.qx * b.qx + b.qy * b.qy + b.qz * b.qz + b.qw * b.qw); b.qx *= n; b.qy *= n; b.qz *= n; b.qw *= n;
 }
 function fvPos(b, a, u) {
   const sc = 1 - 0.6 * (u < 0.55 ? 0 : Math.pow((u - 0.55) / 0.45, 2)), r = b.r * sc;
@@ -807,12 +845,15 @@ function updBalls(dt) {
         b.x = a.from[0] + (a.to[0] - a.from[0]) * u; b.y = a.from[1] + (a.to[1] - a.from[1]) * u + Math.sin(u * PI) * 0.9; b.z = a.from[2] + (a.to[2] - a.from[2]) * u;
         const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 0.5, dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
         b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.16 * Math.sin(u * PI); b.sqv = 0;
-        if (!a.sw && u >= clamp((a.T - 0.1) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.24); }
+        if (!a.sw && u >= clamp((a.T - 0.3 * SW_HIT) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.3); }
         if (u >= 1) { startFly(b); Snd.peshi(); }
       } else if (a.type === 'fly') {
-        b.x = a.from[0] + (a.to[0] - a.from[0]) * u; b.y = a.from[1] + (a.to[1] - a.from[1]) * u + 4 * a.H * u * (1 - u); b.z = a.from[2] + (a.to[2] - a.from[2]) * u;
-        const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 4 * a.H * (1 - 2 * u), dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
-        b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.18 * Math.sin(u * PI); b.sqv = 0;
+        const e = 1 - (1 - u) * (1 - u);   // 打った直後が一番速い
+        b.x = a.from[0] + (a.to[0] - a.from[0]) * e; b.y = a.from[1] + (a.to[1] - a.from[1]) * e + 4 * a.H * e * (1 - e); b.z = a.from[2] + (a.to[2] - a.from[2]) * e;
+        const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 4 * a.H * (1 - 2 * e), dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
+        b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sqv = 0;
+        b.sq = u < 0.08 ? 0.38 - 0.66 * (u / 0.08) : -0.28 * Math.pow(1 - (u - 0.08) / 0.92, 1.5);   // 打たれてつぶれ → 飛ぶ向きに伸びる
+        spinQ(b, dt);
         if (u >= 1) { b.anim = { type: 'fv', t0: simT, T: rnd(1.5, 1.75), rho0: fRhoS(b.r), turns: rnd(2.2, 2.6) }; b.sq = 0.3; b.sqv = 0; b.nx = 0; b.ny = 1; b.nz = 0; burst(b.x, b.y - b.r * 0.6, b.z, '#a8e8ff', 6, 1.3); bump(3, b.r); }
       } else if (a.type === 'fv') {
         const q = fvPos(b, a, u); b.x = q[0][0]; b.y = q[0][1]; b.z = q[0][2]; b.s = q[1];
