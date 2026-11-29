@@ -62,6 +62,129 @@
     position: fixed; right: 14px; top: calc(18px + env(safe-area-inset-top)); z-index: 5;
     height: 34px; padding: 0 12px; border-radius: 999px; font-size: .78rem; color: var(--ink2);
   }
+  #history-open {
+    position: fixed; left: 14px; top: calc(18px + env(safe-area-inset-top)); z-index: 5;
+    height: 34px; padding: 0 13px; border-radius: 999px; font-size: .78rem;
+  }
+  /* 穴の向こう側: 支出の札が水面に浮かぶ履歴画面 */
+  #history {
+    position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column;
+    background: radial-gradient(ellipse at 50% -15%, #fff9e6 0, transparent 58%), linear-gradient(180deg, #d4f4ff, #e5dbff 54%, #e0f7ed);
+    overflow: hidden;
+  }
+  #history.open { display: flex; animation: historyIn .42s ease-out both; }
+  @keyframes historyIn { from { opacity: 0; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
+  .history-head { flex: none; padding: calc(15px + env(safe-area-inset-top)) 18px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .history-head-tools { display: flex; flex: none; flex-direction: column; gap: 6px; }
+  .history-head h1 { font-size: 1.22rem; }
+  .history-head p { color: var(--ink2); font-size: .78rem; }
+  .history-reaction { display: flex; align-items: center; gap: 9px; align-self: center; margin: 0 17px 5px; padding: 7px 14px; border-radius: 19px; border: 2px solid #fff; background: #ffffffd9; box-shadow: var(--shadow); font-size: .84rem; }
+  .history-reaction[hidden] { display: none; }
+  .history-reaction.show { animation: historyAppear .36s var(--e-spring) both; }
+  .history-reaction .cat-face { font-size: 1.35rem; line-height: 1; }
+  #history-close, #month-open, #undo-last { background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; }
+  #month-open { background: #dcf6ec; }
+  #undo-last:disabled { opacity: .45; }
+  #history-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 17px calc(34px + env(safe-area-inset-bottom)); max-width: 600px; width: 100%; margin: 0 auto; }
+  .history-day { margin: 15px 8px 11px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 11px; font-size: .82rem; color: #6b6194; }
+  .history-day-open { padding: 5px 10px; border-radius: 999px; background: #ffffffbb; border: 1px solid #fff; box-shadow: 0 3px 8px #8575a422; font-size: .83rem; }
+  .history-day-open:focus-visible { outline: 3px solid #8171cc; }
+  .history-day-open small { margin-left: 5px; font-size: .68rem; color: #6e92a5; }
+  .history-day-total { display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: .76rem; }
+  .history-day-total .spent { color: #418b81; }
+  .history-day-total .added { color: #d26491; }
+  .history-day-total .held { color: #8660c4; }
+  .history-day-total .adjusted { color: #72748b; }
+  .history-item { margin: 0 0 13px; }
+  .history-item.fresh { animation: historyAppear .34s var(--e-spring) both; }
+  .history-plaque {
+    position: relative; width: 100%; min-height: 74px; border-radius: 27px; display: flex; align-items: center; gap: 12px;
+    padding: 11px 17px; background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(220,248,255,.78) 52%, rgba(241,228,255,.86));
+    border: 2px solid rgba(255,255,255,.95); box-shadow: 0 9px 0 rgba(154,173,213,.16), 0 15px 24px rgba(100,91,161,.15);
+    animation: historyFloat 3.5s ease-in-out infinite; animation-delay: var(--float, 0s);
+  }
+  .history-plaque::before { content: ''; position: absolute; inset: 3px 17px auto; height: 13px; border-radius: 50%; background: rgba(255,255,255,.56); filter: blur(5px); pointer-events: none; }
+  .history-item.spend .history-plaque { border-color: #bdf5e5; background: linear-gradient(135deg, #f9fffd, #e0faf3 60%, #e4f7ff); }
+  .history-item.spend .history-amount { color: #368b7d; }
+  .history-item.fresh .history-plaque { border-color: #fff4b5; box-shadow: 0 9px 0 rgba(154,173,213,.16), 0 15px 26px rgba(127,91,161,.18), 0 0 19px rgba(255,223,117,.7); }
+  .history-item.restraint .history-plaque { border-radius: 30px 12px 30px 12px; border-color: #e8d3ff; background: linear-gradient(135deg, #fbf4ff, #ece3ff 60%, #ffeef8); }
+  .history-item.restraint .history-amount { color: #8c60cf; }
+  .history-item.deposit .history-plaque { border-color: #ffd3e4; background: linear-gradient(135deg, #fffafd, #ffe7f0 60%, #fff4dc); }
+  .history-item.deposit .history-amount { color: #d26491; }
+  .history-item.reconcile .history-plaque, .history-item.adjust .history-plaque { border-radius: 16px; border-color: #d8dbe7; background: linear-gradient(135deg, #fff, #eef0f6); box-shadow: 0 5px 14px rgba(103,108,130,.13); }
+  .history-item.reconcile .history-amount, .history-item.adjust .history-amount { color: #717489; }
+  .history-ball, .history-runner { flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 29% 24%, #fff 0 10%, #fff1b8 26%, #b8a4ff 72%, #8e7cdd); box-shadow: inset -4px -5px 9px #7967bf66, 1px 4px 8px #75699c55; }
+  .history-runner { position: absolute; left: 17px; top: 50%; pointer-events: none; z-index: 2; }
+  .history-item.waiting .history-info, .history-item.waiting .history-amount, .history-item.waiting .history-ball { visibility: hidden; }
+  .history-item.rolling-back .history-ball { visibility: hidden; }
+  .history-item.revealed .history-info, .history-item.revealed .history-amount, .history-item.revealed .history-ball { animation: historyNumber .36s var(--e-spring) both; }
+  .history-info { min-width: 0; flex: 1; }
+  .history-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; }
+  .history-meta { font-size: .75rem; color: var(--ink2); }
+  .history-kind { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #d5f5e9; color: #27766d; font-size: .68rem; }
+  .history-item.deposit .history-kind { background: #ffe1ec; color: #aa4e78; }
+  .history-item.restraint .history-kind { background: #ebddff; color: #7750af; }
+  .history-item.reconcile .history-kind, .history-item.adjust .history-kind { background: #e8e9f0; color: #61667c; }
+  .history-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; white-space: nowrap; font-size: clamp(1.12rem, 5vw, 1.5rem); }
+  .day-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487077; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .day-overlay[hidden] { display: none; }
+  .month-overlay { position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487088; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .month-overlay[hidden] { display: none; }
+  .month-card { position: relative; width: min(100%, 420px); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 17px 24px; border-radius: 28px; border: 2px solid #fff; background: linear-gradient(165deg, #fcfffe, #f0eaff); box-shadow: 0 17px 40px #493b6488; }
+  .month-card h2 { font-size: 1.12rem; }
+  .month-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0 8px; }
+  .month-nav button { padding: 7px 13px; border-radius: 999px; background: #ffffff; box-shadow: 0 2px 8px #8677aa33; }
+  #month-label { font-weight: 900; }
+  #month-total { font-family: "DotGothic16", "Zen Maru Gothic", monospace; color: #368b7d; font-size: 1.6rem; text-align: center; }
+  .month-switch { display: flex; width: fit-content; margin: 13px auto 8px; padding: 3px; gap: 3px; border-radius: 999px; background: #e8e3f4; }
+  .month-switch button { min-width: 88px; padding: 6px 11px; border-radius: 999px; color: var(--ink); font-size: .79rem; }
+  .month-switch button[aria-pressed="true"] { background: #fff; box-shadow: 0 2px 7px #735f9b44; font-weight: 900; }
+  .month-caption { font-size: .76rem; color: var(--ink2); text-align: center; margin: 4px 0 13px; }
+  #month-list.bottles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .month-category { display: block; width: 100%; padding: 8px; margin: 0 0 6px; border-radius: 13px; text-align: left; background: #ffffffa8; color: var(--ink); cursor: pointer; }
+  .month-category:focus-visible { outline: 3px solid #9b83dc; }
+  .month-category-head { display: flex; justify-content: space-between; gap: 8px; font-size: .87rem; }
+  .month-bar { height: 12px; margin-top: 5px; border-radius: 999px; background: #e8e6f1; overflow: hidden; }
+  .month-bar-fill { height: 100%; border-radius: inherit; background: var(--cat-color); }
+  #month-list.bottles .month-category { display: flex; flex-direction: column; min-width: 0; min-height: 218px; margin: 0; padding: 10px 6px; text-align: center; }
+  #month-list.bottles .month-category-head { flex-direction: column; gap: 2px; align-items: center; line-height: 1.2; }
+  #month-list.bottles .month-category-head span { max-width: 100%; overflow-wrap: anywhere; }
+  #month-list.bottles .month-bar { display: none; }
+  .month-mini-bottle { position: relative; display: none; width: min(100%, 130px); height: 155px; margin: 1px auto 7px; }
+  #month-list.bottles .month-mini-bottle { display: block; order: -1; flex: none; }
+  .month-mini-neck { position: absolute; left: 50%; transform: translateX(-50%); top: 0; width: 62px; height: 36px; border: 3px solid #ffffffea; border-bottom: 0; border-radius: 8px 8px 4px 4px; background: linear-gradient(100deg, #ffffffdd, var(--bottle-tint), #ffffff99); box-shadow: inset 7px 0 8px #ffffffa8; }
+  .month-mini-neck::before { content: ''; position: absolute; left: -5px; right: -5px; top: -3px; height: 7px; border: 3px solid #ffffffed; border-radius: 50%; background: #e6f8ffad; }
+  .month-mini-body { position: absolute; inset: 32px 2px 0; display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 1px; padding: 8px 8px 5px; border: 3px solid #ffffffed; border-radius: 30px 30px 20px 20px; background: linear-gradient(100deg, #ffffffaa, var(--bottle-tint), #ffffffaa); box-shadow: inset 9px 0 10px #fff9, inset -7px 0 12px #8e79ac35, 0 7px 11px #65588944; overflow: hidden; }
+  .month-mini-ball { flex: none; border-radius: 50%; box-shadow: inset -1px -1px 2px #715f9c66, 0 1px 2px #675a8a77; }
+  .month-mini-bottle.rendered3d .month-mini-neck, .month-mini-bottle.rendered3d .month-mini-body { display: none; }
+  .month-mini-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px #65588944); }
+  .month-empty { text-align: center; color: var(--ink2); padding: 22px 0; font-size: .83rem; }
+  .month-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #fff; font-size: 1.05rem; }
+  .day-card { position: relative; width: min(100%, 390px); max-height: calc(100dvh - 32px); overflow: auto; padding: 19px 16px 22px; border-radius: 30px; background: linear-gradient(165deg, #f9feff, #eee8ff); border: 2px solid #fff; box-shadow: 0 16px 40px #493b6488; text-align: center; }
+  .day-card h2 { font-size: 1.1rem; }
+  .day-total { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.7rem; margin: 5px 0 0; color: #448e88; }
+  .day-explain { font-size: .77rem; color: var(--ink2); margin: 4px 0 12px; }
+  .day-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #ffffff; font-size: 1.05rem; }
+  .day-vessel { position: relative; isolation: isolate; margin: 10px auto 0; width: min(82vw, 328px); height: 310px; border-radius: 28px; background: radial-gradient(ellipse at center, #ffffffc9, #daefff52 72%, transparent); overflow: hidden; }
+  .day-vessel canvas { width: 100%; height: 100%; display: block; }
+  .day-vessel canvas[hidden] { display: none; }
+  .day-vessel.fallback { border: 5px solid #ffffffbb; background: linear-gradient(100deg, #9edaff4d, #ffffff65 21%, #c8b8f14d 83%, #f9d1ff6c); border-radius: 20px 20px 72px 72px / 18px 18px 51px 51px; box-shadow: inset 13px 0 24px #9acde355, inset -10px 0 25px #a792c550, 0 15px 25px #8b79ad4d; }
+  .day-vessel.bottle.fallback { width: min(65vw, 240px); border-radius: 45px 45px 48px 48px / 30px 30px 28px 28px; background: linear-gradient(100deg, #bbebf7a8, #ffffffbb 22%, var(--bottle-color, #baa5f5) 90%); }
+  .day-vessel.bottle.fallback .day-vessel-rim { left: 14%; right: 14%; }
+  .day-vessel.fallback::after { content: ''; position: absolute; inset: 6px auto 15px 12px; width: 13px; border-radius: 100%; background: #ffffff99; filter: blur(5px); pointer-events: none; }
+  .day-vessel-rim { display: none; position: absolute; z-index: 2; left: 0; right: 0; top: -4px; height: 28px; border: 4px solid #ffffffdf; border-radius: 50%; background: #bbecff55; box-shadow: 0 4px 7px #8ab2d555; pointer-events: none; }
+  .day-vessel.fallback .day-vessel-rim { display: block; }
+  .day-vessel-balls { position: absolute; left: 9px; right: 9px; top: 24px; bottom: 10px; display: flex; flex-wrap: wrap; align-content: flex-end; align-items: center; justify-content: center; gap: 3px; overflow: hidden; }
+  .day-vessel-balls[hidden] { display: none; }
+  .day-ball { display: inline-block; flex: none; border-radius: 50%; box-shadow: inset -3px -4px 7px #7967bf66, 1px 3px 6px #75699c55; animation: dayFall .7s cubic-bezier(.2,.65,.35,1) both; animation-delay: var(--delay); }
+  @keyframes dayFall { 0% { transform: translateY(-260px) scale(.65); opacity: .1; } 70% { transform: translateY(7px) scale(1.06,.87); opacity: 1; } 86% { transform: translateY(-8px) scale(.96,1.04); } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+  #history.still .day-ball { animation: none !important; }
+  .history-empty { text-align: center; padding: 22vh 10px; line-height: 2; color: var(--ink2); }
+  @keyframes historyAppear { from { opacity: 0; transform: translateY(-30px) scale(.86); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes historyFloat { 0%, 100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-6px) rotate(.5deg); } }
+  @keyframes historyNumber { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  #history.still *, #history.still, #history.still.open { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { #history *, #history.open { animation: none !important; } }
 
   /* ---- ふきだし・やさしいお知らせ ---- */
   #bubble {
@@ -88,6 +211,8 @@
     padding: 0 16px calc(16px + env(safe-area-inset-bottom)); transition: transform .3s var(--e-spring), opacity .2s;
   }
   #btns.hide { transform: translateY(140%); opacity: 0; pointer-events: none; }
+  #btns.three { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  #btns.three .big { height: 62px; border-radius: 25px; font-size: clamp(.88rem, 3.4vw, 1.1rem); letter-spacing: 0; }
   .big {
     flex: 1; height: 68px; border-radius: 34px; font-size: 1.35rem; letter-spacing: .08em; color: #fff;
     border: 3px solid rgba(255,255,255,.9); box-shadow: 0 10px 0 rgba(120,90,160,.2), 0 14px 24px rgba(120,90,160,.2);
@@ -96,6 +221,7 @@
   .big:active { transform: translateY(5px); box-shadow: 0 5px 0 rgba(120,90,160,.2), 0 8px 14px rgba(120,90,160,.2); }
   .big.pink { background: linear-gradient(180deg, #ffb0cf, #ff7fae); }
   .big.mint { background: linear-gradient(180deg, #8ae8c8, #52cfa6); }
+  .big.lav { background: linear-gradient(180deg, #c6b3ff, #9c82eb); }
   .big:disabled { opacity: .6; }
 
   /* ---- 下から出るシート ---- */
@@ -124,16 +250,26 @@
   .ok { width: 100%; height: 48px; border-radius: 27px; font-size: 1.15rem; color: #fff; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 6px 0 rgba(120,90,160,.18); }
   .ok.pink { background: linear-gradient(180deg, #ffb0cf, #ff7fae); }
   .ok.mint { background: linear-gradient(180deg, #8ae8c8, #52cfa6); }
+  .ok.lav { background: linear-gradient(180deg, #c6b3ff, #9c82eb); }
+  .sheet-action { width: 100%; background: rgba(183,164,255,.22); border-radius: 16px; padding: 10px; margin-top: 8px; }
+  .cat-editor-list { max-height: 195px; overflow: auto; margin: 8px 0; }
+  .cat-editor-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid #d8cfeb; font-size: .95rem; }
+  .cat-editor-row button { padding: 6px 12px; border-radius: 999px; background: #ffe8ee; color: #b25475; }
+  .cat-editor-row button:disabled { opacity: .45; cursor: default; }
+  .cat-editor-add { display: flex; gap: 7px; }
+  .cat-editor-add input { flex: 1; min-width: 0; padding: 8px 10px; border: 2px solid #d7c7ef; border-radius: 13px; font: inherit; background: #fff; }
+  .cat-editor-add button { padding: 0 14px; border-radius: 13px; background: #ac8ce6; color: #fff; }
+  .cat-editor-note { color: var(--ink2); font-size: .74rem; margin: 9px 0 3px; }
   .ok:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(120,90,160,.18); }
   .chips { display: flex; flex-wrap: nowrap; gap: 6px; margin: 2px 0 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .chips::-webkit-scrollbar { display: none; }
   .chips button { flex: none; padding: 6px 12px; border-radius: 999px; font-size: .85rem; background: #fff; border: 2px solid rgba(183,164,255,.4); }
   .chips button.on { background: var(--lav); color: #fff; border-color: #fff; }
-  #out-name {
+  #out-name, #resist-name {
     width: 100%; height: 38px; border-radius: 14px; border: 2px solid rgba(183,164,255,.4); padding: 0 12px; margin-bottom: 8px;
     font-family: inherit; font-size: .95rem; font-weight: 700; color: var(--ink); background: #fff; outline: none;
   }
-  #out-name:focus { border-color: var(--lav); }
+  #out-name:focus, #resist-name:focus { border-color: var(--lav); }
   .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px; font-size: .95rem; }
   .row input { width: 44px; height: 26px; -webkit-appearance: none; appearance: none; border-radius: 999px; background: #d9d0ec; position: relative; cursor: pointer; transition: background .2s; }
   .row input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s var(--e-spring); box-shadow: 0 2px 4px rgba(0,0,0,.2); }
@@ -158,26 +294,59 @@
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
 <div id="chip" class="glass"><span class="yen">¥</span><span id="bal">0</span></div>
+<button id="history-open" class="glass" type="button">お金の履歴</button>
 <button id="gear" class="glass" type="button">設定</button>
 <div id="bubble"></div>
 <div id="toast"></div>
 <pre id="diag"></pre>
+<section id="history" aria-label="お金の履歴" aria-hidden="true">
+  <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="undo-last" type="button">直前を取り消す</button><button id="history-close" type="button">財布にもどる</button></div></header>
+  <div id="history-reaction" class="history-reaction" role="status" hidden><span class="cat-face" aria-hidden="true">🐈‍⬛</span><span id="history-reaction-text"></span></div>
+  <div id="history-list"></div>
+  <div id="day-overlay" class="day-overlay" hidden>
+    <div class="day-card" role="dialog" aria-modal="true" aria-labelledby="day-title">
+      <button id="day-close" class="day-close" type="button" aria-label="日ごとの容器を閉じる">✕</button>
+      <h2 id="day-title"></h2><p id="day-total" class="day-total"></p>
+      <p id="day-explain" class="day-explain"></p>
+      <div id="day-vessel" class="day-vessel" aria-hidden="true"><canvas id="day-canvas"></canvas><div class="day-vessel-rim"></div><div id="day-vessel-balls" class="day-vessel-balls" hidden></div></div>
+    </div>
+  </div>
+  <div id="month-overlay" class="month-overlay" hidden>
+    <div class="month-card" role="dialog" aria-modal="true" aria-labelledby="month-title">
+      <button id="month-close" class="month-close" type="button" aria-label="月別ジャンルを閉じる">✕</button>
+      <h2 id="month-title">月別ジャンル</h2>
+      <div class="month-nav"><button id="month-prev" type="button" aria-label="前の月">◀</button><span id="month-label"></span><button id="month-next" type="button" aria-label="次の月">▶</button></div>
+      <div id="month-total"></div><div class="month-switch" role="group" aria-label="ジャンルの表示方法"><button id="month-view-bar" type="button" aria-pressed="true">バー</button><button id="month-view-bottle" type="button" aria-pressed="false">小瓶</button></div><p class="month-caption">使った金額だけを集計 · ジャンルをタップして小瓶を見る</p><div id="month-list"></div>
+    </div>
+  </div>
+</section>
 
-<div id="btns">
+<div id="btns" class="three">
   <button id="b-in" class="big pink" type="button">入れる</button>
   <button id="b-out" class="big mint" type="button">使う</button>
+  <button id="b-resist" class="big lav" type="button">我慢した</button>
 </div>
 
 <div id="scrim"></div>
 
-<!-- 入れる: 数えた現金の金額 -->
+<!-- 入れる: 財布へ追加する金額 -->
 <section id="sh-in" class="sheet">
-  <div class="hd"><span>いま財布にある現金は？</span><button class="x" type="button" data-close>✕</button></div>
+  <div class="hd"><span>いくら財布に入れる？</span><button class="x" type="button" data-close>✕</button></div>
   <div class="cur">いまの残高 ¥<span id="in-cur">0</span></div>
   <div class="amt"><small>¥</small><span id="in-amt">0</span></div>
   <div class="note" id="in-note"></div>
   <div class="pad" id="in-pad"></div>
   <button id="in-ok" class="ok pink" type="button">これで入れる</button>
+</section>
+
+<!-- 我慢した: 残高を変えずに記録する -->
+<section id="sh-resist" class="sheet">
+  <div class="hd"><span>何を我慢した？</span><button class="x" type="button" data-close>✕</button></div>
+  <div class="amt"><small>¥</small><span id="resist-amt">0</span></div>
+  <div class="note">財布の残高は変わらないよ</div>
+  <input id="resist-name" type="text" maxlength="30" placeholder="例：コーヒー（なくてもOK）" autocomplete="off">
+  <div class="pad" id="resist-pad"></div>
+  <button id="resist-ok" class="ok lav" type="button">我慢した分を記録</button>
 </section>
 
 <!-- 使う: 金額・ジャンル・品目 -->
@@ -196,7 +365,29 @@
   <div class="hd"><span>設定</span><button class="x" type="button" data-close>✕</button></div>
   <label class="row"><span>アニメ</span><input type="checkbox" id="set-anim"></label>
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
+  <button id="set-cash" class="sheet-action" type="button">財布の残高を合わせる</button>
+  <button id="set-cats" class="sheet-action" type="button">ジャンルを編集</button>
+  <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
+  <button id="backup-load" class="sheet-action" type="button">記録を復元する</button>
+  <input id="backup-file" type="file" accept=".json,application/json" hidden>
   <div class="foot">ころころ財布 試作（段1）</div>
+</section>
+
+<section id="sh-cats" class="sheet">
+  <div class="hd"><span>ジャンルを編集</span><button class="x" type="button" data-close>✕</button></div>
+  <div id="cat-editor-list" class="cat-editor-list"></div>
+  <div class="cat-editor-add"><input id="cat-new" type="text" maxlength="16" placeholder="新しいジャンル名" autocomplete="off"><button id="cat-add" type="button">追加</button></div>
+  <p class="cat-editor-note">削除しても過去の支出のジャンル名は残ります。</p>
+</section>
+
+<!-- 財布の現金を数えたときだけ合計額を合わせる -->
+<section id="sh-cash" class="sheet">
+  <div class="hd"><span>財布の残高を合わせる</span><button class="x" type="button" data-close>✕</button></div>
+  <div class="cur">表示中の残高 ¥<span id="cash-cur">0</span></div>
+  <div class="amt"><small>¥</small><span id="cash-amt">0</span></div>
+  <div class="note" id="cash-note">数えた現金の合計額を入力</div>
+  <div class="pad" id="cash-pad"></div>
+  <button id="cash-ok" class="ok pink" type="button">この残高に合わせる</button>
 </section>
 
 <script>
@@ -214,13 +405,20 @@ function normalize(raw) {
     balance: isFinite(bal) && bal > 0 ? bal : 0,
     entries: Array.isArray(r.entries) ? r.entries.filter(e => e && typeof e === 'object').map(e => ({
       id: e.id != null ? e.id : Date.now() + Math.random(), iso: String(e.iso || ''), date: String(e.date || ''), name: String(e.name || ''),
-      amount: Math.floor(Number(e.amount)) || 0, catId: Number(e.catId) || 4, type: 'cash',
-      tags: Array.isArray(e.tags) ? e.tags : [], exported: !!e.exported, kind: e.kind === 'adjust' ? 'adjust' : 'spend'
+      amount: Math.floor(Number(e.amount)) || 0, catId: Number(e.catId) || 4, catName: String(e.catName || ''), type: e.kind === 'restraint' ? 'memo' : 'cash',
+      tags: Array.isArray(e.tags) ? e.tags : [], exported: !!e.exported,
+      kind: ['spend', 'adjust', 'deposit', 'restraint', 'reconcile'].includes(e.kind) ? e.kind : 'spend',
+      prevLastSet: e.prevLastSet && Number.isSafeInteger(e.prevLastSet.amount) && e.prevLastSet.amount >= 0 ? { iso: String(e.prevLastSet.iso || ''), amount: e.prevLastSet.amount } : null,
+      hadLastSet: e.hadLastSet === true,
+      balls: Array.isArray(e.balls) && e.balls.length <= 300 && e.balls.every(v => Number.isSafeInteger(v) && v > 0) &&
+        e.balls.reduce((sum, v) => sum + v, 0) === Math.floor(Number(e.amount)) ? e.balls.slice() : null
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false) }
+    settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar' }
   };
+  const usedIds = s.cats.map(c => c.id).concat(s.entries.map(e => e.catId)).filter(Number.isSafeInteger);
+  s.nextCatId = Math.max(1, usedIds.reduce((max, id) => Math.max(max, id), 0) + 1, Number.isSafeInteger(r.nextCatId) ? r.nextCatId : 1);
   return s;
 }
 function loadState() {
@@ -324,7 +522,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // ---------- three.js の読み込み ----------
 let THREE = null;
 try { THREE = await import('three'); } catch (e) { console.warn('[koro] three.js を読めませんでした', e); }
-let stage = null;
+let stage = null, daySceneOpen = false;
 if (THREE) { try { stage = initStage(); } catch (e) { console.warn('[koro] 3D の初期化に失敗', e); stage = null; } }
 if (!stage) $('fallback').style.display = 'flex';
 
@@ -493,6 +691,37 @@ const meshes = TIERS.map((t, k) => {
   const m = new THREE.InstancedMesh(BALL_GEO, mat, INST); m.count = 0; m.frustumCulled = false; m.renderOrder = 1;
   m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(INST * 3), 3); scene.add(m); return m;
 });
+// 我慢した金額のボールは器の物理演算・残高に一切加えない別の表示物。
+const restraintMats = meshes.map((m, i) => { const mat = m.material.clone(); mat.color.set(TIERS[i].col); return mat; });
+const restraintBalls = [];
+function clearRestraintBalls() {
+  for (const b of restraintBalls) scene.remove(b.mesh);
+  restraintBalls.length = 0;
+}
+function spawnRestraintBall(v, i) {
+  const mesh = new THREE.Mesh(BALL_GEO, restraintMats[tierOf(v)]);
+  mesh.scale.setScalar(radiusOf(v)); mesh.renderOrder = 5; scene.add(mesh);
+  const theta = i * 2.4, x = Math.sin(theta) * 0.32;
+  restraintBalls.push({ mesh, t0: simT, hit: false,
+    from: [cat.root.position.x + x, RIM_H + 3.3, cat.root.position.z - 0.2],
+    catch: [cat.root.position.x + x * 0.5, RIM_H + 1.18, cat.root.position.z + 0.32] });
+}
+function updateRestraintBalls() {
+  for (let i = restraintBalls.length - 1; i >= 0; i--) {
+    const b = restraintBalls[i], t = simT - b.t0, m = b.mesh;
+    if (t < 0.32) {
+      const u = Math.max(0, t / 0.32), e = u * u;
+      m.position.set(b.from[0] + (b.catch[0] - b.from[0]) * e, b.from[1] + (b.catch[1] - b.from[1]) * e, b.from[2] + (b.catch[2] - b.from[2]) * e);
+    } else {
+      if (!b.hit) { b.hit = true; catSwat(i % 2, 0.32); Snd.peshi(); burst(b.catch[0], b.catch[1], b.catch[2], '#c9a8ff', 7, 1.6); }
+      const u = Math.min(1, (t - 0.32) / 0.72), e = 1 - (1 - u) * (1 - u);
+      // うつわの上を高く飛び越え、手前の穴だけに向かう。財布のボールに接触しない。
+      m.position.set(b.catch[0] + (FX - b.catch[0]) * e, b.catch[1] + (F_YB + 0.16 - b.catch[1]) * e + 2.7 * Math.sin(Math.PI * e), b.catch[2] + (FZ - b.catch[2]) * e);
+      m.rotation.z += 0.17;
+      if (u >= 1) { scene.remove(m); restraintBalls.splice(i, 1); Snd.pokon(); burst(FX, F_YB + 0.16, FZ, '#d8b5ff', 5, 1.3); }
+    }
+  }
+}
 const GLOW = radialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,236,160,0.7)'], [1, 'rgba(255,236,160,0)']]);
 
 // ---- ボールの状態 ----
@@ -931,10 +1160,12 @@ function tick(dt) {
   updParticles(dt);
   const mo = motionOn();
   catUpdate(mo ? simT : stillClock, dt, mo);
+  if (restraintBalls.length) updateRestraintBalls();
 }
 function render() { writeInstances(); updBubble(); renderer.render(scene, camera); dirty = false; frames++; }
 function loop(ts) {
   raf = 0; if (hidden) return;
+  if (daySceneOpen && flows === 0) { lastTs = ts; return; }
   const fast = isFast(), minGap = fast ? 0 : 1000 / 30 - 3;
   if (ts - lastRender >= minGap) {
     const dt = clamp((ts - (lastTs || ts)) / 1000, 0, 1 / 30); lastTs = ts; lastRender = ts;
@@ -1054,6 +1285,23 @@ async function spendAnim(X, sunkCb) {
   } finally { onSunk = null; }
 }
 function celebrate() { C.cheerT = simT; bubble('ぴったり！', 2.2); Snd.chime(); burst(cat.root.position.x, RIM_H + 0.8, cat.root.position.z, '#ffd36b', 14, 2.4); wakeLoop(); }
+async function restraintAnim(values) {
+  if (!motionOn() || !values.length) return;
+  clearRestraintBalls();
+  C.flick = true; C.thetaT = 0; C.spd = 2.4; bubble('がまんできた！', 1.4);
+  await waitUntil(() => Math.abs(C.theta) < 0.03, 1.2);
+  const interval = clamp(3.2 / values.length, 0.045, 0.22);
+  try {
+    for (let i = 0; i < values.length; i++) {
+      if (skipReq) break;
+      spawnRestraintBall(values[i], i);
+      await wait(interval);
+    }
+    if (!skipReq) await waitUntil(() => restraintBalls.length === 0, 1.6);
+  } finally {
+    clearRestraintBalls(); C.flick = false; C.spd = 0.32;
+  }
+}
 
 // ---- 入力: 画面タップ（演出中はスキップ / ねこはびっくり）----
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -1073,7 +1321,7 @@ rebuild(state.balance);
 wakeLoop();
 
 return {
-  rain, spendAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
+  rain, spendAnim, restraintAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
   anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
@@ -1093,16 +1341,53 @@ async function exclusive(fn) {
 }
 function newEntry(kind, X, catId, name) {
   const d = new Date();
-  return { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), iso: d.toISOString(), date: K.todayStr(d), name: name || '', amount: X, catId, type: 'cash', tags: [], exported: false, kind };
+  return { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), iso: d.toISOString(), date: K.todayStr(d), name: name || '', amount: X, catId,
+    catName: kind === 'spend' ? (state.cats.find(c => c.id === catId)?.name || 'その他') : '',
+    type: kind === 'restraint' ? 'memo' : 'cash', tags: [], exported: false, kind };
 }
-async function runSpend(X, catId, name, kind) {   // 記録して、ボールを減らす演出
-  state.entries.push(newEntry(kind, X, catId, name)); state.balance -= X; save();
-  if (!stage) { chipSet(state.balance); return; }
+async function runSpend(X, catId, name, kind, previousLastSet) {   // 記録して、ボールを減らす演出
+  const entry = newEntry(kind, X, catId, name);
+  if (kind === 'adjust') { entry.prevLastSet = previousLastSet; entry.hadLastSet = true; }
+  state.entries.push(entry); state.balance -= X; save();
+  if (!stage) { entry.balls = K.decompose(X, 150); save(); chipSet(state.balance); showHistory(entry.id); return; }
   let shown = chipShown; const goal = state.balance;
-  await stage.spendAnim(X, b => { shown -= b.v; chipTo(Math.max(goal, shown), 0.25); });
+  const sunk = [];
+  const plan = await stage.spendAnim(X, b => { sunk.push(b.v); shown -= b.v; chipTo(Math.max(goal, shown), 0.25); });
+  // 穴へ落ちた実際の順を残す。スキップ時は選ばれた球の内訳を補完する。
+  const planned = plan.sel.map(b => b.v).concat(plan.breaks.filter(br => !br.pieces.some(p => p.sel && plan.sel.some(b => b.piece === p))).flatMap(br => br.pieces.filter(p => p.sel).map(p => p.v)));
+  const sum = values => values.reduce((n, v) => n + v, 0);
+  entry.balls = sum(sunk) === X ? sunk : sum(planned) === X ? planned : K.decompose(X, 150);
+  save();
   chipSet(goal); stage.reconcile(); stage.setDirty();
+  showHistory(entry.id);
 }
-// 入れる: 数えた現金の金額 A を設定
+// 入れる: 入力した額を現在の残高に足す
+async function addCash(X) {
+  X = Math.floor(Number(X)); if (!(X > 0) || !Number.isSafeInteger(X) || !Number.isSafeInteger(state.balance + X)) return false;
+  return exclusive(async () => {
+    const entry = newEntry('deposit', X, 4, '財布に入れた');
+    entry.balls = K.decompose(X, 150);
+    state.entries.push(entry); state.balance += X; save();
+    if (stage) {
+      chipTo(state.balance, stage.isMotion() ? 1.8 : 0);
+      await stage.rain(K.decompose(X, 999));
+      chipSet(state.balance); stage.reconcile(); stage.setDirty();
+    } else chipSet(state.balance);
+    showHistory(entry.id); return true;
+  });
+}
+// 我慢した金額は実際の現金にも器のボールにも反映しない
+async function recordRestraint(X, name) {
+  X = Math.floor(Number(X)); if (!(X > 0) || !Number.isSafeInteger(X)) return false;
+  return exclusive(async () => {
+    const entry = newEntry('restraint', X, 4, String(name || '').trim().slice(0, 30));
+    entry.balls = K.decompose(X, 150);
+    state.entries.push(entry); save();
+    if (stage) { await stage.restraintAnim(entry.balls); stage.reconcile(); stage.setDirty(); }
+    showHistory(entry.id); return true;
+  });
+}
+// 設定内: 数えた現金の合計額 A に残高を合わせる
 async function setCash(A) {
   A = Math.floor(Number(A)); if (!(A >= 0) || !isFinite(A)) return false;
   return exclusive(async () => {
@@ -1113,17 +1398,22 @@ async function setCash(A) {
       return true;
     }
     if (A > B) {
+      const entry = newEntry('reconcile', A - B, 4, '残高を合わせた'); entry.balls = K.decompose(A - B, 150);
+      entry.prevLastSet = state.lastSet; entry.hadLastSet = true;
+      state.entries.push(entry);
       state.balance = A; state.lastSet = { iso, amount: A }; save();
-      if (!stage) { chipSet(A); return true; }
+      if (!stage) { chipSet(A); showHistory(entry.id); return true; }
       chipTo(A, stage.isMotion() ? 1.8 : 0);
       await stage.rain(K.decompose(A - B, 999));
       chipSet(A); stage.reconcile(); stage.setDirty();
+      showHistory(entry.id);
       return true;
     }
     const X = B - A;
     if (!confirm('差額 ¥' + fmtN(X) + ' を『使い道不明』として記録しますか？')) return false;
+    const previous = state.lastSet;
     state.lastSet = { iso, amount: A }; save();
-    await runSpend(X, 4, '使い道不明', 'adjust');
+    await runSpend(X, 4, '使い道不明', 'adjust', previous);
     return true;
   });
 }
@@ -1131,13 +1421,452 @@ async function spend(X, catId, name) {
   X = Math.floor(Number(X));
   if (!(X > 0)) return false;
   if (X > state.balance) { toast('残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'); return false; }
-  const cid = state.cats.some(c => c.id === catId) ? catId : 4;
+  const cid = state.cats.some(c => c.id === catId) ? catId : state.cats[0].id;
   return exclusive(async () => { await runSpend(X, cid, String(name || '').slice(0, 30), 'spend'); return true; });
 }
 
 // =====================================================================
 // UI（シート・テンキー・設定）
 // =====================================================================
+const historyEl = $('history'), historyList = $('history-list');
+let historySession = 0, reactionTimer = 0;
+const monthOverlay = $('month-overlay');
+let viewedMonth = K.todayStr().slice(0, 7);
+function monthTotals(month) {
+  const groups = new Map(); let total = 0, count = 0;
+  for (const entry of state.entries) {
+    if (entry.kind !== 'spend' || !(entry.amount > 0) || !String(entry.date).startsWith(month + '-')) continue;
+    const name = entry.catName || state.cats.find(c => c.id === entry.catId)?.name || 'ジャンル不明';
+    groups.set(name, (groups.get(name) || 0) + entry.amount); total += entry.amount; count++;
+  }
+  return { total, count, categories: [...groups].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ja')) };
+}
+function renderMonth() {
+  stopMiniStages();
+  const bottleView = state.settings.monthView === 'bottle';
+  $('month-view-bar').setAttribute('aria-pressed', String(!bottleView));
+  $('month-view-bottle').setAttribute('aria-pressed', String(bottleView));
+  const { total, count, categories } = monthTotals(viewedMonth);
+  const [year, month] = viewedMonth.split('-');
+  $('month-label').textContent = year + '年' + Number(month) + '月';
+  $('month-total').textContent = '使った合計 ¥' + fmtN(total);
+  const list = $('month-list'); list.replaceChildren(); list.classList.toggle('bottles', bottleView);
+  if (!count) { const empty = document.createElement('p'); empty.className = 'month-empty'; empty.textContent = 'この月の支出はまだないよ。'; list.appendChild(empty); return; }
+  const palette = ['#7cdbbe', '#f4a8c8', '#baa5f5', '#8bceec', '#efc77d', '#97b9e5'];
+  const thumbnails = [];
+  for (const { name, amount } of categories) {
+    const row = document.createElement('button'); row.type = 'button'; row.className = 'month-category';
+    const head = document.createElement('div'); head.className = 'month-category-head';
+    const label = document.createElement('span'); label.textContent = name;
+    const value = document.createElement('strong'); value.textContent = '¥' + fmtN(amount);
+    head.append(label, value);
+    const track = document.createElement('div'); track.className = 'month-bar';
+    const bar = document.createElement('div'); bar.className = 'month-bar-fill';
+    bar.style.width = (amount / total * 100) + '%';
+    const hash = Array.from(name).reduce((n, char) => n + char.codePointAt(0), 0);
+    const color = palette[hash % palette.length];
+    bar.style.setProperty('--cat-color', color);
+    const mini = document.createElement('div'); mini.className = 'month-mini-bottle'; mini.setAttribute('aria-hidden', 'true'); mini.style.setProperty('--bottle-tint', color + '77');
+    const neck = document.createElement('div'); neck.className = 'month-mini-neck';
+    const body = document.createElement('div'); body.className = 'month-mini-body';
+    if (bottleView) {
+      const ballColors = ['#b9a7ff', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
+      for (const v of K.decompose(amount, 70)) {
+        const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
+        const ball = document.createElement('span'); ball.className = 'month-mini-ball';
+        ball.style.width = ball.style.height = (tier >= 5 ? 16 : tier >= 3 ? 14 : 11) + 'px';
+        ball.style.background = 'radial-gradient(circle at 30% 25%, #fff, ' + ballColors[tier] + ' 55%, #9382b3)';
+        body.appendChild(ball);
+      }
+    }
+    mini.append(neck, body);
+    if (bottleView) thumbnails.push({ mini, amount, color });
+    row.setAttribute('aria-label', name + '、' + fmtN(amount) + '円。小瓶を見る');
+    row.addEventListener('click', () => showCategoryVessel(viewedMonth, name, color, row));
+    track.appendChild(bar); row.append(head, track, mini); list.appendChild(row);
+  }
+  if (bottleView) renderMonthBottle3D(thumbnails);
+}
+// 見えているカードにだけ WebGL を割り当てる。閉じたりスクロールで外れたら解放する。
+let monthThumbnails = [], monthObserver = null;
+const miniStages = new Map();
+function stopMiniStages() {
+  if (monthObserver) { monthObserver.disconnect(); monthObserver = null; }
+  for (const [mini, stage] of miniStages) {
+    stage.dispose(); mini.classList.remove('rendered3d');
+    const canvas = mini.querySelector('canvas'); if (canvas) canvas.remove();
+  }
+  miniStages.clear();
+}
+function startMiniStages() {
+  if (!THREE || monthOverlay.hidden || state.settings.monthView !== 'bottle') return;
+  if (monthObserver) return;
+  const start = ({ mini, amount, color }) => {
+    if (monthOverlay.hidden || miniStages.has(mini)) return;
+    const canvas = document.createElement('canvas'); canvas.className = 'month-mini-canvas';
+    mini.appendChild(canvas);
+    try {
+      const animated = state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const stage = initDayStage(canvas, K.decompose(amount, 80), animated, true, color, true);
+      miniStages.set(mini, stage); mini.classList.add('rendered3d');
+    } catch (error) {
+      canvas.remove(); console.warn('[koro] 小瓶一覧の3D表示に失敗', error);
+    }
+  };
+  const stop = mini => {
+    const stage = miniStages.get(mini);
+    if (!stage) return;
+    stage.dispose(); miniStages.delete(mini);
+    mini.classList.remove('rendered3d');
+    const canvas = mini.querySelector('canvas'); if (canvas) canvas.remove();
+  };
+  if (typeof IntersectionObserver === 'function') {
+    monthObserver = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const item = monthThumbnails.find(t => t.mini === entry.target);
+        if (!item) continue;
+        if (entry.isIntersecting) start(item); else stop(item.mini);
+      }
+    }, { root: monthOverlay.querySelector('.month-card'), rootMargin: '80px' });
+    monthThumbnails.forEach(t => monthObserver.observe(t.mini));
+  } else monthThumbnails.forEach(start);
+}
+function renderMonthBottle3D(thumbnails) {
+  monthThumbnails = thumbnails;
+  startMiniStages();
+}
+function setMonthView(view) {
+  if (view !== 'bar' && view !== 'bottle') return;
+  state.settings.monthView = view; save(); renderMonth();
+}
+$('month-view-bar').addEventListener('click', () => setMonthView('bar'));
+$('month-view-bottle').addEventListener('click', () => setMonthView('bottle'));
+function closeMonth() { stopMiniStages(); if (monthOverlay.hidden) return; monthOverlay.hidden = true; $('month-open').focus(); }
+$('month-open').addEventListener('click', () => { viewedMonth = K.todayStr().slice(0, 7); renderMonth(); monthOverlay.hidden = false; startMiniStages(); $('month-close').focus(); });
+$('month-close').addEventListener('click', closeMonth);
+monthOverlay.addEventListener('click', e => { if (e.target === monthOverlay) closeMonth(); });
+function shiftMonth(delta) {
+  const [y, m] = viewedMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1);
+  viewedMonth = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'); renderMonth();
+}
+$('month-prev').addEventListener('click', () => shiftMonth(-1));
+$('month-next').addEventListener('click', () => shiftMonth(1));
+const dayOverlay = $('day-overlay');
+let dayTrigger = null, dayStage = null;
+let dayFromMonth = false;
+// 日計専用の小さな 3D シーン。財布のボールと残高には一切アクセスしない。
+function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff', mini = false) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, .1, 40);
+  if (mini) { camera.position.set(0, 1.1, 3.8); camera.lookAt(0, 0, 0); }
+  else { camera.position.set(0, 2.15, 7.1); camera.lookAt(0, .2, 0); }
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8bcff, 2.1));
+  const light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.set(-3, 7, 5); scene.add(light);
+  const fill = new THREE.DirectionalLight(0xa2dfff, 1.2); fill.position.set(4, 3, -2); scene.add(fill);
+  const bowlProfile = (bottle ? [[0, -1.26], [.72, -1.25], [1.03, -1.17], [1.09, -.86], [1.09, .52], [.81, .83], [.74, 1.06]] : [[0, -1.22], [.46, -1.16], [.84, -.91], [1.19, -.39], [1.49, .36], [1.63, .68]]).map(p => new THREE.Vector2(p[0], p[1]));
+  const bowlGeo = new THREE.LatheGeometry(bowlProfile, 48);
+  const bowlMat = new THREE.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: .29, roughness: .12, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
+  const bowl = new THREE.Mesh(bowlGeo, bowlMat); bowl.renderOrder = 3; scene.add(bowl);
+  const rimGeo = new THREE.TorusGeometry(bottle ? .74 : 1.63, .055, 10, 48);
+  const rimMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .14, clearcoat: 1, transparent: true, opacity: .88 });
+  const rim = new THREE.Mesh(rimGeo, rimMat); rim.rotation.x = Math.PI / 2; rim.position.y = bottle ? 1.06 : .68; scene.add(rim);
+  const shadowGeo = new THREE.CircleGeometry(1.4, 40);
+  const shadowMat = new THREE.MeshBasicMaterial({ color: '#8f82c0', transparent: true, opacity: .11, depthWrite: false });
+  const shadow = new THREE.Mesh(shadowGeo, shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.26; scene.add(shadow);
+  const sphereGeo = new THREE.SphereGeometry(1, 18, 13);
+  const colors = ['#f8aed0', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
+  const mats = colors.map(color => new THREE.MeshPhysicalMaterial({ color, roughness: .24, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 }));
+  const bodies = [];
+  let next = 0, elapsed = 0, still = 0, frame = 0, last = 0, ended = false;
+  function resize() {
+    const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 310);
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  function spawn(v, i) {
+    const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
+    const r = (mini ? [.17, .20, .21, .225, .245, .265] : [.12, .18, .21, .245, .27, .30])[tier];
+    const mesh = new THREE.Mesh(sphereGeo, mats[tier]); mesh.scale.setScalar(r); scene.add(mesh);
+    const angle = i * 2.39996, x = Math.cos(angle) * .38, z = Math.sin(angle) * .38;
+    const b = { mesh, r, x, y: 2.5 + (i % 3) * .18, z, vx: Math.cos(angle) * .8, vy: -1, vz: Math.sin(angle) * .8 };
+    mesh.position.set(x, b.y, z); bodies.push(b);
+  }
+  function step(h) {
+    for (const b of bodies) {
+      b.vy -= 14 * h;
+      b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h;
+      const rho = Math.hypot(b.x, b.z), edge = (bottle ? .96 : 1.48) - b.r * .45;
+      if (rho > edge) {
+        const nx = b.x / rho, nz = b.z / rho, out = b.vx * nx + b.vz * nz;
+        b.x = nx * edge; b.z = nz * edge;
+        if (out > 0) { b.vx -= 1.4 * out * nx; b.vz -= 1.4 * out * nz; }
+      }
+      const distance = Math.hypot(b.x, b.z), floor = bottle ? -1.18 + .14 * Math.pow(distance / 1.09, 2) + b.r : -1.18 + 1.55 * Math.pow(distance / 1.49, 2) + b.r;
+      if (b.y < floor) {
+        b.y = floor;
+        const slope = bottle ? .28 * distance / (1.09 * 1.09) : 3.1 * distance / (1.49 * 1.49);
+        const len = Math.hypot(slope, 1), nx = distance ? -slope * b.x / distance / len : 0, ny = 1 / len, nz = distance ? -slope * b.z / distance / len : 0;
+        const vn = b.vx * nx + b.vy * ny + b.vz * nz;
+        if (vn < 0) { b.vx -= 1.32 * vn * nx; b.vy -= 1.32 * vn * ny; b.vz -= 1.32 * vn * nz; }
+        b.vx *= .965; b.vz *= .965;
+        if (Math.abs(vn) > 2 && Snd) Snd.poyon(Math.min(1, b.r * 2));
+      }
+    }
+    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d2 = dx * dx + dy * dy + dz * dz, min = a.r + b.r;
+      if (d2 >= min * min) continue;
+      const d = Math.sqrt(d2) || .001, nx = d > .001 ? dx / d : 1, ny = d > .001 ? dy / d : 0, nz = d > .001 ? dz / d : 0;
+      const push = (min - d) * .52; a.x -= nx * push; a.y -= ny * push; a.z -= nz * push; b.x += nx * push; b.y += ny * push; b.z += nz * push;
+      const relative = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + (b.vz - a.vz) * nz;
+      if (relative < 0) { const impulse = -relative * .58; a.vx -= impulse * nx; a.vy -= impulse * ny; a.vz -= impulse * nz; b.vx += impulse * nx; b.vy += impulse * ny; b.vz += impulse * nz; }
+    }
+    for (const b of bodies) {
+      b.vx *= .992; b.vz *= .992;
+      b.mesh.position.set(b.x, b.y, b.z);
+      b.mesh.rotation.z += b.vx * h / b.r;
+      b.mesh.rotation.x -= b.vz * h / b.r;
+    }
+  }
+  const interval = Math.min(mini ? .13 : .18, (mini ? 2 : 2.5) / Math.max(1, values.length));
+  function advance(dt) {
+    elapsed += dt;
+    while (next < values.length && elapsed >= next * interval) { spawn(values[next], next); next++; }
+    for (let i = 0, steps = 2; i < steps; i++) step(dt / steps);
+    const speed = bodies.reduce((sum, b) => sum + Math.abs(b.vx) + Math.abs(b.vy) + Math.abs(b.vz), 0);
+    still = next === values.length && speed < bodies.length * .14 ? still + dt : 0;
+  }
+  function draw() { renderer.render(scene, camera); }
+  function loop(t) {
+    frame = 0; if (ended || document.hidden) return;
+    const dt = Math.min(.04, (t - (last || t)) / 1000); last = t;
+    advance(dt); draw();
+    if (elapsed < 8 && still < .7) frame = requestAnimationFrame(loop);
+  }
+  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && !frame && elapsed < 8) frame = requestAnimationFrame(loop); }
+  resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
+  if (animated && values.length) frame = requestAnimationFrame(loop);
+  else { for (let i = 0; i < values.length; i++) spawn(values[i], i); for (let i = 0; i < 330; i++) step(1 / 90); draw(); }
+  return { dispose() {
+    ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
+    bowlGeo.dispose(); bowlMat.dispose(); rimGeo.dispose(); rimMat.dispose(); shadowGeo.dispose(); shadowMat.dispose(); sphereGeo.dispose(); mats.forEach(m => m.dispose());
+    renderer.dispose(); if (mini && renderer.forceContextLoss) renderer.forceContextLoss();
+  } };
+}
+function closeDayVessel() {
+  if (dayOverlay.hidden) return;
+  if (dayStage) { dayStage.dispose(); dayStage = null; }
+  daySceneOpen = false;
+  if (stage) stage.setDirty();
+  dayOverlay.hidden = true;
+  if (dayFromMonth) { monthOverlay.hidden = false; dayFromMonth = false; startMiniStages(); }
+  if (dayTrigger && dayTrigger.focus) dayTrigger.focus();
+  dayTrigger = null;
+}
+function showDayVessel(date, expenses, trigger, category = null) {
+  if (dayStage) { dayStage.dispose(); dayStage = null; }
+  dayTrigger = trigger;
+  dayFromMonth = !!category;
+  if (dayFromMonth) { stopMiniStages(); monthOverlay.hidden = true; }
+  const total = expenses.reduce((sum, entry) => sum + Math.max(0, Number(entry.amount) || 0), 0);
+  $('day-title').textContent = category ? date + ' · ' + category.name + 'の小瓶' : date + 'に使った分';
+  $('day-total').textContent = '¥' + fmtN(total);
+  $('day-explain').textContent = category ? expenses.length + '件の支出が小瓶にころころ溜まるよ · 財布の残高は変わらないよ' : total ? expenses.length + '件の支出を日計のボールにして表示 · 財布の残高は変わらないよ' : 'この日は使った記録がないよ · 財布の残高は変わらないよ';
+  const values = K.decompose(total, 80), jar = $('day-vessel-balls'), canvas = $('day-canvas');
+  jar.replaceChildren();
+  $('day-vessel').classList.toggle('bottle', !!category);
+  $('day-vessel').style.setProperty('--bottle-color', category ? category.color : '#cceeff');
+  daySceneOpen = true;
+  dayOverlay.hidden = false;
+  canvas.hidden = false;
+  if (THREE) {
+    try { dayStage = initDayStage(canvas, values, state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, !!category, category?.color); }
+    catch (e) { console.warn('[koro] 日計の3D表示に失敗', e); dayStage = null; }
+  }
+  const fallback = !dayStage;
+  $('day-vessel').classList.toggle('fallback', fallback);
+  canvas.hidden = fallback; jar.hidden = !fallback;
+  if (fallback) {
+    const scale = Math.min(1, Math.sqrt(46 / Math.max(1, values.length))), frag = document.createDocumentFragment();
+    values.forEach((value, i) => {
+      const ball = document.createElement('span'); ball.className = 'day-ball'; ball.setAttribute('aria-hidden', 'true');
+      const size = historyBallStyle(value, ball), scaled = Math.max(11, Math.round(size * scale));
+      ball.style.width = ball.style.height = scaled + 'px';
+      if (value >= 10000) { ball.style.lineHeight = scaled + 'px'; ball.style.fontSize = Math.max(10, scaled * .5) + 'px'; }
+      ball.style.setProperty('--delay', Math.min(1700, i * Math.min(115, 1800 / Math.max(1, values.length))) + 'ms');
+      frag.appendChild(ball);
+    });
+    jar.appendChild(frag);
+  }
+  $('day-close').focus();
+}
+function showCategoryVessel(month, name, color, trigger) {
+  const expenses = state.entries.filter(e => e.kind === 'spend' && e.amount > 0 && String(e.date).startsWith(month + '-') && (e.catName || state.cats.find(c => c.id === e.catId)?.name || 'ジャンル不明') === name);
+  const [year, m] = month.split('-');
+  showDayVessel(year + '年' + Number(m) + '月', expenses, trigger, { name, color });
+}
+$('day-close').addEventListener('click', closeDayVessel);
+dayOverlay.addEventListener('click', e => { if (e.target === dayOverlay) closeDayVessel(); });
+function showHistoryReaction(kind, session) {
+  if (session !== historySession || !historyEl.classList.contains('open')) return;
+  const messages = { spend: '使った分、記録したにゃ', deposit: '財布に増えたにゃ！', restraint: 'がまん、できたにゃ！', adjust: '残高を整えたにゃ', reconcile: 'ぴったり合わせたにゃ' };
+  const el = $('history-reaction');
+  $('history-reaction-text').textContent = messages[kind] || '記録したにゃ';
+  el.hidden = false; el.classList.add('show');
+  clearTimeout(reactionTimer);
+  reactionTimer = setTimeout(() => { if (session === historySession) { el.hidden = true; el.classList.remove('show'); } }, 3200);
+}
+function historyBallStyle(v, el) {
+  const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
+  const colors = ['#b9a7ff', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
+  const sizes = [20, 24, 27, 30, 34, 38], size = sizes[tier];
+  el.style.width = el.style.height = size + 'px';
+  el.style.background = 'radial-gradient(circle at 29% 23%, #fff 0 11%, ' + colors[tier] + ' 38%, #8475b8 100%)';
+  if (tier === 5) { el.textContent = '¥'; el.style.textAlign = 'center'; el.style.lineHeight = size + 'px'; el.style.color = '#fff'; }
+  return size;
+}
+async function playHistoryRows(rows, session, reactionKind) {
+  for (const item of rows) {
+    if (session !== historySession || !historyEl.classList.contains('open')) return;
+    item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const plaque = item.querySelector('.history-plaque');
+    const values = item.ballValues;
+    if (!values.length) { item.classList.remove('waiting'); item.classList.add('revealed'); continue; }
+    // すべての球を落ちた順に送り出し、最後の一粒だけバーの先頭へ戻す。
+    const interval = Math.min(125, 1800 / Math.max(1, values.length - 1));
+    const runners = [], finished = [];
+    for (const [i, v] of values.entries()) {
+      const ball = document.createElement('span'); ball.className = 'history-runner'; ball.setAttribute('aria-hidden', 'true');
+      const size = historyBallStyle(v, ball);
+      plaque.appendChild(ball); runners.push(ball);
+      const right = 'translate(' + Math.max(0, plaque.clientWidth - 34 - size) + 'px, -50%) rotate(720deg)';
+      ball.returnFrom = right;
+      const outward = ball.animate([
+        { transform: 'translate(0, -50%) rotate(0deg)', opacity: 0 },
+        { transform: 'translate(16px, -50%) rotate(100deg)', opacity: 1, offset: .15 },
+        { transform: right, opacity: 1 }
+      ], { duration: 600, delay: i * interval, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
+      if (i < values.length - 1) outward.finished.then(() => ball.remove()).catch(() => {});
+      finished.push(outward.finished.catch(() => {}));
+    }
+    await Promise.all(finished);
+    if (session !== historySession) { runners.forEach(ball => ball.remove()); return; }
+    item.classList.remove('waiting'); item.classList.add('revealed', 'rolling-back');
+    const last = runners[runners.length - 1];
+    historyBallStyle(values[values.length - 1], item.querySelector('.history-ball'));
+    const returning = last.animate([
+      { transform: last.returnFrom }, { transform: 'translate(0, -50%) rotate(1080deg)' }
+    ], { duration: 470, easing: 'cubic-bezier(.4,0,.24,1)', fill: 'forwards' });
+    try { await returning.finished; } catch (e) { last.remove(); return; }
+    last.remove(); item.classList.remove('rolling-back');
+  }
+  if (reactionKind) showHistoryReaction(reactionKind, session);
+}
+function showHistory(freshId) {
+  closeDayVessel();
+  closeMonth();
+  closeSheets();
+  historySession++;
+  const session = historySession;
+  clearTimeout(reactionTimer);
+  $('history-reaction').hidden = true; $('history-reaction').classList.remove('show');
+  const animate = state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  historyEl.classList.toggle('still', !animate);
+  const entries = state.entries.slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
+  $('undo-last').disabled = !state.entries.length;
+  const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
+  const total = entries.filter(e => e.kind === 'spend' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
+  const restrained = entries.filter(e => e.kind === 'restraint' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
+  $('history-summary').textContent = entries.length + '件 · 使った ¥' + fmtN(total) + ' · 我慢した ¥' + fmtN(restrained) + ' · 残り ¥' + fmtN(state.balance);
+  historyList.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement('p'); empty.className = 'history-empty'; empty.textContent = 'まだお金の記録はないよ。'; historyList.appendChild(empty);
+  }
+  const daily = new Map();
+  for (const entry of entries) {
+    const date = entry.date || '日付なし';
+    if (!daily.has(date)) daily.set(date, { spend: 0, deposit: 0, restraint: 0, adjust: 0, expenses: [] });
+    const totals = daily.get(date), value = Number(entry.amount) || 0;
+    if (entry.kind === 'spend' || entry.kind === 'deposit' || entry.kind === 'restraint') totals[entry.kind] += value;
+    if (entry.kind === 'spend' && value > 0) totals.expenses.push(entry);
+    else if (entry.kind === 'reconcile') totals.adjust += value;
+    else if (entry.kind === 'adjust') totals.adjust -= value;
+  }
+  const frag = document.createDocumentFragment(), replayRows = []; let day = '';
+  entries.forEach((entry, i) => {
+    if (i === 0 || entry.date !== day) {
+      day = entry.date;
+      const heading = document.createElement('h2'); heading.className = 'history-day';
+      const dateKey = day || '日付なし';
+      const dateButton = document.createElement('button'); dateButton.className = 'history-day-open'; dateButton.type = 'button';
+      dateButton.textContent = dateKey + '  ·  容器を見る';
+      heading.appendChild(dateButton);
+      const totals = daily.get(dateKey), summary = document.createElement('span'); summary.className = 'history-day-total';
+      dateButton.addEventListener('click', () => showDayVessel(dateKey, totals.expenses, dateButton));
+      for (const [key, label, css] of [['spend', '使った', 'spent'], ['deposit', '入れた', 'added'], ['restraint', '我慢した', 'held'], ['adjust', '残高調整', 'adjusted']]) {
+        if (!totals[key]) continue;
+        const part = document.createElement('span'); part.className = css;
+        part.textContent = label + ' ' + (key === 'adjust' && totals[key] > 0 ? '+' : key === 'adjust' ? '−' : '') + '¥' + fmtN(Math.abs(totals[key]));
+        summary.appendChild(part);
+      }
+      heading.appendChild(summary); frag.appendChild(heading);
+    }
+    const item = document.createElement('div'); item.className = 'history-item ' + entry.kind + (entry.id === freshId ? ' fresh' : '');
+    // 古い保存データには球の内訳がないため、記録された金額から組み直す。
+    item.ballValues = entry.balls && entry.balls.length ? entry.balls : K.decompose(entry.amount, 150);
+    if (animate && freshId != null && entry.id === freshId) { item.classList.add('waiting'); replayRows.push(item); }
+    item.style.setProperty('--float', -(i % 6) * .41 + 's');
+    const plaque = document.createElement('div'); plaque.className = 'history-plaque';
+    const ball = document.createElement('span'); ball.className = 'history-ball'; ball.setAttribute('aria-hidden', 'true');
+    const info = document.createElement('div'); info.className = 'history-info';
+    const name = document.createElement('div'); name.className = 'history-name';
+    name.textContent = entry.name || (entry.kind === 'adjust' ? '使い道不明' : entry.kind === 'restraint' ? '我慢した' : entry.kind === 'deposit' ? '財布に入れた' : (entry.catName || state.cats.find(c => c.id === entry.catId)?.name || 'その他'));
+    const meta = document.createElement('div'); meta.className = 'history-meta';
+    const category = entry.catName || state.cats.find(c => c.id === entry.catId)?.name || 'ジャンル不明';
+    const time = entry.iso && !Number.isNaN(Date.parse(entry.iso)) ? new Date(entry.iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
+    const label = entry.kind === 'restraint' ? '残高はそのまま' : entry.kind === 'deposit' ? '財布に追加' : entry.kind === 'reconcile' ? '数えた現金に合わせた' : entry.kind === 'adjust' ? '使い道不明' : category;
+    const badge = document.createElement('span'); badge.className = 'history-kind';
+    badge.textContent = entry.kind === 'deposit' ? '入れた' : entry.kind === 'restraint' ? '我慢' : entry.kind === 'spend' ? '使った' : '調整';
+    const detailText = document.createElement('span'); detailText.textContent = label + (time ? ' · ' + time : '');
+    meta.append(badge, detailText);
+    info.append(name, meta);
+    const amount = document.createElement('strong'); amount.className = 'history-amount'; amount.textContent = (entry.kind === 'deposit' || entry.kind === 'reconcile' ? '+' : '') + '¥' + fmtN(entry.amount);
+    plaque.append(ball, info, amount); item.appendChild(plaque); frag.appendChild(item);
+  });
+  historyList.appendChild(frag); historyList.scrollTop = 0;
+  historyEl.classList.add('open'); historyEl.setAttribute('aria-hidden', 'false');
+  if (replayRows.length) playHistoryRows(replayRows, session, freshEntry.kind);
+  else if (freshEntry) showHistoryReaction(freshEntry.kind, session);
+}
+function closeHistory() {
+  closeDayVessel();
+  closeMonth();
+  historySession++;
+  clearTimeout(reactionTimer); $('history-reaction').hidden = true;
+  historyList.querySelectorAll('.history-runner').forEach(ball => { ball.getAnimations().forEach(a => a.cancel()); ball.remove(); });
+  historyEl.classList.remove('open'); historyEl.setAttribute('aria-hidden', 'true');
+}
+$('history-open').addEventListener('click', () => { if (!busy()) showHistory(); });
+$('history-close').addEventListener('click', closeHistory);
+$('undo-last').addEventListener('click', async () => {
+  if (busy() || !state.entries.length) return;
+  const entry = state.entries[state.entries.length - 1];
+  const delta = ['spend', 'adjust'].includes(entry.kind) ? entry.amount : ['deposit', 'reconcile'].includes(entry.kind) ? -entry.amount : 0;
+  if (!Number.isSafeInteger(state.balance + delta) || state.balance + delta < 0) { toast('残高を戻せない記録だよ'); return; }
+  const kindText = entry.kind === 'restraint' ? '我慢の記録' : entry.kind === 'deposit' ? '入れた記録' : entry.kind === 'spend' ? '使った記録' : '残高調整';
+  if (!confirm('直前の' + kindText + ' ¥' + fmtN(entry.amount) + ' を取り消しますか？')) return;
+  await exclusive(async () => {
+    closeHistory();
+    state.entries.pop(); state.balance += delta;
+    if (entry.kind === 'adjust' || entry.kind === 'reconcile') state.lastSet = entry.hadLastSet ? entry.prevLastSet : null;
+    save(); chipSet(state.balance);
+    if (stage) {
+      if (delta > 0 && state.settings.anim) await stage.rain(Array.isArray(entry.balls) ? entry.balls : K.decompose(delta, 150));
+      stage.rebuild(state.balance); stage.setDirty();
+    }
+    showHistory(); toast('直前の記録を取り消したよ'); return true;
+  });
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!monthOverlay.hidden) closeMonth(); else if (!dayOverlay.hidden) closeDayVessel(); else if (historyEl.classList.contains('open')) closeHistory(); });
 const scrim = $('scrim'), btns = $('btns');
 let openId = null;
 function openSheet(id) {
@@ -1162,13 +1891,28 @@ function typeInto(buf, k) {
 // 入れる
 let inBuf = '';
 function refreshIn() {
-  const A = Number(inBuf || 0), B = state.balance;
-  $('in-cur').textContent = fmtN(B); $('in-amt').textContent = fmtN(A);
-  $('in-note').textContent = inBuf === '' ? '' : A > B ? '+¥' + fmtN(A - B) + ' ぶん降ってくるよ' : A < B ? '¥' + fmtN(B - A) + ' ぶん減るよ（使い道不明）' : 'ぴったり！';
+  const X = Number(inBuf || 0);
+  $('in-cur').textContent = fmtN(state.balance); $('in-amt').textContent = fmtN(X);
+  $('in-note').textContent = inBuf === '' ? '追加する金額を入力' : '入れた後の残高 ¥' + fmtN(state.balance + X);
 }
 mkPad($('in-pad'), k => { inBuf = typeInto(inBuf, k); refreshIn(); });
 $('b-in').addEventListener('click', () => { if (busy()) return; inBuf = ''; refreshIn(); openSheet('sh-in'); });
-$('in-ok').addEventListener('click', () => { if (inBuf === '') return; const A = Number(inBuf); closeSheets(); setCash(A); });
+$('in-ok').addEventListener('click', () => { if (!Number(inBuf)) return; const X = Number(inBuf); closeSheets(); addCash(X); });
+// 我慢した: 入金・支出に含めず記録だけ増やす
+let resistBuf = '';
+mkPad($('resist-pad'), k => { resistBuf = typeInto(resistBuf, k); $('resist-amt').textContent = fmtN(Number(resistBuf || 0)); });
+$('b-resist').addEventListener('click', () => { if (busy()) return; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
+$('resist-ok').addEventListener('click', () => { const X = Number(resistBuf || 0); if (!(X > 0)) return; const name = $('resist-name').value; closeSheets(); recordRestraint(X, name); });
+// 残高を合わせる: 設定内だけに置き、入力値を合計額として扱う
+let cashBuf = '';
+function refreshCash() {
+  const A = Number(cashBuf || 0), B = state.balance;
+  $('cash-cur').textContent = fmtN(B); $('cash-amt').textContent = fmtN(A);
+  $('cash-note').textContent = cashBuf === '' ? '数えた現金の合計額を入力' : A > B ? '差額 +¥' + fmtN(A - B) : A < B ? '差額 −¥' + fmtN(B - A) : '残高と同じ';
+}
+mkPad($('cash-pad'), k => { cashBuf = typeInto(cashBuf, k); refreshCash(); });
+$('set-cash').addEventListener('click', () => { cashBuf = ''; refreshCash(); openSheet('sh-cash'); });
+$('cash-ok').addEventListener('click', () => { if (cashBuf === '') return; const A = Number(cashBuf); closeSheets(); setCash(A); });
 // 使う
 let outBuf = '', outCat = 1;
 function refreshOut() {
@@ -1177,6 +1921,7 @@ function refreshOut() {
 }
 function buildCats() {
   const el = $('out-cats'); el.textContent = '';
+  if (!state.cats.some(c => c.id === outCat)) outCat = state.cats[0].id;
   state.cats.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; if (c.id === outCat) b.classList.add('on'); b.addEventListener('click', () => { outCat = c.id; buildCats(); }); el.appendChild(b); });
 }
 mkPad($('out-pad'), k => { outBuf = typeInto(outBuf, k); refreshOut(); });
@@ -1190,6 +1935,67 @@ $('out-ok').addEventListener('click', async () => {
 $('gear').addEventListener('click', () => { $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
 $('set-anim').addEventListener('change', e => { state.settings.anim = e.target.checked; save(); if (stage) stage.setDirty(); });
 $('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
+const BACKUP_FORMAT = 'korokoro-backup';
+$('backup-save').addEventListener('click', () => {
+  const payload = { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), data: state };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a'); link.href = url; link.download = 'korokoro-backup-' + K.todayStr() + '.json';
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  toast('記録を書き出したよ');
+});
+$('backup-load').addEventListener('click', () => $('backup-file').click());
+$('backup-file').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!file || busy()) return;
+  try {
+    const backup = JSON.parse(await file.text());
+    if (backup.format !== BACKUP_FORMAT || backup.version !== 1 || !backup.data) throw Error('形式が違うよ');
+    const data = backup.data;
+    if (!Number.isSafeInteger(data.balance) || data.balance < 0 || !Array.isArray(data.entries) || !Array.isArray(data.cats) || !data.cats.length ||
+      data.entries.some(entry => !entry || !Number.isSafeInteger(entry.amount) || entry.amount < 0 || !['spend','adjust','deposit','restraint','reconcile'].includes(entry.kind)) ||
+      data.cats.some(cat => !cat || !Number.isSafeInteger(cat.id) || cat.id < 1 || typeof cat.name !== 'string' || !cat.name.trim()) ||
+      new Set(data.cats.map(cat => cat.id)).size !== data.cats.length) throw Error('記録の内容が正しくないよ');
+    const restored = K.normalize(data);
+    if (!confirm('この記録に復元しますか？\n残高 ¥' + fmtN(restored.balance) + ' · 履歴 ' + restored.entries.length + '件 · ジャンル ' + restored.cats.length + '件\n現在の記録は置き換わります。')) return;
+    await exclusive(async () => {
+      Object.assign(state, restored); save();
+      if (stage) { stage.rebuild(state.balance); stage.setDirty(); }
+      chipSet(state.balance); Snd.setOn(state.settings.sound); closeSheets(); closeHistory(); toast('記録を復元したよ');
+    });
+  } catch (error) { toast('復元できないファイルだよ: ' + error.message); }
+});
+// ジャンルを削除する前に、古い支出にも当時の名前を固定して残す。
+function addCategory(rawName) {
+  const name = String(rawName || '').trim().slice(0, 16);
+  if (!name) return false;
+  if (state.cats.some(c => c.name.toLocaleLowerCase() === name.toLocaleLowerCase())) { toast('同じ名前のジャンルがあるよ'); return false; }
+  const id = state.nextCatId++;
+  state.cats.push({ id, name }); outCat = id; save(); renderCatEditor(); return id;
+}
+function deleteCategory(id) {
+  const cat = state.cats.find(c => c.id === id);
+  if (!cat || state.cats.length <= 1) return false;
+  for (const entry of state.entries) if (entry.kind === 'spend' && entry.catId === id && !entry.catName) entry.catName = cat.name;
+  state.cats = state.cats.filter(c => c.id !== id);
+  if (outCat === id) outCat = state.cats[0].id;
+  save(); renderCatEditor(); return true;
+}
+function renderCatEditor() {
+  const list = $('cat-editor-list'); list.replaceChildren();
+  for (const cat of state.cats) {
+    const row = document.createElement('div'); row.className = 'cat-editor-row';
+    const name = document.createElement('span'); name.textContent = cat.name;
+    const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '削除';
+    remove.setAttribute('aria-label', cat.name + 'を削除'); remove.disabled = state.cats.length === 1;
+    remove.addEventListener('click', () => {
+      if (confirm('「' + cat.name + '」をジャンル一覧から削除しますか？\n過去の支出の名前は残ります。')) deleteCategory(cat.id);
+    });
+    row.append(name, remove); list.appendChild(row);
+  }
+}
+$('set-cats').addEventListener('click', () => { renderCatEditor(); $('cat-new').value = ''; openSheet('sh-cats'); });
+$('cat-add').addEventListener('click', () => { if (addCategory($('cat-new').value)) $('cat-new').value = ''; });
+$('cat-new').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (addCategory($('cat-new').value)) $('cat-new').value = ''; } });
 
 // ---------- 診断（?diag=1）と テスト用の公開 ----------
 if (DIAG) {
@@ -1206,7 +2012,7 @@ window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : state.balance,
   ballCount: () => stage ? stage.count() : 0,
-  setCash, spend, busy,
+  setCash, addCash, recordRestraint, spend, addCategory, deleteCategory, monthTotals, busy,
   skip: () => { if (stage) stage.skip(); },
   state: () => JSON.parse(JSON.stringify(state)),
   renderNow: () => stage ? stage.renderNow() : null,
