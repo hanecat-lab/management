@@ -241,6 +241,7 @@
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   }
   .sheet.open { transform: translateY(0); }
+  #sh-out { max-height: calc(100dvh - 12px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
   .sheet .hd { display: flex; align-items: center; justify-content: space-between; font-size: .95rem; color: var(--ink2); margin-bottom: 4px; }
   .sheet .x { width: 34px; height: 34px; border-radius: 50%; background: rgba(183,164,255,.25); font-size: 1rem; }
   .sheet .cur { font-size: .85rem; color: var(--ink2); }
@@ -285,6 +286,15 @@
   .gas-fields label { min-width: 0; font-size: .72rem; color: #55728f; font-weight: 700; }
   .gas-fields input { display: block; width: 100%; min-width: 0; margin-top: 3px; padding: 7px 4px; border: 2px solid #c9e1f2; border-radius: 10px; font: inherit; color: var(--ink); background: #fff; }
   .gas-fields input.computed { background: #e9f4fd; }
+  .gas-fields input.gas-active { border-color: #70a9d8; box-shadow: 0 0 0 3px #a4dbff77; }
+  #gas-target { margin: 7px 0 5px; font-size: .77rem; color: #39749b; font-weight: 800; }
+  #gas-pad { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 6px; }
+  #gas-pad button { height: 36px; font-size: 1rem; }
+  #gas-pad button.nav { background: #e6f3fe; font-size: .78rem; }
+  .gas-extra { margin-top: 8px; border-top: 1px solid #c9e1f2; padding-top: 7px; }
+  .gas-extra summary { cursor: pointer; color: #537ca0; font-size: .78rem; font-weight: 800; }
+  .gas-extra[open] summary { margin-bottom: 7px; }
+  .gas-extra #gas-place { width: 100%; max-width: none; }
   .gas-fields .gas-odo { display: block; margin-top: 8px; }
   .gas-fields .gas-odo input { max-width: 170px; }
   .gas-fields select { display: block; margin-top: 3px; padding: 6px 9px; border: 2px solid #c9e1f2; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
@@ -375,12 +385,16 @@
   <div class="note" id="out-note"></div>
   <div class="chips" id="out-cats"></div>
   <div id="gas-fields" class="gas-fields" hidden><div class="gas-grid">
-    <label>単価 ¥/L<input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 170.5"></label>
-    <label>金額 ¥<input id="gas-amount" type="number" min="1" step="1" inputmode="numeric" placeholder="例 5000"></label>
-    <label>リッター L<input id="gas-liters" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 17.14"></label>
-  </div><label class="gas-odo">オドメーター km（任意）<input id="gas-odo" type="number" min="0" step="0.1" inputmode="decimal" placeholder="現在の走行距離"></label>
-  <label class="gas-odo">リッター計算の端数<select id="gas-round-mode"><option value="round">四捨五入</option><option value="rounddown">切り捨て</option></select></label>
-  <p id="gas-note">どれか2つを入力すると残りを計算するよ。</p></div>
+    <label>単価 ¥/L<input id="gas-price" type="text" inputmode="none" readonly placeholder="例 170.5"></label>
+    <label>金額 ¥<input id="gas-amount" type="text" inputmode="none" readonly placeholder="例 5000"></label>
+    <label>リッター L<input id="gas-liters" type="text" inputmode="none" readonly placeholder="例 17.14"></label>
+  </div><label class="gas-odo">オドメーター km（任意）<input id="gas-odo" type="text" inputmode="none" readonly placeholder="現在の走行距離"></label>
+  <p id="gas-target">入力中：単価</p><div id="gas-pad" class="pad" aria-label="給油用テンキー"></div>
+  <p id="gas-note">どれか2つを入力すると残りを計算するよ。</p>
+  <details id="gas-extra" class="gas-extra"><summary>給油の詳細（任意）</summary>
+    <label>リッター計算の端数<select id="gas-round-mode"><option value="round">四捨五入</option><option value="rounddown">切り捨て</option></select></label>
+    <label class="gas-odo">給油した場所<input id="gas-place" type="text" maxlength="30" placeholder="なくてもOK" autocomplete="off"></label>
+  </details></div>
   <input id="out-name" type="text" maxlength="30" placeholder="品目（なくてもOK）" autocomplete="off">
   <div class="pad" id="out-pad"></div>
   <button id="out-ok" class="ok mint" type="button">使う</button>
@@ -2009,9 +2023,47 @@ $('cash-ok').addEventListener('click', () => { if (cashBuf === '') return; const
 // 使う
 let outBuf = '', outCat = 1;
 let gasManual = [];
+let gasActive = 'price';
 const gasKeys = ['price', 'amount', 'liters'];
+const gasAllKeys = ['price', 'amount', 'liters', 'odo'];
+const gasLabels = { price: '単価', amount: '金額', liters: 'リッター', odo: 'オドメーター' };
 const gasInput = key => $('gas-' + key);
 const gasRound = (v, places) => Math.round((v + Number.EPSILON) * 10 ** places) / 10 ** places;
+function selectGasInput(key) {
+  if (!gasAllKeys.includes(key)) return;
+  gasActive = key;
+  gasAllKeys.forEach(k => gasInput(k).classList.toggle('gas-active', k === key));
+  $('gas-target').textContent = '入力中：' + gasLabels[key];
+}
+function onGasEdited(key) {
+  gasManual = gasManual.filter(k => k !== key);
+  if (gasInput(key).value !== '') gasManual.push(key);
+  if (gasManual.length > 2) gasManual.shift();
+  refreshGas();
+}
+function pressGasKey(key) {
+  if (key === '前へ' || key === '次へ') {
+    selectGasInput(gasAllKeys[(gasAllKeys.indexOf(gasActive) + (key === '次へ' ? 1 : gasAllKeys.length - 1)) % gasAllKeys.length]); return;
+  }
+  const el = gasInput(gasActive), previous = el.classList.contains('computed') && key !== '⌫' && key !== '消去' ? '' : el.value;
+  let next = key === '消去' ? '' : key === '⌫' ? previous.slice(0, -1) : key === '.' ? previous.includes('.') || gasActive === 'amount' ? previous : (previous || '0') + '.' : previous + key;
+  if (/^0\d/.test(next)) next = next.replace(/^0+(?=\d)/, '');
+  const decimals = gasActive === 'amount' ? 0 : gasActive === 'odo' ? 1 : 2;
+  if (next.length > 12 || !new RegExp('^\\d*(?:\\.\\d{0,' + decimals + '})?$').test(next)) return;
+  el.value = next;
+  if (gasActive === 'odo') refreshGas(); else onGasEdited(gasActive);
+  Snd.blip();
+}
+gasAllKeys.forEach(key => {
+  const el = gasInput(key);
+  el.addEventListener('click', () => selectGasInput(key));
+  el.addEventListener('focus', () => selectGasInput(key));
+});
+for (const key of ['1','2','3','⌫','4','5','6','消去','7','8','9','.','前へ','0','00','次へ']) {
+  const button = document.createElement('button'); button.type = 'button'; button.textContent = key;
+  if (key === '前へ' || key === '次へ') button.classList.add('nav');
+  button.addEventListener('click', () => pressGasKey(key)); $('gas-pad').appendChild(button);
+}
 function refreshGas() {
   const manual = gasManual.filter(key => gasInput(key).value !== ''); gasManual = manual;
   if (manual.length < 2) gasKeys.forEach(key => { if (gasInput(key).classList.contains('computed')) gasInput(key).value = ''; });
@@ -2032,18 +2084,14 @@ function refreshGas() {
   const previous = [...state.entries].reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
   $('gas-note').textContent = odo != null && previous ? odo >= previous.gas.odometer ? '前回から ' + (gasRound(odo - previous.gas.odometer, 1)).toLocaleString('ja-JP') + 'km 走行' : '前回より距離が小さいよ。入力を確認してね。' : 'どれか2つを入力すると残りを計算するよ。';
 }
-for (const key of gasKeys) gasInput(key).addEventListener('input', () => {
-  gasManual = gasManual.filter(k => k !== key);
-  if (gasInput(key).value !== '') gasManual.push(key);
-  if (gasManual.length > 2) gasManual.shift();
-  refreshGas();
-});
+for (const key of gasKeys) gasInput(key).addEventListener('input', () => onGasEdited(key));
 $('gas-odo').addEventListener('input', refreshGas);
 $('gas-round-mode').addEventListener('change', refreshGas);
 function toggleGas() {
   const gas = outCat === K.GAS_CAT_ID;
   $('gas-fields').hidden = !gas; $('out-amount-panel').hidden = gas; $('out-pad').hidden = gas;
-  $('out-name').placeholder = gas ? '給油した場所（なくてもOK）' : '品目（なくてもOK）';
+  $('out-name').hidden = gas;
+  if (gas) selectGasInput(gasActive);
   refreshGas();
 }
 function refreshOut() {
@@ -2061,7 +2109,7 @@ function buildCats() {
   toggleGas();
 }
 mkPad($('out-pad'), k => { outBuf = typeInto(outBuf, k); refreshOut(); });
-$('b-out').addEventListener('click', () => { if (busy()) return; outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = ''); $('gas-odo').value = ''; $('gas-round-mode').value = 'round'; buildCats(); refreshOut(); openSheet('sh-out'); });
+$('b-out').addEventListener('click', () => { if (busy()) return; outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = ''); $('gas-odo').value = ''; $('gas-round-mode').value = 'round'; $('gas-place').value = ''; $('gas-extra').open = false; gasActive = 'price'; buildCats(); refreshOut(); openSheet('sh-out'); });
 $('out-ok').addEventListener('click', async () => {
   const isGas = outCat === K.GAS_CAT_ID;
   const X = Number(isGas ? gasInput('amount').value : outBuf || 0);
@@ -2082,7 +2130,7 @@ $('out-ok').addEventListener('click', async () => {
   }
   if (!(X > 0) || !Number.isSafeInteger(X)) return;
   if (X > state.balance) { const n = $('out-note'); n.classList.add('err'); n.textContent = '残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'; return; }
-  const nm = $('out-name').value.trim(); closeSheets(); spend(X, outCat, nm, gas);
+  const nm = (isGas ? $('gas-place').value : $('out-name').value).trim(); closeSheets(); spend(X, outCat, nm, gas);
 });
 // 設定
 $('gear').addEventListener('click', () => { $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
