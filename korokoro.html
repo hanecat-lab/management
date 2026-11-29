@@ -106,6 +106,13 @@
   .history-plaque::before { content: ''; position: absolute; inset: 3px 17px auto; height: 13px; border-radius: 50%; background: rgba(255,255,255,.56); filter: blur(5px); pointer-events: none; }
   .history-item.spend .history-plaque { border-color: #bdf5e5; background: linear-gradient(135deg, #f9fffd, #e0faf3 60%, #e4f7ff); }
   .history-item.spend .history-amount { color: #368b7d; }
+  .history-item.gas .history-plaque { border-color: #b6d8f1; background: linear-gradient(135deg, #f7fcff, #e4f2ff 62%, #e9e3ff); }
+  .history-item.gas .history-kind { background: #dcefff; color: #3b709b; }
+  .history-gas { margin-top: 3px; line-height: 1.35; font-size: .69rem; color: #58738e; overflow-wrap: anywhere; }
+  .gas-smoke { position: absolute; left: 8px; top: 50%; width: 20px; height: 13px; z-index: 1; pointer-events: none; }
+  .gas-smoke::before, .gas-smoke::after { content: ''; position: absolute; left: 0; top: 0; width: 16px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #a5b4cacc, #b9c5d766 58%, transparent 75%); animation: gasPuff .48s ease-out infinite; }
+  .gas-smoke::after { animation-delay: -.24s; }
+  @keyframes gasPuff { from { transform: translateX(0) scale(.45); opacity: .8; } to { transform: translateX(-25px) translateY(-7px) scale(1.6); opacity: 0; } }
   .history-item.fresh .history-plaque { border-color: #fff4b5; box-shadow: 0 9px 0 rgba(154,173,213,.16), 0 15px 26px rgba(127,91,161,.18), 0 0 19px rgba(255,223,117,.7); }
   .history-item.restraint .history-plaque { border-radius: 30px 12px 30px 12px; border-color: #e8d3ff; background: linear-gradient(135deg, #fbf4ff, #ece3ff 60%, #ffeef8); }
   .history-item.restraint .history-amount { color: #8c60cf; }
@@ -265,11 +272,23 @@
   .chips::-webkit-scrollbar { display: none; }
   .chips button { flex: none; padding: 6px 12px; border-radius: 999px; font-size: .85rem; background: #fff; border: 2px solid rgba(183,164,255,.4); }
   .chips button.on { background: var(--lav); color: #fff; border-color: #fff; }
+  #out-cats button.gas-fixed { position: sticky; left: 0; z-index: 2; background: #e1f1ff; border-color: #a8d3f2; }
+  #out-cats button.gas-fixed.on { background: #70a9d8; color: #fff; }
   #out-name, #resist-name {
     width: 100%; height: 38px; border-radius: 14px; border: 2px solid rgba(183,164,255,.4); padding: 0 12px; margin-bottom: 8px;
     font-family: inherit; font-size: .95rem; font-weight: 700; color: var(--ink); background: #fff; outline: none;
   }
   #out-name:focus, #resist-name:focus { border-color: var(--lav); }
+  .gas-fields { padding: 10px; margin: 5px 0 9px; border: 2px solid #c5dff4; border-radius: 17px; background: #f3faff; }
+  .gas-fields[hidden], #out-amount-panel[hidden], #out-pad[hidden] { display: none; }
+  .gas-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .gas-fields label { min-width: 0; font-size: .72rem; color: #55728f; font-weight: 700; }
+  .gas-fields input { display: block; width: 100%; min-width: 0; margin-top: 3px; padding: 7px 4px; border: 2px solid #c9e1f2; border-radius: 10px; font: inherit; color: var(--ink); background: #fff; }
+  .gas-fields input.computed { background: #e9f4fd; }
+  .gas-fields .gas-odo { display: block; margin-top: 8px; }
+  .gas-fields .gas-odo input { max-width: 170px; }
+  .gas-fields select { display: block; margin-top: 3px; padding: 6px 9px; border: 2px solid #c9e1f2; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
+  #gas-note { font-size: .72rem; color: #58738e; margin-top: 6px; }
   .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px; font-size: .95rem; }
   .row input { width: 44px; height: 26px; -webkit-appearance: none; appearance: none; border-radius: 999px; background: #d9d0ec; position: relative; cursor: pointer; transition: background .2s; }
   .row input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s var(--e-spring); box-shadow: 0 2px 4px rgba(0,0,0,.2); }
@@ -352,9 +371,16 @@
 <!-- 使う: 金額・ジャンル・品目 -->
 <section id="sh-out" class="sheet">
   <div class="hd"><span>いくら使った？</span><button class="x" type="button" data-close>✕</button></div>
-  <div class="amt"><small>¥</small><span id="out-amt">0</span></div>
+  <div id="out-amount-panel" class="amt"><small>¥</small><span id="out-amt">0</span></div>
   <div class="note" id="out-note"></div>
   <div class="chips" id="out-cats"></div>
+  <div id="gas-fields" class="gas-fields" hidden><div class="gas-grid">
+    <label>単価 ¥/L<input id="gas-price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 170.5"></label>
+    <label>金額 ¥<input id="gas-amount" type="number" min="1" step="1" inputmode="numeric" placeholder="例 5000"></label>
+    <label>リッター L<input id="gas-liters" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例 17.14"></label>
+  </div><label class="gas-odo">オドメーター km（任意）<input id="gas-odo" type="number" min="0" step="0.1" inputmode="decimal" placeholder="現在の走行距離"></label>
+  <label class="gas-odo">リッター計算の端数<select id="gas-round-mode"><option value="round">四捨五入</option><option value="rounddown">切り捨て</option></select></label>
+  <p id="gas-note">どれか2つを入力すると残りを計算するよ。</p></div>
   <input id="out-name" type="text" maxlength="30" placeholder="品目（なくてもOK）" autocomplete="off">
   <div class="pad" id="out-pad"></div>
   <button id="out-ok" class="ok mint" type="button">使う</button>
@@ -398,6 +424,7 @@ const APP_KEY  = 'korokoro_v1';            // localStorage はこのキーだけ
 
 // ===== 仮データの形と正規化（段2で洗練する。正規化は normalize に集める）=====
 const DEFAULT_CATS = [{ id: 1, name: '食費' }, { id: 2, name: '日用品' }, { id: 3, name: '交通費' }, { id: 4, name: 'その他' }, { id: 5, name: 'ガソリン' }];
+const GAS_CAT_ID = 5;
 function normalize(raw) {
   const r = (raw && typeof raw === 'object') ? raw : {};
   const bal = Math.floor(Number(r.balance));
@@ -410,6 +437,10 @@ function normalize(raw) {
       kind: ['spend', 'adjust', 'deposit', 'restraint', 'reconcile'].includes(e.kind) ? e.kind : 'spend',
       prevLastSet: e.prevLastSet && Number.isSafeInteger(e.prevLastSet.amount) && e.prevLastSet.amount >= 0 ? { iso: String(e.prevLastSet.iso || ''), amount: e.prevLastSet.amount } : null,
       hadLastSet: e.hadLastSet === true,
+      gas: e.kind === 'spend' && e.catId === GAS_CAT_ID && e.gas && Number.isSafeInteger(e.gas.amount) && e.gas.amount === Math.floor(Number(e.amount)) &&
+        Number.isFinite(e.gas.price) && e.gas.price > 0 && Number.isFinite(e.gas.liters) && e.gas.liters > 0 ?
+        { price: e.gas.price, amount: e.gas.amount, liters: e.gas.liters, odometer: Number.isFinite(e.gas.odometer) && e.gas.odometer >= 0 ? e.gas.odometer : null,
+          rounding: e.gas.rounding === 'rounddown' ? 'rounddown' : 'round' } : null,
       balls: Array.isArray(e.balls) && e.balls.length <= 300 && e.balls.every(v => Number.isSafeInteger(v) && v > 0) &&
         e.balls.reduce((sum, v) => sum + v, 0) === Math.floor(Number(e.amount)) ? e.balls.slice() : null
     })) : [],
@@ -417,6 +448,9 @@ function normalize(raw) {
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
     settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar' }
   };
+  const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
+  if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
+  s.cats = s.cats.filter(c => c.id === GAS_CAT_ID || c.name !== 'ガソリン');
   const usedIds = s.cats.map(c => c.id).concat(s.entries.map(e => e.catId)).filter(Number.isSafeInteger);
   s.nextCatId = Math.max(1, usedIds.reduce((max, id) => Math.max(max, id), 0) + 1, Number.isSafeInteger(r.nextCatId) ? r.nextCatId : 1);
   return s;
@@ -426,6 +460,32 @@ function loadState() {
 }
 function saveState(s) {
   try { localStorage.setItem(APP_KEY, JSON.stringify(s)); } catch (e) { /* 保存できなくても動かす */ }
+}
+// Decimal の量子化と同じく、金額・単価・リッターを整数で計算して浮動小数点誤差を避ける。
+function fuelHundredths(value) {
+  const text = String(value).trim();
+  if (!/^(?:\d+)(?:\.\d{1,2})?$/.test(text)) throw new Error('単価とリッターは小数点第2位まで入力してね');
+  const [whole, fraction = ''] = text.split('.');
+  return BigInt(whole) * 100n + BigInt((fraction + '00').slice(0, 2));
+}
+function fuelRoundDiv(numerator, denominator, mode = 'round') {
+  if (denominator <= 0n) throw new Error('0より大きい数値を入力してね');
+  const q = numerator / denominator, rest = numerator % denominator;
+  return mode === 'rounddown' ? q : q + (rest * 2n >= denominator ? 1n : 0n);
+}
+function fuelFixed2(value) { return (value / 100n).toString() + '.' + (value % 100n).toString().padStart(2, '0'); }
+function calcFuelLiters(amount, unitPrice, mode = 'round') {
+  const yenCents = fuelHundredths(amount);
+  if (yenCents <= 0n) throw new Error('金額は0より大きくしてね');
+  return fuelFixed2(fuelRoundDiv(yenCents * 100n, fuelHundredths(unitPrice), mode));
+}
+function calcFuelPrice(amount, liters) {
+  const yenCents = fuelHundredths(amount);
+  if (yenCents <= 0n) throw new Error('金額は0より大きくしてね');
+  return fuelFixed2(fuelRoundDiv(yenCents * 100n, fuelHundredths(liters)));
+}
+function calcFuelAmount(unitPrice, liters) {
+  return Number(fuelRoundDiv(fuelHundredths(unitPrice) * fuelHundredths(liters), 10000n));
 }
 const pad2 = n => String(n).padStart(2, '0');
 function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
@@ -483,7 +543,8 @@ const Snd = (function () {
     blip() { if (gate('blip', 80)) tone(700, 900, 0.08, 0.1, 'sine'); }
   };
 })();
-window.KORO = { APP_KEY, normalize, loadState, saveState, decompose, todayStr, Snd, DEFAULT_CATS };
+window.KORO = { APP_KEY, GAS_CAT_ID, normalize, loadState, saveState, decompose, todayStr, Snd, DEFAULT_CATS,
+  fuelMath: { liters: calcFuelLiters, price: calcFuelPrice, amount: calcFuelAmount, hundredths: fuelHundredths } };
 </script>
 
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.161.0/build/three.module.js"}}</script>
@@ -1094,9 +1155,15 @@ function updBalls(dt) {
         b.s = 1 + 0.45 * Math.sin(u * PI * 0.5) + 0.06 * Math.sin(u * 40); b.glow = 1; b.glowT = 1;
         if (u >= 1) { burst(b.x, b.y, b.z, b.tint, 16, 3.2); Snd.pop(); removeBall(b); if (a.done) a.done(b); }
       }
+      if (b.gasTrail && (a.type === 'fly' || a.type === 'fv') && simT - (b.lastSmoke || 0) > .16) {
+        b.lastSmoke = simT; burst(b.x, b.y - b.r * .25, b.z, '#aab7c6', 2, .27);
+      }
       if (b.st === 'kin' && dt > 0) { b.vx = clamp((b.x - ox) / dt, -12, 12); b.vy = clamp((b.y - oy) / dt, -12, 12); b.vz = clamp((b.z - oz) / dt, -12, 12); }
     }
     if (b.st === 'sink') {
+      if (b.gasTrail && simT - (b.lastSmoke || 0) > .12) {
+        b.lastSmoke = simT; burst(b.x, b.y + b.r * .35, b.z, '#aab7c6', 2, .24);
+      }
       b.s = b.sinkS * clamp(1 - (b.sinkY - b.y) / 0.45, 0, 1);
       if (b.s <= 0.03 || b.y < FLOOR_Y - 1) removeBall(b);
     }
@@ -1251,7 +1318,7 @@ function finishSpend(plan) {   // スキップ / アニメなし: 最終形へ
   cleanGone(); drainS.target = 0; C.flick = false; spoutS.target = 0;
   settleOffline();
 }
-async function spendAnim(X, sunkCb) {
+async function spendAnim(X, sunkCb, gasMode = false) {
   const plan = planSpend(X); onSunk = sunkCb;
   try {
     if (!motionOn()) { finishSpend(plan); return plan; }
@@ -1267,11 +1334,13 @@ async function spendAnim(X, sunkCb) {
     await wait(0.5);
     if (skipReq) { finishSpend(plan); return plan; }
     C.flick = true; C.thetaT = 0.3; C.spd = 2.4;   // 3) ねこが弾く
+    if (gasMode) bubble('ぶるるん！', 1.8);
     await waitUntil(() => Math.abs(C.theta - C.thetaT) < 0.03, 1.2);
     const order = plan.sel.slice().sort((p, q) => q.v - p.v || q.y - p.y), N = order.length, dl = clamp(4.8 / N, 0.06, 0.6), hop = N > 30 ? 0.24 : 0.32;
     for (let i = 0; i < N; i++) {
       if (skipReq) break;
       const b = order[i], phi = Math.atan2(-Math.cos(C.theta) * RIM_R, Math.sin(C.theta) * RIM_R), to = teePos(b, phi);
+      if (gasMode) b.gasTrail = true;
       b.st = 'kin'; b.asleep = false; b.anim = { type: 'hop', t0: simT, T: hop, from: [b.x, b.y, b.z], to, phi0: phi, side: i % 2, last: i === N - 1 && N > 1 };
       await wait(dl);
     }
@@ -1345,14 +1414,15 @@ function newEntry(kind, X, catId, name) {
     catName: kind === 'spend' ? (state.cats.find(c => c.id === catId)?.name || 'その他') : '',
     type: kind === 'restraint' ? 'memo' : 'cash', tags: [], exported: false, kind };
 }
-async function runSpend(X, catId, name, kind, previousLastSet) {   // 記録して、ボールを減らす演出
+async function runSpend(X, catId, name, kind, previousLastSet, gas) {   // 記録して、ボールを減らす演出
   const entry = newEntry(kind, X, catId, name);
+  if (kind === 'spend' && catId === K.GAS_CAT_ID && gas) entry.gas = gas;
   if (kind === 'adjust') { entry.prevLastSet = previousLastSet; entry.hadLastSet = true; }
   state.entries.push(entry); state.balance -= X; save();
   if (!stage) { entry.balls = K.decompose(X, 150); save(); chipSet(state.balance); showHistory(entry.id); return; }
   let shown = chipShown; const goal = state.balance;
   const sunk = [];
-  const plan = await stage.spendAnim(X, b => { sunk.push(b.v); shown -= b.v; chipTo(Math.max(goal, shown), 0.25); });
+  const plan = await stage.spendAnim(X, b => { sunk.push(b.v); shown -= b.v; chipTo(Math.max(goal, shown), 0.25); }, kind === 'spend' && catId === K.GAS_CAT_ID);
   // 穴へ落ちた実際の順を残す。スキップ時は選ばれた球の内訳を補完する。
   const planned = plan.sel.map(b => b.v).concat(plan.breaks.filter(br => !br.pieces.some(p => p.sel && plan.sel.some(b => b.piece === p))).flatMap(br => br.pieces.filter(p => p.sel).map(p => p.v)));
   const sum = values => values.reduce((n, v) => n + v, 0);
@@ -1417,12 +1487,12 @@ async function setCash(A) {
     return true;
   });
 }
-async function spend(X, catId, name) {
+async function spend(X, catId, name, gas = null) {
   X = Math.floor(Number(X));
   if (!(X > 0)) return false;
   if (X > state.balance) { toast('残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'); return false; }
   const cid = state.cats.some(c => c.id === catId) ? catId : state.cats[0].id;
-  return exclusive(async () => { await runSpend(X, cid, String(name || '').slice(0, 30), 'spend'); return true; });
+  return exclusive(async () => { await runSpend(X, cid, String(name || '').slice(0, 30), 'spend', undefined, gas); return true; });
 }
 
 // =====================================================================
@@ -1708,7 +1778,7 @@ $('day-close').addEventListener('click', closeDayVessel);
 dayOverlay.addEventListener('click', e => { if (e.target === dayOverlay) closeDayVessel(); });
 function showHistoryReaction(kind, session) {
   if (session !== historySession || !historyEl.classList.contains('open')) return;
-  const messages = { spend: '使った分、記録したにゃ', deposit: '財布に増えたにゃ！', restraint: 'がまん、できたにゃ！', adjust: '残高を整えたにゃ', reconcile: 'ぴったり合わせたにゃ' };
+  const messages = { spend: '使った分、記録したにゃ', gas: '給油したにゃ、ぶるるん！', deposit: '財布に増えたにゃ！', restraint: 'がまん、できたにゃ！', adjust: '残高を整えたにゃ', reconcile: 'ぴったり合わせたにゃ' };
   const el = $('history-reaction');
   $('history-reaction-text').textContent = messages[kind] || '記録したにゃ';
   el.hidden = false; el.classList.add('show');
@@ -1729,16 +1799,27 @@ async function playHistoryRows(rows, session, reactionKind) {
     if (session !== historySession || !historyEl.classList.contains('open')) return;
     item.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const plaque = item.querySelector('.history-plaque');
+    const gas = item.classList.contains('gas');
     const values = item.ballValues;
     if (!values.length) { item.classList.remove('waiting'); item.classList.add('revealed'); continue; }
     // すべての球を落ちた順に送り出し、最後の一粒だけバーの先頭へ戻す。
     const interval = Math.min(125, 1800 / Math.max(1, values.length - 1));
     const runners = [], finished = [];
     for (const [i, v] of values.entries()) {
-      const ball = document.createElement('span'); ball.className = 'history-runner'; ball.setAttribute('aria-hidden', 'true');
+      const ball = document.createElement('span'); ball.className = 'history-runner' + (gas ? ' gas-runner' : ''); ball.setAttribute('aria-hidden', 'true');
       const size = historyBallStyle(v, ball);
+      if (gas) {
+        const smoke = document.createElement('span'); smoke.className = 'gas-smoke'; smoke.setAttribute('aria-hidden', 'true');
+        plaque.appendChild(smoke);
+        const smokeRun = smoke.animate([
+          { transform: 'translate(-8px, -50%)', opacity: 0 },
+          { transform: 'translate(10px, -50%)', opacity: .8, offset: .18 },
+          { transform: 'translate(' + Math.max(0, plaque.clientWidth - 32) + 'px, -50%)', opacity: 0 }
+        ], { duration: 600, delay: i * interval, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
+        smokeRun.finished.then(() => smoke.remove()).catch(() => smoke.remove());
+      }
       plaque.appendChild(ball); runners.push(ball);
-      const right = 'translate(' + Math.max(0, plaque.clientWidth - 34 - size) + 'px, -50%) rotate(720deg)';
+      const right = 'translate(' + Math.max(0, plaque.clientWidth - (gas ? 18 : 34 + size)) + 'px, -50%) rotate(720deg)';
       ball.returnFrom = right;
       const outward = ball.animate([
         { transform: 'translate(0, -50%) rotate(0deg)', opacity: 0 },
@@ -1810,7 +1891,8 @@ function showHistory(freshId) {
       }
       heading.appendChild(summary); frag.appendChild(heading);
     }
-    const item = document.createElement('div'); item.className = 'history-item ' + entry.kind + (entry.id === freshId ? ' fresh' : '');
+    const isGas = entry.kind === 'spend' && entry.catId === K.GAS_CAT_ID;
+    const item = document.createElement('div'); item.className = 'history-item ' + entry.kind + (isGas ? ' gas' : '') + (entry.id === freshId ? ' fresh' : '');
     // 古い保存データには球の内訳がないため、記録された金額から組み直す。
     item.ballValues = entry.balls && entry.balls.length ? entry.balls : K.decompose(entry.amount, 150);
     if (animate && freshId != null && entry.id === freshId) { item.classList.add('waiting'); replayRows.push(item); }
@@ -1825,17 +1907,27 @@ function showHistory(freshId) {
     const time = entry.iso && !Number.isNaN(Date.parse(entry.iso)) ? new Date(entry.iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
     const label = entry.kind === 'restraint' ? '残高はそのまま' : entry.kind === 'deposit' ? '財布に追加' : entry.kind === 'reconcile' ? '数えた現金に合わせた' : entry.kind === 'adjust' ? '使い道不明' : category;
     const badge = document.createElement('span'); badge.className = 'history-kind';
-    badge.textContent = entry.kind === 'deposit' ? '入れた' : entry.kind === 'restraint' ? '我慢' : entry.kind === 'spend' ? '使った' : '調整';
+    badge.textContent = entry.kind === 'deposit' ? '入れた' : entry.kind === 'restraint' ? '我慢' : isGas ? '給油' : entry.kind === 'spend' ? '使った' : '調整';
     const detailText = document.createElement('span'); detailText.textContent = label + (time ? ' · ' + time : '');
     meta.append(badge, detailText);
     info.append(name, meta);
+    if (isGas && entry.gas) {
+      const detail = document.createElement('div'); detail.className = 'history-gas';
+      const g = entry.gas; let details = '¥' + g.price.toLocaleString('ja-JP') + '/L · ' + g.liters.toLocaleString('ja-JP') + 'L';
+      if (g.odometer != null) {
+        details += ' · オド ' + g.odometer.toLocaleString('ja-JP') + 'km';
+        const older = state.entries.slice(0, state.entries.indexOf(entry)).reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
+        if (older && g.odometer >= older.gas.odometer) details += ' · 前回から ' + gasRound(g.odometer - older.gas.odometer, 1).toLocaleString('ja-JP') + 'km';
+      }
+      detail.textContent = details; info.appendChild(detail);
+    }
     const amount = document.createElement('strong'); amount.className = 'history-amount'; amount.textContent = (entry.kind === 'deposit' || entry.kind === 'reconcile' ? '+' : '') + '¥' + fmtN(entry.amount);
     plaque.append(ball, info, amount); item.appendChild(plaque); frag.appendChild(item);
   });
   historyList.appendChild(frag); historyList.scrollTop = 0;
   historyEl.classList.add('open'); historyEl.setAttribute('aria-hidden', 'false');
-  if (replayRows.length) playHistoryRows(replayRows, session, freshEntry.kind);
-  else if (freshEntry) showHistoryReaction(freshEntry.kind, session);
+  if (replayRows.length) playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind);
+  else if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session);
 }
 function closeHistory() {
   closeDayVessel();
@@ -1843,6 +1935,7 @@ function closeHistory() {
   historySession++;
   clearTimeout(reactionTimer); $('history-reaction').hidden = true;
   historyList.querySelectorAll('.history-runner').forEach(ball => { ball.getAnimations().forEach(a => a.cancel()); ball.remove(); });
+  historyList.querySelectorAll('.gas-smoke').forEach(smoke => { smoke.getAnimations().forEach(a => a.cancel()); smoke.remove(); });
   historyEl.classList.remove('open'); historyEl.setAttribute('aria-hidden', 'true');
 }
 $('history-open').addEventListener('click', () => { if (!busy()) showHistory(); });
@@ -1915,6 +2008,44 @@ $('set-cash').addEventListener('click', () => { cashBuf = ''; refreshCash(); ope
 $('cash-ok').addEventListener('click', () => { if (cashBuf === '') return; const A = Number(cashBuf); closeSheets(); setCash(A); });
 // 使う
 let outBuf = '', outCat = 1;
+let gasManual = [];
+const gasKeys = ['price', 'amount', 'liters'];
+const gasInput = key => $('gas-' + key);
+const gasRound = (v, places) => Math.round((v + Number.EPSILON) * 10 ** places) / 10 ** places;
+function refreshGas() {
+  const manual = gasManual.filter(key => gasInput(key).value !== ''); gasManual = manual;
+  if (manual.length < 2) gasKeys.forEach(key => { if (gasInput(key).classList.contains('computed')) gasInput(key).value = ''; });
+  gasKeys.forEach(key => gasInput(key).classList.remove('computed'));
+  if (manual.length === 2) {
+    const target = gasKeys.find(key => !manual.includes(key));
+    try {
+      const price = gasInput('price').value, amount = gasInput('amount').value, liters = gasInput('liters').value;
+      let result = '';
+      if (target === 'amount') result = String(K.fuelMath.amount(price, liters));
+      if (target === 'price') result = K.fuelMath.price(amount, liters);
+      if (target === 'liters') result = K.fuelMath.liters(amount, price, $('gas-round-mode').value);
+      gasInput(target).value = Number(result) > 0 ? result : '';
+      if (Number(result) > 0) gasInput(target).classList.add('computed');
+    } catch (error) { gasInput(target).value = ''; }
+  }
+  const odo = $('gas-odo').value === '' ? null : Number($('gas-odo').value);
+  const previous = [...state.entries].reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
+  $('gas-note').textContent = odo != null && previous ? odo >= previous.gas.odometer ? '前回から ' + (gasRound(odo - previous.gas.odometer, 1)).toLocaleString('ja-JP') + 'km 走行' : '前回より距離が小さいよ。入力を確認してね。' : 'どれか2つを入力すると残りを計算するよ。';
+}
+for (const key of gasKeys) gasInput(key).addEventListener('input', () => {
+  gasManual = gasManual.filter(k => k !== key);
+  if (gasInput(key).value !== '') gasManual.push(key);
+  if (gasManual.length > 2) gasManual.shift();
+  refreshGas();
+});
+$('gas-odo').addEventListener('input', refreshGas);
+$('gas-round-mode').addEventListener('change', refreshGas);
+function toggleGas() {
+  const gas = outCat === K.GAS_CAT_ID;
+  $('gas-fields').hidden = !gas; $('out-amount-panel').hidden = gas; $('out-pad').hidden = gas;
+  $('out-name').placeholder = gas ? '給油した場所（なくてもOK）' : '品目（なくてもOK）';
+  refreshGas();
+}
 function refreshOut() {
   $('out-amt').textContent = fmtN(Number(outBuf || 0));
   const n = $('out-note'); n.classList.remove('err'); n.textContent = 'いまの残高 ¥' + fmtN(state.balance);
@@ -1922,14 +2053,36 @@ function refreshOut() {
 function buildCats() {
   const el = $('out-cats'); el.textContent = '';
   if (!state.cats.some(c => c.id === outCat)) outCat = state.cats[0].id;
-  state.cats.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; if (c.id === outCat) b.classList.add('on'); b.addEventListener('click', () => { outCat = c.id; buildCats(); }); el.appendChild(b); });
+  [...state.cats].sort((a, b) => (b.id === K.GAS_CAT_ID) - (a.id === K.GAS_CAT_ID)).forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.name; if (c.id === K.GAS_CAT_ID) b.classList.add('gas-fixed'); if (c.id === outCat) b.classList.add('on'); b.addEventListener('click', () => {
+    if (outCat !== K.GAS_CAT_ID && c.id === K.GAS_CAT_ID && outBuf) { gasInput('amount').value = outBuf; gasManual = ['amount']; }
+    if (outCat === K.GAS_CAT_ID && c.id !== K.GAS_CAT_ID) outBuf = gasInput('amount').value || '';
+    outCat = c.id; buildCats(); refreshOut();
+  }); el.appendChild(b); });
+  toggleGas();
 }
 mkPad($('out-pad'), k => { outBuf = typeInto(outBuf, k); refreshOut(); });
-$('b-out').addEventListener('click', () => { if (busy()) return; outBuf = ''; $('out-name').value = ''; buildCats(); refreshOut(); openSheet('sh-out'); });
+$('b-out').addEventListener('click', () => { if (busy()) return; outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = ''); $('gas-odo').value = ''; $('gas-round-mode').value = 'round'; buildCats(); refreshOut(); openSheet('sh-out'); });
 $('out-ok').addEventListener('click', async () => {
-  const X = Number(outBuf || 0); if (!(X > 0)) return;
+  const isGas = outCat === K.GAS_CAT_ID;
+  const X = Number(isGas ? gasInput('amount').value : outBuf || 0);
+  let gas = null;
+  if (isGas) {
+    const price = Number(gasInput('price').value), liters = Number(gasInput('liters').value), odoText = $('gas-odo').value, odometer = odoText === '' ? null : Number(odoText);
+    let mathValid = false;
+    try {
+      if (gasManual.includes('price') && gasManual.includes('liters')) mathValid = K.fuelMath.amount(gasInput('price').value, gasInput('liters').value) === X;
+      if (gasManual.includes('amount') && gasManual.includes('price')) mathValid = K.fuelMath.liters(gasInput('amount').value, gasInput('price').value, $('gas-round-mode').value) === gasInput('liters').value;
+      if (gasManual.includes('amount') && gasManual.includes('liters')) mathValid = K.fuelMath.price(gasInput('amount').value, gasInput('liters').value) === gasInput('price').value;
+    } catch (error) { mathValid = false; }
+    if (gasManual.length < 2 || !mathValid || !Number.isFinite(price) || price <= 0 || !Number.isFinite(liters) || liters <= 0 || !Number.isSafeInteger(X) || X <= 0 ||
+      (odometer != null && (!Number.isFinite(odometer) || odometer < 0))) {
+      $('gas-note').textContent = '単価・金額・リッターのうち2つと、正しい数値を入力してね。'; return;
+    }
+    gas = { price, amount: X, liters, odometer, rounding: $('gas-round-mode').value === 'rounddown' ? 'rounddown' : 'round' };
+  }
+  if (!(X > 0) || !Number.isSafeInteger(X)) return;
   if (X > state.balance) { const n = $('out-note'); n.classList.add('err'); n.textContent = '残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'; return; }
-  const nm = $('out-name').value.trim(); closeSheets(); spend(X, outCat, nm);
+  const nm = $('out-name').value.trim(); closeSheets(); spend(X, outCat, nm, gas);
 });
 // 設定
 $('gear').addEventListener('click', () => { $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
@@ -1974,7 +2127,7 @@ function addCategory(rawName) {
 }
 function deleteCategory(id) {
   const cat = state.cats.find(c => c.id === id);
-  if (!cat || state.cats.length <= 1) return false;
+  if (!cat || id === K.GAS_CAT_ID || state.cats.length <= 1) return false;
   for (const entry of state.entries) if (entry.kind === 'spend' && entry.catId === id && !entry.catName) entry.catName = cat.name;
   state.cats = state.cats.filter(c => c.id !== id);
   if (outCat === id) outCat = state.cats[0].id;
@@ -1986,7 +2139,8 @@ function renderCatEditor() {
     const row = document.createElement('div'); row.className = 'cat-editor-row';
     const name = document.createElement('span'); name.textContent = cat.name;
     const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = '削除';
-    remove.setAttribute('aria-label', cat.name + 'を削除'); remove.disabled = state.cats.length === 1;
+    remove.setAttribute('aria-label', cat.id === K.GAS_CAT_ID ? 'ガソリンは固定ジャンル' : cat.name + 'を削除'); remove.disabled = state.cats.length === 1 || cat.id === K.GAS_CAT_ID;
+    if (cat.id === K.GAS_CAT_ID) remove.textContent = '固定';
     remove.addEventListener('click', () => {
       if (confirm('「' + cat.name + '」をジャンル一覧から削除しますか？\n過去の支出の名前は残ります。')) deleteCategory(cat.id);
     });
