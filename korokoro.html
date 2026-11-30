@@ -82,8 +82,18 @@
   .history-reaction[hidden] { display: none; }
   .history-reaction.show { animation: historyAppear .36s var(--e-spring) both; }
   .history-reaction .cat-face { font-size: 1.35rem; line-height: 1; }
-  #history-close, #month-open, #undo-last { background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; }
+  #month-open, #undo-last { background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; }
+  .history-cat-lane { position: relative; flex: none; width: min(100%, 600px); height: 86px; margin: 0 auto 2px; background: radial-gradient(ellipse 65% 3px at 50% 76px, #9587b02a, transparent); }
+  #history-close { position: absolute; left: 0; top: 0; width: 96px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  #history-close:focus-visible { outline: 3px solid #8171cc; outline-offset: 2px; }
+  #history-close canvas { display: block; width: 88px; height: 65px; pointer-events: none; }
+  #history-close .return-label { color: #756b91; opacity: .6; font-size: .7rem; font-weight: 800; line-height: 1; letter-spacing: .08em; }
+  #history-close .cat-fallback { display: none; font-size: 2.4rem; height: 65px; line-height: 65px; }
+  #history-close.fallback canvas { display: none; }
+  #history-close.fallback .cat-fallback { display: block; }
+  #history.returning { pointer-events: none; }
   #month-open { background: #dcf6ec; }
+  #reward-open { background: #fff2c9; border-color: #fff9de; color: #86649b; }
   #undo-last:disabled { opacity: .45; }
   #history-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 17px calc(34px + env(safe-area-inset-bottom)); max-width: 600px; width: 100%; margin: 0 auto; }
   .history-day { margin: 15px 8px 11px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 11px; font-size: .82rem; color: #6b6194; }
@@ -97,6 +107,9 @@
   .history-day-total .adjusted { color: #72748b; }
   .history-item { margin: 0 0 13px; }
   .history-item.fresh { animation: historyAppear .34s var(--e-spring) both; }
+  .history-item.restraint.waiting { clip-path: inset(0 100% 0 0); animation: none !important; }
+  .history-item.restraint.revealing { animation: none; }
+  .history-item.restraint.fresh.revealed { animation: none; }
   .history-plaque {
     position: relative; width: 100%; min-height: 74px; border-radius: 27px; display: flex; align-items: center; gap: 12px;
     padding: 11px 17px; background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(220,248,255,.78) 52%, rgba(241,228,255,.86));
@@ -109,13 +122,19 @@
   .history-item.gas .history-plaque { border-color: #b6d8f1; background: linear-gradient(135deg, #f7fcff, #e4f2ff 62%, #e9e3ff); }
   .history-item.gas .history-kind { background: #dcefff; color: #3b709b; }
   .history-gas { margin-top: 3px; line-height: 1.35; font-size: .69rem; color: #58738e; overflow-wrap: anywhere; }
-  .gas-smoke { position: absolute; left: 8px; top: 50%; width: 20px; height: 13px; z-index: 1; pointer-events: none; }
-  .gas-smoke::before, .gas-smoke::after { content: ''; position: absolute; left: 0; top: 0; width: 16px; height: 12px; border-radius: 50%; background: radial-gradient(circle, #a5b4cacc, #b9c5d766 58%, transparent 75%); animation: gasPuff .48s ease-out infinite; }
+  .gas-smoke { position: absolute; left: calc(-83px - var(--smoke-trail, 0px)); top: calc(50% + var(--smoke-rise, 0px)); width: 116px; height: 28px; z-index: 4; pointer-events: none;
+    background: radial-gradient(ellipse 22px 14px at 82% 54%, #869cbaa6, transparent 78%), radial-gradient(ellipse 25px 15px at 51% 45%, #9cadc18c, transparent 80%), radial-gradient(ellipse 20px 13px at 21% 54%, #b6c5d48c, transparent 80%); }
+  .history-runner.gas-runner { z-index: 5; }
+  .gas-smoke::before, .gas-smoke::after { content: ''; position: absolute; left: 82px; top: 4px; width: 28px; height: 20px; border-radius: 50%; background: radial-gradient(circle, #879db9d9 0%, #a6b9d080 48%, transparent 78%); animation: gasPuff .5s ease-out infinite; }
+  .gas-smoke::after { left: 46px; }
   .gas-smoke::after { animation-delay: -.24s; }
-  @keyframes gasPuff { from { transform: translateX(0) scale(.45); opacity: .8; } to { transform: translateX(-25px) translateY(-7px) scale(1.6); opacity: 0; } }
+  @keyframes gasPuff { from { transform: translateX(0) scale(.7); opacity: .95; } to { transform: translateX(-30px) translateY(-6px) scale(1.45); opacity: 0; } }
   .history-item.fresh .history-plaque { border-color: #fff4b5; box-shadow: 0 9px 0 rgba(154,173,213,.16), 0 15px 26px rgba(127,91,161,.18), 0 0 19px rgba(255,223,117,.7); }
   .history-item.restraint .history-plaque { border-radius: 30px 12px 30px 12px; border-color: #e8d3ff; background: linear-gradient(135deg, #fbf4ff, #ece3ff 60%, #ffeef8); }
   .history-item.restraint .history-amount { color: #8c60cf; }
+  .history-item.restraint .history-ball { display: grid; place-items: center; color: #f6bc53; font-size: 31px; line-height: 1; background: none; box-shadow: none; text-shadow: 0 1px #fff9dc, 0 3px 7px #b374b099; }
+  .history-delivery-star { position: fixed; z-index: 8; width: 36px; height: 36px; display: grid; place-items: center; color: #ffd36e; font-size: 35px; text-shadow: 0 0 10px #fff9bc, 0 3px 6px #ad78b5; pointer-events: none; }
+  .history-item.restraint.delivering .history-ball { visibility: hidden; }
   .history-item.deposit .history-plaque { border-color: #ffd3e4; background: linear-gradient(135deg, #fffafd, #ffe7f0 60%, #fff4dc); }
   .history-item.deposit .history-amount { color: #d26491; }
   .history-item.reconcile .history-plaque, .history-item.adjust .history-plaque { border-radius: 16px; border-color: #d8dbe7; background: linear-gradient(135deg, #fff, #eef0f6); box-shadow: 0 5px 14px rgba(103,108,130,.13); }
@@ -167,6 +186,39 @@
   .month-mini-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px #65588944); }
   .month-empty { text-align: center; color: var(--ink2); padding: 22px 0; font-size: .83rem; }
   .month-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #fff; font-size: 1.05rem; }
+  .reward-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487088; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .reward-overlay[hidden] { display: none; }
+  .reward-overlay.auto-delivery .reward-card { animation: rewardEnter .45s cubic-bezier(.2,.75,.2,1) both; }
+  @keyframes rewardEnter { from { opacity: .45; transform: translateX(85px) scale(.95); } to { opacity: 1; transform: none; } }
+  .reward-card { position: relative; width: min(100%, 420px); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 17px 24px; border-radius: 28px; border: 2px solid #fff9db; background: radial-gradient(circle at 87% 8%, #fff2b9, transparent 40%), linear-gradient(155deg, #fffaf9, #ece5ff); box-shadow: 0 17px 40px #493b6488, inset 0 0 26px #fff6d2; }
+  .reward-card h2 { font-size: 1.12rem; padding-right: 32px; }
+  .reward-card .month-nav { margin-top: 14px; }
+  #reward-label { font-weight: 900; }
+  .reward-summary { text-align: center; font-size: .84rem; color: #806795; }
+  #reward-total { display: block; font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.75rem; color: #9761bc; }
+  .reward-note { margin: 4px auto 12px; text-align: center; color: var(--ink2); font-size: .74rem; }
+  .reward-list { display: grid; gap: 8px; max-height: min(45dvh, 370px); overflow: auto; }
+  .reward-list[hidden], .reward-vessel[hidden] { display: none; }
+  .reward-day { padding: 9px 11px; border-radius: 16px; background: #ffffffb9; box-shadow: 0 3px 10px #8877a522; }
+  .reward-day-head { display: flex; justify-content: space-between; gap: 8px; color: #75569c; font-size: .85rem; }
+  .reward-entry { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; font-size: .78rem; color: #7c7297; }
+  .reward-entry span { overflow-wrap: anywhere; }
+  .reward-entry strong { flex: none; }
+  .reward-vessel { position: relative; width: min(100%, 340px); height: 286px; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; }
+  .reward-vessel.compact { height: 154px; margin-bottom: 10px; }
+  .reward-vessel canvas { display: block; width: 100%; height: 100%; }
+  .reward-vessel.fallback canvas { display: none; }
+  .reward-fallback { display: none; position: absolute; inset: 44px 22px 18px; padding: 48px 14px 14px; border: 8px ridge #f6cf74; border-radius: 20px 20px 36px 36px; background: linear-gradient(115deg, #6f4cbdc9, #e0b9ff99, #6048a7d9); box-shadow: 0 12px 20px #71558c55; overflow: hidden; }
+  .reward-vessel.fallback .reward-fallback { display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 3px; }
+  .reward-vessel.compact.fallback .reward-fallback { inset: 14px 30px 13px; padding: 27px 8px 8px; border-width: 5px; }
+  .reward-star-amount { position: absolute; bottom: 5px; left: 12px; right: 12px; min-height: 19px; border-radius: 12px; text-align: center; font-size: .78rem; color: #72538f; background: #fff9e8c9; pointer-events: none; }
+  .reward-star-amount:empty { background: none; }
+  .reward-fallback::before { content: '✦'; position: absolute; top: 5px; left: 45%; font-size: 2rem; color: #ffe790; text-shadow: 0 0 12px #fff6b9; }
+  .reward-vessel.awaiting-first .reward-fallback::before { opacity: 0; animation: rewardEmblem .3s ease-out 1.65s forwards; }
+  @keyframes rewardEmblem { to { opacity: 1; } }
+  .reward-fallback .reward-ball { width: 23px; height: 24px; flex: none; padding: 0; background: none; color: #ffdb73; font-size: 25px; line-height: 1; text-shadow: 0 1px #fff, 1px 2px 4px #59418688; }
+  .reward-fallback .reward-ball.new, .reward-fallback .reward-ball.replay { animation: rewardDrop .8s ease-in both; animation-delay: var(--reward-delay, 0ms); }
+  @keyframes rewardDrop { from { transform: translate(90px, -230px) scale(.7); opacity: 0; } 70% { transform: translate(0, 4px) scale(1.1,.85); opacity: 1; } to { transform: none; opacity: 1; } }
   .day-card { position: relative; width: min(100%, 390px); max-height: calc(100dvh - 32px); overflow: auto; padding: 19px 16px 22px; border-radius: 30px; background: linear-gradient(165deg, #f9feff, #eee8ff); border: 2px solid #fff; box-shadow: 0 16px 40px #493b6488; text-align: center; }
   .day-card h2 { font-size: 1.1rem; }
   .day-total { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.7rem; margin: 5px 0 0; color: #448e88; }
@@ -191,7 +243,6 @@
   @keyframes historyFloat { 0%, 100% { transform: translateY(0) rotate(-.5deg); } 50% { transform: translateY(-6px) rotate(.5deg); } }
   @keyframes historyNumber { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   #history.still *, #history.still, #history.still.open { animation: none !important; }
-  @media (prefers-reduced-motion: reduce) { #history *, #history.open { animation: none !important; } }
 
   /* ---- ふきだし・やさしいお知らせ ---- */
   #bubble {
@@ -287,6 +338,10 @@
   .gas-fields input { display: block; width: 100%; min-width: 0; margin-top: 3px; padding: 7px 4px; border: 2px solid #c9e1f2; border-radius: 10px; font: inherit; color: var(--ink); background: #fff; }
   .gas-fields input.computed { background: #e9f4fd; }
   .gas-fields input.gas-active { border-color: #70a9d8; box-shadow: 0 0 0 3px #a4dbff77; }
+  .gas-amount-choices { margin-top: 7px; font-size: .78rem; color: #537ca0; font-weight: 800; }
+  .gas-amount-choices summary { cursor: pointer; width: max-content; }
+  .gas-amount-choices > div { display: flex; gap: 7px; margin-top: 7px; }
+  .gas-amount-choices button { flex: 1; min-width: 0; padding: 7px 3px; border: 2px solid #b9dbf3; border-radius: 12px; background: #fff; color: #3e719a; font: inherit; }
   #gas-target { margin: 7px 0 5px; font-size: .77rem; color: #39749b; font-weight: 800; }
   #gas-pad { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 6px; }
   #gas-pad button { height: 36px; font-size: 1rem; }
@@ -296,7 +351,8 @@
   .gas-extra[open] summary { margin-bottom: 7px; }
   .gas-extra #gas-place { width: 100%; max-width: none; }
   .gas-fields .gas-odo { display: block; margin-top: 8px; }
-  .gas-fields .gas-odo input { max-width: 170px; }
+  .gas-journey { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .gas-journey .gas-odo input { max-width: none; }
   .gas-fields select { display: block; margin-top: 3px; padding: 6px 9px; border: 2px solid #c9e1f2; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
   #gas-note { font-size: .72rem; color: #58738e; margin-top: 6px; }
   .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px; font-size: .95rem; }
@@ -329,7 +385,8 @@
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
-  <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="undo-last" type="button">直前を取り消す</button><button id="history-close" type="button">財布にもどる</button></div></header>
+  <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="reward-open" type="button">✦ 我慢のごほうび</button><button id="undo-last" type="button">直前を取り消す</button></div></header>
+  <div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button></div>
   <div id="history-reaction" class="history-reaction" role="status" hidden><span class="cat-face" aria-hidden="true">🐈‍⬛</span><span id="history-reaction-text"></span></div>
   <div id="history-list"></div>
   <div id="day-overlay" class="day-overlay" hidden>
@@ -346,6 +403,18 @@
       <h2 id="month-title">月別ジャンル</h2>
       <div class="month-nav"><button id="month-prev" type="button" aria-label="前の月">◀</button><span id="month-label"></span><button id="month-next" type="button" aria-label="次の月">▶</button></div>
       <div id="month-total"></div><div class="month-switch" role="group" aria-label="ジャンルの表示方法"><button id="month-view-bar" type="button" aria-pressed="true">バー</button><button id="month-view-bottle" type="button" aria-pressed="false">小瓶</button></div><p class="month-caption">使った金額だけを集計 · ジャンルをタップして小瓶を見る</p><div id="month-list"></div>
+    </div>
+  </div>
+  <div id="reward-overlay" class="reward-overlay" hidden>
+    <div class="reward-card" role="dialog" aria-modal="true" aria-labelledby="reward-title">
+      <button id="reward-close" class="month-close" type="button" aria-label="我慢のごほうびを閉じる">✕</button>
+      <h2 id="reward-title">✦ 我慢のごほうび</h2>
+      <div class="month-nav"><button id="reward-prev" type="button" aria-label="前の月">◀</button><span id="reward-label"></span><button id="reward-next" type="button" aria-label="次の月">▶</button></div>
+      <div class="reward-summary"><span id="reward-total"></span><span id="reward-count"></span></div>
+      <div class="month-switch" role="group" aria-label="我慢のごほうびの表示方法"><button id="reward-view-money" type="button" aria-pressed="true">金額</button><button id="reward-view-chest" type="button" aria-pressed="false">宝箱</button></div>
+      <p class="reward-note">我慢した記録の合計 · 財布の残高は変わらないよ</p>
+      <div id="reward-vessel" class="reward-vessel"><canvas id="reward-canvas" aria-label="我慢した星がたまった3D宝箱"></canvas><div id="reward-fallback" class="reward-fallback"></div><p id="reward-star-amount" class="reward-star-amount" role="status"></p></div>
+      <div id="reward-list" class="reward-list"></div>
     </div>
   </div>
 </section>
@@ -388,7 +457,10 @@
     <label>単価 ¥/L<input id="gas-price" type="text" inputmode="none" readonly placeholder="例 170.5"></label>
     <label>金額 ¥<input id="gas-amount" type="text" inputmode="none" readonly placeholder="例 5000"></label>
     <label>リッター L<input id="gas-liters" type="text" inputmode="none" readonly placeholder="例 17.14"></label>
-  </div><label class="gas-odo">オドメーター km（任意）<input id="gas-odo" type="text" inputmode="none" readonly placeholder="現在の走行距離"></label>
+  </div><details id="gas-amount-choices" class="gas-amount-choices"><summary>金額を選ぶ</summary><div>
+    <button type="button" data-gas-amount="1000">¥1,000</button><button type="button" data-gas-amount="2000">¥2,000</button><button type="button" data-gas-amount="3000">¥3,000</button>
+  </div></details><div class="gas-journey"><label class="gas-odo">オドメーター km<input id="gas-odo" type="text" inputmode="none" readonly placeholder="現在の値"></label>
+    <label class="gas-odo">走行距離 km（任意）<input id="gas-distance" type="text" inputmode="none" readonly placeholder="今回の距離"></label></div>
   <p id="gas-target">入力中：単価</p><div id="gas-pad" class="pad" aria-label="給油用テンキー"></div>
   <p id="gas-note">どれか2つを入力すると残りを計算するよ。</p>
   <details id="gas-extra" class="gas-extra"><summary>給油の詳細（任意）</summary>
@@ -403,14 +475,17 @@
 <!-- 設定 -->
 <section id="sh-set" class="sheet">
   <div class="hd"><span>設定</span><button class="x" type="button" data-close>✕</button></div>
-  <label class="row"><span>アニメ</span><input type="checkbox" id="set-anim"></label>
+  <label class="row"><span>アプリ内のアニメ</span><input type="checkbox" id="set-anim"></label>
+  <p class="foot">端末の「動きを減らす」設定に関係なく、このスイッチで切り替えます。</p>
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
   <button id="set-cash" class="sheet-action" type="button">財布の残高を合わせる</button>
   <button id="set-cats" class="sheet-action" type="button">ジャンルを編集</button>
   <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
   <button id="backup-load" class="sheet-action" type="button">記録を復元する</button>
+  <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
+  <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 試作（段1）</div>
+  <div class="foot">ころころ財布 · 履歴アニメ修正版36</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -454,13 +529,14 @@ function normalize(raw) {
       gas: e.kind === 'spend' && e.catId === GAS_CAT_ID && e.gas && Number.isSafeInteger(e.gas.amount) && e.gas.amount === Math.floor(Number(e.amount)) &&
         Number.isFinite(e.gas.price) && e.gas.price > 0 && Number.isFinite(e.gas.liters) && e.gas.liters > 0 ?
         { price: e.gas.price, amount: e.gas.amount, liters: e.gas.liters, odometer: Number.isFinite(e.gas.odometer) && e.gas.odometer >= 0 ? e.gas.odometer : null,
+          distance: Number.isFinite(e.gas.distance) && e.gas.distance > 0 ? e.gas.distance : null,
           rounding: e.gas.rounding === 'rounddown' ? 'rounddown' : 'round' } : null,
       balls: Array.isArray(e.balls) && e.balls.length <= 300 && e.balls.every(v => Number.isSafeInteger(v) && v > 0) &&
         e.balls.reduce((sum, v) => sum + v, 0) === Math.floor(Number(e.amount)) ? e.balls.slice() : null
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar' }
+    settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
   };
   const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
   if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
@@ -937,6 +1013,42 @@ function updParticles(dt) {
   }
   pAlive = n; pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
 }
+// ガソリンの煙は光粒子と分ける。通常のアルファ合成で淡い背景でも灰色を残す。
+const smokeTexture = radialTex([[0, 'rgba(255,255,255,1)'], [0.45, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]);
+const smokeSprites = Array.from({ length: 64 }, () => {
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTexture, color: '#9aadc2', transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.NormalBlending }));
+  sprite.visible = false; sprite.renderOrder = 8; scene.add(sprite);
+  return { sprite, life: 0, maxLife: 0, vx: 0, vy: 0, vz: 0 };
+});
+let smokeHead = 0, smokeAlive = 0;
+function emitExhaust(b, onRim = false, falling = false) {
+  const nx = falling ? 0 : b.nx || 0, ny = falling ? -1 : b.ny || 0, nz = falling ? 0 : b.nz || 0;
+  for (let i = 0; i < 2; i++) {
+    const puff = smokeSprites[smokeHead++ % smokeSprites.length];
+    puff.life = puff.maxLife = rnd(onRim ? .43 : .50, onRim ? .62 : .70);
+    const back = b.r + .12 + i * .14;
+    puff.sprite.position.set(b.x - nx * back + rnd(-.035, .035), b.y - ny * back + rnd(-.035, .035), b.z - nz * back + rnd(-.035, .035));
+    puff.vx = -nx * .34 + rnd(-.06, .06);
+    puff.vy = onRim ? rnd(.07, .14) : rnd(.13, .22);
+    puff.vz = -nz * .34 + rnd(-.06, .06);
+    puff.sprite.material.opacity = .57; puff.sprite.scale.setScalar(.18); puff.sprite.visible = true;
+  }
+  smokeAlive = Math.min(smokeSprites.length, smokeAlive + 2);
+}
+function updateExhaust(dt) {
+  let active = 0;
+  for (const puff of smokeSprites) {
+    if (puff.life <= 0) continue;
+    puff.life = Math.max(0, puff.life - dt);
+    if (!puff.life) { puff.sprite.visible = false; continue; }
+    active++;
+    const age = 1 - puff.life / puff.maxLife;
+    puff.sprite.position.x += puff.vx * dt; puff.sprite.position.y += puff.vy * dt; puff.sprite.position.z += puff.vz * dt;
+    puff.sprite.scale.setScalar(.18 + age * .26);
+    puff.sprite.material.opacity = .57 * Math.pow(1 - age, 1.3);
+  }
+  smokeAlive = active;
+}
 
 // ---- ねこ（saifu-space.html の makeCat を移植。ヘルメットなし）----
 const S = new THREE.SphereGeometry(1, 14, 10), B = new THREE.BoxGeometry(1, 1, 1), CONE = new THREE.ConeGeometry(1, 1, 12);
@@ -1115,7 +1227,17 @@ function funnelPos(rhoS, psi, r) {   // すり鉢の面の点 rhoS に半径 r �
   return [FX + rho * Math.cos(psi), fProf(rhoS) + r / L, FZ + rho * Math.sin(psi)];
 }
 const fRhoS = r => Math.max(F_HR + 0.1, F_RT - r * 0.9 - 0.08);
-function startFly(b) {   // ねこに弾かれて、うつわの外の容器へ飛ぶ（当たった印の火花 + 速い回転）
+function gasRimPos(angle, radius, r) {
+  return [radius * Math.cos(angle), RIM_H + r * .72, radius * Math.sin(angle)];
+}
+function startFly(b, rimDone = false) {   // ねこに弾かれた後、ガソリンだけ先にうつわのふちを走る
+  if (b.gasTrail && !rimDone) {
+    const angle = Math.atan2(b.z, b.x), radius = RIM_IN - b.r * .55;
+    b.anim = { type: 'gasJoin', t0: simT, T: .32, from: [b.x, b.y, b.z], angle, radius };
+    b.sq = 0; b.sqv = 0; b.s = 1;
+    return;
+  }
+  // ふちを一周した後は通常と同じ穴に入り、残高も同じ分だけ減る。
   const to = funnelPos(fRhoS(b.r), F_PSI0, b.r), dx = to[0] - b.x, dz = to[2] - b.z, dl = Math.hypot(dx, dz) || 1;
   b.anim = { type: 'fly', t0: simT, T: 0.6, from: [b.x, b.y, b.z], to, H: 1.9 };
   b.wx = dz / dl * 22; b.wy = 0; b.wz = -dx / dl * 22;
@@ -1151,6 +1273,21 @@ function updBalls(dt) {
         b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.16 * Math.sin(u * PI); b.sqv = 0;
         if (!a.sw && u >= clamp((a.T - 0.3 * SW_HIT) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.3); }
         if (u >= 1) { startFly(b); Snd.peshi(); }
+      } else if (a.type === 'gasJoin') {
+        const to = gasRimPos(a.angle, a.radius, b.r);
+        const e = 1 - Math.pow(1 - u, 2);
+        b.x = a.from[0] + (to[0] - a.from[0]) * e;
+        b.y = a.from[1] + (to[1] - a.from[1]) * e + Math.sin(u * PI) * .20;
+        b.z = a.from[2] + (to[2] - a.from[2]) * e;
+        b.nx = -Math.sin(a.angle); b.ny = 0; b.nz = Math.cos(a.angle);
+        if (u >= 1) b.anim = { type: 'gasRim', t0: simT, T: 2.15, angle: a.angle, radius: a.radius };
+      } else if (a.type === 'gasRim') {
+        const angle = a.angle + TAU * u;
+        [b.x, b.y, b.z] = gasRimPos(angle, a.radius, b.r);
+        b.nx = -Math.sin(angle); b.ny = 0; b.nz = Math.cos(angle);
+        b.wx = Math.cos(angle) * 9; b.wy = 0; b.wz = Math.sin(angle) * 9;
+        spinQ(b, dt);
+        if (u >= 1) startFly(b, true);
       } else if (a.type === 'fly') {
         const e = 1 - (1 - u) * (1 - u);   // 打った直後が一番速い
         b.x = a.from[0] + (a.to[0] - a.from[0]) * e; b.y = a.from[1] + (a.to[1] - a.from[1]) * e + 4 * a.H * e * (1 - e); b.z = a.from[2] + (a.to[2] - a.from[2]) * e;
@@ -1169,14 +1306,14 @@ function updBalls(dt) {
         b.s = 1 + 0.45 * Math.sin(u * PI * 0.5) + 0.06 * Math.sin(u * 40); b.glow = 1; b.glowT = 1;
         if (u >= 1) { burst(b.x, b.y, b.z, b.tint, 16, 3.2); Snd.pop(); removeBall(b); if (a.done) a.done(b); }
       }
-      if (b.gasTrail && (a.type === 'fly' || a.type === 'fv') && simT - (b.lastSmoke || 0) > .16) {
-        b.lastSmoke = simT; burst(b.x, b.y - b.r * .25, b.z, '#aab7c6', 2, .27);
+      if (b.gasTrail && (a.type === 'gasJoin' || a.type === 'gasRim' || a.type === 'fly' || a.type === 'fv') && simT - (b.lastSmoke || 0) > (a.type === 'gasRim' ? .065 : .12)) {
+        b.lastSmoke = simT; emitExhaust(b, a.type === 'gasRim');
       }
       if (b.st === 'kin' && dt > 0) { b.vx = clamp((b.x - ox) / dt, -12, 12); b.vy = clamp((b.y - oy) / dt, -12, 12); b.vz = clamp((b.z - oz) / dt, -12, 12); }
     }
     if (b.st === 'sink') {
       if (b.gasTrail && simT - (b.lastSmoke || 0) > .12) {
-        b.lastSmoke = simT; burst(b.x, b.y + b.r * .35, b.z, '#aab7c6', 2, .24);
+        b.lastSmoke = simT; emitExhaust(b, false, true);
       }
       b.s = b.sinkS * clamp(1 - (b.sinkY - b.y) / 0.45, 0, 1);
       if (b.s <= 0.03 || b.y < FLOOR_Y - 1) removeBall(b);
@@ -1228,7 +1365,7 @@ function fit() {
 
 // ---- 毎フレームの更新と描画ループ ----
 let dirty = true, raf = 0, lastTs = 0, lastRender = 0, hidden = document.hidden, frames = 0, fpsVal = 0, fpsT = performance.now(), stillClock = 3.7;
-function isFast() { return flows > 0 || !allAsleep() || pAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
+function isFast() { return flows > 0 || !allAsleep() || pAlive > 0 || smokeAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
 function tick(dt) {
   simT += dt; runTimers();
   const n = clamp(Math.ceil(dt / (1 / 120)), 1, 4), h = dt / n;
@@ -1239,6 +1376,7 @@ function tick(dt) {
   spoutS.k += (spoutS.target - spoutS.k) * Math.min(1, dt * 8); spout.visible = spoutS.k > 0.02;
   spout.scale.setScalar(Math.max(0.001, spoutS.k * (1 + 0.05 * Math.sin(simT * 14)))); spout.position.y = SPOUT_Y + (1 - spoutS.k) * 1.2;
   updParticles(dt);
+  updateExhaust(dt);
   const mo = motionOn();
   catUpdate(mo ? simT : stillClock, dt, mo);
   if (restraintBalls.length) updateRestraintBalls();
@@ -1405,6 +1543,7 @@ wakeLoop();
 
 return {
   rain, spendAnim, restraintAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
+  makeHistoryCat: makeCat,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
   anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
@@ -1513,7 +1652,163 @@ async function spend(X, catId, name, gas = null) {
 // UI（シート・テンキー・設定）
 // =====================================================================
 const historyEl = $('history'), historyList = $('history-list');
-let historySession = 0, reactionTimer = 0;
+let historySession = 0, reactionTimer = 0, historyReturnAnimation = null;
+let historyDeliveryAnimation = null, historyPlaqueAnimation = null;
+let historyCatStage = null;
+function initHistoryCatStage() {
+  if (!THREE || !stage?.makeHistoryCat) return null;
+  const button = $('history-close'), canvas = $('history-cat-canvas'), lane = button.parentElement;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(88, 65, false);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 88 / 65, .1, 10);
+  camera.position.set(0, .48, 1.65); camera.lookAt(0, .43, 0);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xbcc4ed, 2));
+  const light = new THREE.DirectionalLight(0xffffff, 1.8); light.position.set(-2, 4, 5); scene.add(light);
+  const cat = stage.makeHistoryCat(); scene.add(cat.root);
+  const wallet = new THREE.Group(); cat.body.add(wallet);
+  wallet.position.set(0, .16, .34);
+  wallet.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .065), new THREE.MeshStandardMaterial({ color: '#f3a1c7', roughness: .38 })));
+  const flap = new THREE.Mesh(new THREE.BoxGeometry(.28, .075, .008), new THREE.MeshStandardMaterial({ color: '#ffe1ed', roughness: .48 }));
+  flap.position.set(0, .05, .038); wallet.add(flap);
+  const clasp = new THREE.Mesh(new THREE.SphereGeometry(.025, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff3b4', roughness: .25 }));
+  clasp.position.set(0, .02, .048); wallet.add(clasp);
+  const pawMat = new THREE.MeshStandardMaterial({ color: '#f6f3ec', roughness: .9 });
+  for (const side of [-1, 1]) {
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(.065, 12, 8), pawMat);
+    paw.position.set(side * .16, -.035, .06); paw.scale.set(1, .65, .7); wallet.add(paw);
+  }
+  const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
+  carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
+  let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
+  function draw(ts) {
+    frameId = 0;
+    if (!historyEl.classList.contains('open') || document.hidden) return;
+    const moving = state.settings.anim;
+    const t = ts * .001, phase = t * .45;
+    if (approaching) {
+      const p = Math.min(1, (ts - approaching.started) / 350), ease = p * p * (3 - 2 * p);
+      currentX = approaching.from + (approaching.target - approaching.from) * ease;
+      button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
+      cat.root.rotation.y = approaching.yaw * (1 - ease);
+      cat.body.position.y = Math.abs(Math.sin(t * 8)) * .035 * (1 - p);
+      cat.arms.forEach((arm, i) => { arm.rotation.x = Math.sin(t * 8 + i * Math.PI) * .16 * (1 - p); });
+      renderer.render(scene, camera);
+      if (p >= 1) { const resolve = approaching.resolve; approaching = null; resolve(true); return; }
+      frameId = requestAnimationFrame(draw); return;
+    }
+    if (delivering) {
+      const run = Math.min(1, (ts - delivering.started) / delivering.duration);
+      currentX = delivering.from + (delivering.end - delivering.from) * run;
+      button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
+      cat.root.rotation.y = delivering.yaw + (Math.PI / 2 - delivering.yaw) * Math.min(1, run * 4);
+      cat.body.position.y = Math.abs(Math.sin(t * 11)) * .045;
+      cat.body.rotation.z = Math.sin(t * 11) * .065;
+      cat.arms.forEach((arm, i) => { arm.rotation.x = Math.sin(t * 11 + i * Math.PI) * .22; });
+      cat.tails.forEach((part, i) => { part.rotation.z = Math.sin(t * 6 - i * .5) * .14; });
+      carriedStar.rotation.z = t * 4;
+      if (delivering.onProgress) delivering.onProgress(run);
+      renderer.render(scene, camera);
+      if (run >= 1) { const resolve = delivering.resolve; delivering = null; resolve(true); return; }
+      frameId = requestAnimationFrame(draw); return;
+    }
+    if (returning) {
+      const elapsed = (ts - returning.started) / 1000;
+      const hop = Math.min(1, elapsed / .55);
+      const run = Math.max(0, Math.min(1, (elapsed - .55) / returning.travel));
+      // 先に高さ34px（旧17pxの2倍）跳び、着地して左を向いてから端まで歩く。
+      currentX = returning.from + (returning.end - returning.from) * run;
+      button.style.transform = 'translate(' + currentX.toFixed(1) + 'px, ' + (-34 * Math.sin(Math.PI * hop)).toFixed(1) + 'px)';
+      const turn = Math.max(0, Math.min(1, (hop - .65) / .35));
+      cat.root.rotation.y = returning.yaw + (-Math.PI / 2 - returning.yaw) * turn;
+      cat.body.position.y = run > 0 ? Math.abs(Math.sin(t * 8)) * .025 : 0;
+      cat.body.rotation.z = run > 0 ? Math.sin(t * 8) * .035 : 0;
+      cat.arms.forEach((arm, i) => { arm.rotation.x = run > 0 ? Math.sin(t * 8 + i * Math.PI) * .18 : 0; });
+      cat.tails.forEach((part, i) => { part.rotation.z = Math.sin(t * 4 - i * .5) * .1; });
+      wallet.rotation.z = Math.sin(t * 8) * .045;
+      renderer.render(scene, camera);
+      if (run >= 1) { const done = returning.done; returning = null; done(); return; }
+      frameId = requestAnimationFrame(draw);
+      return;
+    }
+    const range = Math.max(0, lane.clientWidth - button.offsetWidth - 14);
+    currentX = moving ? 7 + (Math.sin(phase) * .5 + .5) * range : 7 + range / 2;
+    button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
+    cat.root.rotation.y = moving ? Math.cos(phase) * .65 : 0;
+    cat.body.position.y = moving ? Math.abs(Math.sin(t * 4)) * .025 : 0;
+    cat.body.rotation.z = moving ? Math.sin(t * 4) * .035 : 0;
+    cat.arms.forEach((arm, i) => { arm.rotation.x = moving ? Math.sin(t * 4 + i * Math.PI) * .18 : 0; });
+    cat.tails.forEach((part, i) => { part.rotation.z = moving ? Math.sin(t * 2 - i * .5) * .1 : 0; });
+    wallet.rotation.z = moving ? Math.sin(t * 4) * .045 : 0;
+    renderer.render(scene, camera);
+    if (moving) frameId = requestAnimationFrame(draw);
+  }
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault(); cancelAnimationFrame(frameId); frameId = 0;
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (historyEl.classList.contains('open') && !document.hidden && !frameId) frameId = requestAnimationFrame(draw);
+  });
+  return {
+    start() { if (!frameId) frameId = requestAnimationFrame(draw); },
+    meetDeliveryStart() {
+      return new Promise(resolve => {
+        approaching = { started: performance.now(), from: currentX, target: 7, yaw: cat.root.rotation.y, resolve };
+        if (!frameId) frameId = requestAnimationFrame(draw);
+      });
+    },
+    returnHome(done) {
+      const end = -lane.getBoundingClientRect().left - button.offsetWidth / 2;
+      returning = { started: performance.now(), from: currentX, end, travel: Math.max(.5, (currentX - end) / 340), yaw: cat.root.rotation.y, done };
+      if (!frameId) frameId = requestAnimationFrame(draw);
+    },
+    receiveStar() {
+      wallet.visible = false; carriedStar.visible = true; carriedStar.rotation.set(0, 0, 0);
+      renderer.render(scene, camera);
+    },
+    deliverStar(onProgress) {
+      wallet.visible = false; carriedStar.visible = true;
+      return new Promise(resolve => {
+        const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth / 2;
+        delivering = { started: performance.now(), from: currentX, end, duration: Math.max(780, (end - currentX) / .34), yaw: cat.root.rotation.y, resolve, onProgress };
+        if (!frameId) frameId = requestAnimationFrame(draw);
+      });
+    },
+    pause() {
+      if (frameId) cancelAnimationFrame(frameId); frameId = 0; returning = null;
+      if (approaching) { approaching.resolve(false); approaching = null; }
+      if (delivering) { delivering.resolve(false); delivering = null; }
+      wallet.visible = true; carriedStar.visible = false;
+    }
+  };
+}
+let interruptedHistoryId = null;
+function resumeHistoryMotion() {
+  if (document.hidden || !historyEl.classList.contains('open')) return;
+  historyEl.classList.toggle('still', !state.settings.anim);
+  if (interruptedHistoryId != null && rewardOverlay.hidden) {
+    const id = interruptedHistoryId; interruptedHistoryId = null;
+    showHistory(id); return;
+  }
+  interruptedHistoryId = null;
+  if (!rewardOverlay.hidden) { renderReward(); return; }
+  if (historyCatStage && dayOverlay.hidden && monthOverlay.hidden) {
+    historyCatStage.pause(); historyCatStage.start();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (historyEl.classList.contains('returning')) closeHistory();
+    else {
+      if (historyEl.classList.contains('open') && rewardOverlay.hidden) interruptedHistoryId = rewardFreshId;
+      if (historyCatStage) historyCatStage.pause();
+    }
+  } else resumeHistoryMotion();
+});
+window.addEventListener('pageshow', resumeHistoryMotion);
 const monthOverlay = $('month-overlay');
 let viewedMonth = K.todayStr().slice(0, 7);
 function monthTotals(month) {
@@ -1590,7 +1885,7 @@ function startMiniStages() {
     const canvas = document.createElement('canvas'); canvas.className = 'month-mini-canvas';
     mini.appendChild(canvas);
     try {
-      const animated = state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const animated = state.settings.anim;
       const stage = initDayStage(canvas, K.decompose(amount, 80), animated, true, color, true);
       miniStages.set(mini, stage); mini.classList.add('rendered3d');
     } catch (error) {
@@ -1635,6 +1930,223 @@ function shiftMonth(delta) {
 }
 $('month-prev').addEventListener('click', () => shiftMonth(-1));
 $('month-next').addEventListener('click', () => shiftMonth(1));
+const rewardOverlay = $('reward-overlay');
+let rewardMonth = K.todayStr().slice(0, 7), rewardFreshId = null, rewardStage = null, rewardAutoChest = false;
+function closeReward() {
+  if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
+  if (rewardOverlay.hidden) return;
+  rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus();
+  if (historyCatStage && historyEl.classList.contains('open')) historyCatStage.start();
+}
+function renderReward() {
+  if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
+  const entries = state.entries.filter(e => e.kind === 'restraint' && e.amount > 0 && String(e.date).startsWith(rewardMonth + '-'));
+  const total = entries.reduce((sum, e) => sum + e.amount, 0);
+  const fresh = entries.find(e => e.id === rewardFreshId);
+  const chestView = rewardAutoChest || state.settings.rewardView === 'chest';
+  const [year, month] = rewardMonth.split('-');
+  $('reward-label').textContent = year + '年' + Number(month) + '月';
+  $('reward-total').textContent = '¥' + fmtN(total);
+  $('reward-count').textContent = entries.length + '回、我慢できたよ';
+  $('reward-view-money').setAttribute('aria-pressed', String(!chestView));
+  $('reward-view-chest').setAttribute('aria-pressed', String(chestView));
+  const list = $('reward-list'), vessel = $('reward-vessel');
+  list.hidden = chestView; vessel.hidden = false; vessel.classList.toggle('compact', !chestView);
+  list.replaceChildren();
+  if (!chestView) {
+    if (!entries.length) { const empty = document.createElement('p'); empty.className = 'month-empty'; empty.textContent = 'この月の我慢した記録はまだないよ。'; list.appendChild(empty); }
+    else {
+      const days = new Map();
+      entries.slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id)).forEach(e => {
+        if (!days.has(e.date)) days.set(e.date, []);
+        days.get(e.date).push(e);
+      });
+      for (const [date, group] of days) {
+        const day = document.createElement('div'); day.className = 'reward-day';
+        const head = document.createElement('div'); head.className = 'reward-day-head';
+        const label = document.createElement('span'); label.textContent = date;
+        const amount = document.createElement('strong'); amount.textContent = '¥' + fmtN(group.reduce((sum, e) => sum + e.amount, 0));
+        head.append(label, amount); day.appendChild(head);
+        for (const e of group) {
+          const row = document.createElement('div'); row.className = 'reward-entry';
+          const name = document.createElement('span'); name.textContent = e.name || '我慢した';
+          const value = document.createElement('strong'); value.textContent = '¥' + fmtN(e.amount);
+          row.append(name, value); day.appendChild(row);
+        }
+        list.appendChild(day);
+      }
+    }
+  }
+  const motion = state.settings.anim;
+  const animateFresh = !!fresh && motion;
+  const oldValues = entries.filter(e => !animateFresh || e.id !== fresh.id).slice(-95);
+  const newValues = animateFresh ? [fresh] : [];
+  vessel.classList.toggle('awaiting-first', animateFresh && oldValues.length === 0);
+  $('reward-star-amount').textContent = entries.length > oldValues.length + newValues.length ? '星は新しい' + (oldValues.length + newValues.length) + '件を表示 · 合計は全件分' : '';
+  const fallback = $('reward-fallback'); fallback.replaceChildren();
+  for (const [i, entry] of oldValues.concat(newValues).entries()) {
+    const ball = document.createElement('button'); ball.type = 'button'; ball.className = 'reward-ball' + (i >= oldValues.length ? ' new' : motion && !animateFresh ? ' replay' : '');
+    ball.style.setProperty('--reward-delay', animateFresh ? '820ms' : Math.min(1500, i * Math.min(110, 1800 / Math.max(1, oldValues.length))) + 'ms');
+    ball.textContent = '★'; ball.setAttribute('aria-label', '我慢した ¥' + fmtN(entry.amount));
+    ball.addEventListener('click', () => { $('reward-star-amount').textContent = (entry.name || '我慢した') + ' · ¥' + fmtN(entry.amount); });
+    fallback.appendChild(ball);
+  }
+  // dispose() releases the previous WebGL context. A lost context cannot be reused on the same canvas.
+  const oldCanvas = $('reward-canvas'), canvas = document.createElement('canvas');
+  canvas.id = oldCanvas.id; canvas.setAttribute('aria-label', oldCanvas.getAttribute('aria-label'));
+  oldCanvas.replaceWith(canvas);
+  if (THREE) {
+    try { rewardStage = initRewardStage(canvas, oldValues, newValues, motion); }
+    catch (error) { console.warn('[koro] ごほうびの宝箱を描けませんでした', error); rewardStage = null; }
+  }
+  vessel.classList.toggle('fallback', !rewardStage);
+  if (fresh) rewardFreshId = null;
+}
+function setRewardView(view) {
+  if (view !== 'money' && view !== 'chest') return;
+  rewardAutoChest = false; state.settings.rewardView = view; save(); renderReward();
+}
+$('reward-view-money').addEventListener('click', () => setRewardView('money'));
+$('reward-view-chest').addEventListener('click', () => setRewardView('chest'));
+$('reward-open').addEventListener('click', () => { rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
+$('reward-close').addEventListener('click', closeReward);
+rewardOverlay.addEventListener('click', e => { if (e.target === rewardOverlay) closeReward(); });
+function shiftRewardMonth(delta) {
+  const [y, m] = rewardMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1);
+  rewardMonth = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'); renderReward();
+}
+$('reward-prev').addEventListener('click', () => shiftRewardMonth(-1));
+$('reward-next').addEventListener('click', () => shiftRewardMonth(1));
+// Five-point star with a flat face, visible thickness, and a softly beveled edge.
+function makeRewardStarGeometry() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const angle = Math.PI / 2 + i * Math.PI / 5, radius = i % 2 ? .105 : .235;
+    const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+    if (!i) shape.moveTo(x, y); else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: .12, steps: 1, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 2, curveSegments: 1 });
+  geometry.translate(0, 0, -.06);
+  return geometry;
+}
+// ごほうび専用の宝箱。既存分は最初から収まり、今回の分だけ猫の手元から飛び込む。
+function initRewardStage(canvas, oldValues, newValues, animated) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .1, 20);
+  camera.position.set(2.45, 1.9, 4.8); camera.lookAt(.1, .05, 0);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xbda6e9, 2));
+  const light = new THREE.DirectionalLight(0xffefca, 2.3); light.position.set(-3, 5, 4); scene.add(light);
+  const glow = new THREE.PointLight(0xffd986, 0, 4); glow.position.set(0, .55, .7); scene.add(glow);
+  const makeMat = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: .65, ...extra });
+  const purple = makeMat('#7a5ab7'), sidePurple = makeMat('#58418f'), gold = makeMat('#ffd878', { metalness: .35 }), glass = makeMat('#e5caff', { transparent: true, opacity: .17, depthWrite: false });
+  const ownedGeo = [], ownedMat = [purple, sidePurple, gold, glass];
+  function box(w, h, d, mat, x, y, z, order = 0) {
+    const geo = new THREE.BoxGeometry(w, h, d), mesh = new THREE.Mesh(geo, mat);
+    ownedGeo.push(geo); mesh.position.set(x, y, z); mesh.renderOrder = order; scene.add(mesh); return mesh;
+  }
+  box(2.65, .22, 1.4, purple, 0, -.72, 0);
+  box(2.65, 1.25, .12, purple, 0, -.06, -.68);
+  for (const side of [-1, 1]) {
+    box(.13, 1.25, 1.37, sidePurple, side * 1.26, -.06, 0);
+    box(.11, 1.3, .13, gold, side * 1.31, -.05, .61);
+    box(.09, 1.3, .12, gold, side * 1.21, -.05, .76, 4);
+    box(.3, .18, .35, sidePurple, side * 1.04, -.85, .48);
+    box(.3, .18, .35, sidePurple, side * 1.04, -.85, -.48);
+  }
+  const front = box(2.46, 1.2, .03, glass, 0, -.06, .68, 3);
+  box(2.65, .09, .12, gold, 0, -.61, .72, 4);
+  box(2.65, .09, .12, gold, 0, .51, .72, 4);
+  const lid = new THREE.Group(); lid.position.set(0, .55, -.65); lid.rotation.x = animated && newValues.length ? 0 : -1.08; scene.add(lid);
+  const lidGeo = new THREE.BoxGeometry(2.8, .22, 1.54), lidMesh = new THREE.Mesh(lidGeo, purple); lidMesh.position.z = .7; lid.add(lidMesh); ownedGeo.push(lidGeo);
+  const lidTrimGeo = new THREE.BoxGeometry(2.85, .09, .14), lidTrim = new THREE.Mesh(lidTrimGeo, gold); lidTrim.position.set(0, .02, 1.42); lid.add(lidTrim); ownedGeo.push(lidTrimGeo);
+  for (const side of [-1, 1]) {
+    const stripGeo = new THREE.BoxGeometry(.12, .03, 1.45), strip = new THREE.Mesh(stripGeo, gold);
+    strip.position.set(side * 1.06, .13, .7); lid.add(strip); ownedGeo.push(stripGeo);
+  }
+  const floorGeo = new THREE.CircleGeometry(1.5, 32), floorMat = new THREE.MeshBasicMaterial({ color: '#9878ae', transparent: true, opacity: .16, depthWrite: false });
+  const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.85; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
+  const cat = stage?.makeHistoryCat?.();
+  if (cat) { cat.root.position.set(1.62, -.72, .4); cat.root.scale.setScalar(.83); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  const tokenGeo = makeRewardStarGeometry(); ownedGeo.push(tokenGeo);
+  const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
+  // The stars are twice their previous size, so give each one room to roll and settle.
+  const slot = i => ({ x: -.84 + i % 4 * .56, z: -.3 + Math.floor(i / 4) % 2 * .6, y: -.34 + Math.floor(i / 8) * .48 });
+  const tokens = [];
+  const token = (entry, i) => {
+    const mesh = new THREE.Mesh(tokenGeo, tokenMats[i % tokenMats.length]);
+    mesh.scale.setScalar(1.1); scene.add(mesh);
+    const result = { mesh, target: slot(i), entry }; tokens.push(result); return result;
+  };
+  const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(i * .51, i * .72, i * .38); return b; });
+  const fresh = newValues.map((entry, i) => { const b = token(entry, oldValues.length + i); b.mesh.visible = false; return b; });
+  const replayOld = animated && !fresh.length && oldStars.length > 0;
+  if (replayOld) oldStars.forEach(b => { b.mesh.visible = false; });
+  const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  function selectStar(event) {
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObjects(tokens.filter(t => t.mesh.visible).map(t => t.mesh), false)[0];
+    if (hit) { const picked = tokens.find(t => t.mesh === hit.object)?.entry; if (picked) $('reward-star-amount').textContent = (picked.name || '我慢した') + ' · ¥' + fmtN(picked.amount); }
+  }
+  canvas.addEventListener('pointerdown', selectStar);
+  let frame = 0, elapsed = 0, last = 0, ended = false, celebrated = false;
+  const replayInterval = Math.min(.14, 2 / Math.max(1, oldStars.length)), entryDelay = .82;
+  const lastDrop = fresh.length ? entryDelay + Math.max(0, fresh.length - 1) * .11 + .85 : replayOld ? .15 + (oldStars.length - 1) * replayInterval + 1.2 : 0;
+  function resize() { const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.render(scene, camera); }
+  function loop(ts) {
+    frame = 0; if (ended || document.hidden) return;
+    elapsed += Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
+    if (fresh.length) lid.rotation.x = -1.08 * Math.max(0, Math.min(1, (elapsed - .48) / .55));
+    if (replayOld) oldStars.forEach((b, i) => {
+      const p = Math.max(0, Math.min(1, (elapsed - .15 - i * replayInterval) / 1.2));
+      b.mesh.visible = p > 0;
+      if (!b.mesh.visible) return;
+      const fall = Math.min(1, p / .58), roll = Math.max(0, (p - .58) / .42);
+      const bounce = roll ? Math.abs(Math.sin(roll * Math.PI * 2.3)) * (1 - roll) * .17 : 0;
+      b.mesh.position.set(b.target.x + (i % 2 ? .3 : -.3) * (1 - p), 1.35 + (b.target.y - 1.35) * fall * fall + bounce, b.target.z + (i % 3 - 1) * .16 * (1 - p));
+      b.mesh.rotation.set(i * .51 + p * Math.PI * 3.2, i * .72 + p * Math.PI * 1.7, i * .38 + p * Math.PI * 2.6);
+    });
+    if (fresh.length) oldStars.forEach((b, i) => {
+      const ripple = Math.max(0, elapsed - (entryDelay + .62));
+      if (!ripple) return;
+      if (ripple > 1.2) { b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.z = i * .38; return; }
+      const distance = Math.hypot(b.target.x - fresh[0].target.x, b.target.z - fresh[0].target.z);
+      const strength = Math.exp(-distance * 2.2 - ripple * 3) * Math.sin(ripple * 17);
+      b.mesh.position.set(b.target.x + strength * .095, b.target.y + Math.abs(strength) * .075, b.target.z);
+      b.mesh.rotation.z = i * .38 + strength * .55;
+    });
+    fresh.forEach((b, i) => {
+      const p = Math.min(1, Math.max(0, (elapsed - entryDelay - i * .11) / .85));
+      b.mesh.visible = p > 0;
+      if (!b.mesh.visible) return;
+      const fall = Math.max(0, Math.min(1, (p - .28) / .43));
+      const roll = Math.max(0, Math.min(1, (p - .71) / .29));
+      const x = p < .28 ? 1.23 + (b.target.x + .2 - 1.23) * p / .28 : b.target.x + .2 * (1 - roll);
+      const y = p < .28 ? 1.35 + .12 * Math.sin(p / .28 * Math.PI) : 1.35 + (b.target.y - 1.35) * (1 - (1 - fall) * (1 - fall)) + Math.sin(roll * Math.PI) * .12;
+      b.mesh.position.set(x, y, .65 + (b.target.z - .65) * Math.max(fall, roll));
+      b.mesh.rotation.set(p * Math.PI * 3, p * Math.PI * 1.2, p * Math.PI * 2.5);
+    });
+    if (cat) { cat.arms[0].rotation.x = Math.sin(elapsed * 11) * .28; cat.head.rotation.y = Math.sin(elapsed * 3) * .12; }
+    const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
+    glow.intensity = shine * 2.3;
+    if (fresh.length && elapsed >= lastDrop && !celebrated) { celebrated = true; Snd.chime(); }
+    renderer.render(scene, camera);
+    if (elapsed < lastDrop + .8) frame = requestAnimationFrame(loop);
+  }
+  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < lastDrop + .8) frame = requestAnimationFrame(loop); }
+  resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
+  if (animated && (fresh.length || replayOld)) frame = requestAnimationFrame(loop);
+  return { dispose() {
+    ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
+    canvas.removeEventListener('pointerdown', selectStar);
+    ownedGeo.forEach(g => g.dispose()); ownedMat.forEach(m => m.dispose());
+    if (cat) cat.root.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); });
+    renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss();
+  } };
+}
 const dayOverlay = $('day-overlay');
 let dayTrigger = null, dayStage = null;
 let dayFromMonth = false;
@@ -1733,7 +2245,7 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   return { dispose() {
     ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
     bowlGeo.dispose(); bowlMat.dispose(); rimGeo.dispose(); rimMat.dispose(); shadowGeo.dispose(); shadowMat.dispose(); sphereGeo.dispose(); mats.forEach(m => m.dispose());
-    renderer.dispose(); if (mini && renderer.forceContextLoss) renderer.forceContextLoss();
+    renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss();
   } };
 }
 function closeDayVessel() {
@@ -1755,7 +2267,9 @@ function showDayVessel(date, expenses, trigger, category = null) {
   $('day-title').textContent = category ? date + ' · ' + category.name + 'の小瓶' : date + 'に使った分';
   $('day-total').textContent = '¥' + fmtN(total);
   $('day-explain').textContent = category ? expenses.length + '件の支出が小瓶にころころ溜まるよ · 財布の残高は変わらないよ' : total ? expenses.length + '件の支出を日計のボールにして表示 · 財布の残高は変わらないよ' : 'この日は使った記録がないよ · 財布の残高は変わらないよ';
-  const values = K.decompose(total, 80), jar = $('day-vessel-balls'), canvas = $('day-canvas');
+  const values = K.decompose(total, 80), jar = $('day-vessel-balls');
+  const oldCanvas = $('day-canvas'), canvas = document.createElement('canvas');
+  canvas.id = oldCanvas.id; oldCanvas.replaceWith(canvas);
   jar.replaceChildren();
   $('day-vessel').classList.toggle('bottle', !!category);
   $('day-vessel').style.setProperty('--bottle-color', category ? category.color : '#cceeff');
@@ -1763,7 +2277,7 @@ function showDayVessel(date, expenses, trigger, category = null) {
   dayOverlay.hidden = false;
   canvas.hidden = false;
   if (THREE) {
-    try { dayStage = initDayStage(canvas, values, state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, !!category, category?.color); }
+    try { dayStage = initDayStage(canvas, values, state.settings.anim, !!category, category?.color); }
     catch (e) { console.warn('[koro] 日計の3D表示に失敗', e); dayStage = null; }
   }
   const fallback = !dayStage;
@@ -1799,14 +2313,63 @@ function showHistoryReaction(kind, session) {
   clearTimeout(reactionTimer);
   reactionTimer = setTimeout(() => { if (session === historySession) { el.hidden = true; el.classList.remove('show'); } }, 3200);
 }
-function historyBallStyle(v, el) {
+function historyBallStyle(v, el, gas = false) {
   const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
   const colors = ['#b9a7ff', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
-  const sizes = [20, 24, 27, 30, 34, 38], size = sizes[tier];
+  const sizes = [20, 24, 27, 30, 34, 38], size = gas ? 38 : sizes[tier];
   el.style.width = el.style.height = size + 'px';
-  el.style.background = 'radial-gradient(circle at 29% 23%, #fff 0 11%, ' + colors[tier] + ' 38%, #8475b8 100%)';
+  el.style.background = gas ? 'radial-gradient(circle at 29% 23%, #fff 0 12%, #a9eaff 36%, #55b1e8 70%, #4576bc 100%)' : 'radial-gradient(circle at 29% 23%, #fff 0 11%, ' + colors[tier] + ' 38%, #8475b8 100%)';
   if (tier === 5) { el.textContent = '¥'; el.style.textAlign = 'center'; el.style.lineHeight = size + 'px'; el.style.color = '#fff'; }
   return size;
+}
+async function playRestraintDelivery(item, session) {
+  // Receive the star first; reveal only this new plaque as the cat runs right.
+  const button = $('history-close');
+  if (historyCatStage) {
+    if (!(await historyCatStage.meetDeliveryStart())) return;
+  } else {
+    historyDeliveryAnimation = button.animate([{ transform: button.style.transform || 'translateX(0)' }, { transform: 'translateX(7px)' }], { duration: 350, easing: 'ease-in-out', fill: 'forwards' });
+    try { await historyDeliveryAnimation.finished; } catch (error) { return; }
+    button.style.transform = 'translateX(7px)'; historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null;
+  }
+  if (session !== historySession || !historyEl.classList.contains('open')) return;
+  const target = button.getBoundingClientRect();
+  const star = document.createElement('span'); star.className = 'history-delivery-star'; star.textContent = '★'; star.setAttribute('aria-hidden', 'true');
+  star.style.left = target.left + target.width / 2 - 18 + 'px';
+  star.style.top = target.top + target.height / 2 - 18 + 'px'; historyEl.appendChild(star);
+  historyDeliveryAnimation = star.animate([
+    { transform: 'translateY(-65px) rotate(-30deg) scale(.8)', opacity: 0 },
+    { transform: 'translateY(-40px) rotate(-15deg) scale(1)', opacity: 1, offset: .25 },
+    { transform: 'translateY(0) rotate(0deg) scale(.6)', opacity: 1 }
+  ], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+  try { await historyDeliveryAnimation.finished; } catch (error) { star.remove(); return; }
+  if (session !== historySession || !historyEl.classList.contains('open')) { star.remove(); return; }
+  if (historyCatStage) historyCatStage.receiveStar();
+  star.remove(); historyDeliveryAnimation = null;
+  item.style.clipPath = 'inset(0 100% 0 0)';
+  item.classList.remove('waiting'); item.classList.add('revealing');
+  if (historyCatStage) {
+    if (!(await historyCatStage.deliverStar(progress => {
+      item.style.clipPath = 'inset(0 ' + ((1 - progress) * 100).toFixed(2) + '% 0 0)';
+    }))) return;
+  } else {
+    const end = window.innerWidth - button.getBoundingClientRect().width / 2;
+    const duration = Math.max(780, (end - 7) / .34);
+    historyDeliveryAnimation = button.animate([{ transform: 'translateX(7px)' }, { transform: 'translateX(' + end + 'px)' }], { duration, easing: 'linear', fill: 'forwards' });
+    historyPlaqueAnimation = item.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration, easing: 'linear', fill: 'forwards' });
+    try { await Promise.all([historyDeliveryAnimation.finished, historyPlaqueAnimation.finished]); } catch (error) { return; }
+    historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null;
+    historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null;
+  }
+  item.style.clipPath = ''; item.classList.remove('revealing'); item.classList.add('revealed');
+  if (session !== historySession || !historyEl.classList.contains('open')) return;
+  if (historyCatStage) historyCatStage.pause();
+  const fresh = state.entries.find(e => e.id === rewardFreshId);
+  if (!fresh) return;
+  rewardMonth = String(fresh.date).slice(0, 7);
+  rewardAutoChest = true;
+  rewardOverlay.classList.add('auto-delivery'); rewardOverlay.hidden = false;
+  renderReward(); $('reward-close').focus();
 }
 async function playHistoryRows(rows, session, reactionKind) {
   for (const item of rows) {
@@ -1815,22 +2378,31 @@ async function playHistoryRows(rows, session, reactionKind) {
     const plaque = item.querySelector('.history-plaque');
     const gas = item.classList.contains('gas');
     const values = item.ballValues;
+    if (item.classList.contains('restraint')) { await playRestraintDelivery(item, session); continue; }
     if (!values.length) { item.classList.remove('waiting'); item.classList.add('revealed'); continue; }
-    // すべての球を落ちた順に送り出し、最後の一粒だけバーの先頭へ戻す。
+    // ガソリンの札だけ支払額を代表する一球にして、煙を見せながら走らせる。
     const interval = Math.min(125, 1800 / Math.max(1, values.length - 1));
+    const travelMs = gas ? 1350 : 600;
     const runners = [], finished = [];
     for (const [i, v] of values.entries()) {
       const ball = document.createElement('span'); ball.className = 'history-runner' + (gas ? ' gas-runner' : ''); ball.setAttribute('aria-hidden', 'true');
-      const size = historyBallStyle(v, ball);
+      const size = historyBallStyle(v, ball, gas);
       if (gas) {
-        const smoke = document.createElement('span'); smoke.className = 'gas-smoke'; smoke.setAttribute('aria-hidden', 'true');
-        plaque.appendChild(smoke);
-        const smokeRun = smoke.animate([
-          { transform: 'translate(-8px, -50%)', opacity: 0 },
-          { transform: 'translate(10px, -50%)', opacity: .8, offset: .18 },
-          { transform: 'translate(' + Math.max(0, plaque.clientWidth - 32) + 'px, -50%)', opacity: 0 }
-        ], { duration: 600, delay: i * interval, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
-        smokeRun.finished.then(() => smoke.remove()).catch(() => smoke.remove());
+        // 500円を元の煙1つとし、支払額に比例して煙を増やす（3,000円なら6つ）。
+        const smokeCount = Math.max(1, Math.ceil(item.gasAmount / 500));
+        for (let plume = 0; plume < smokeCount; plume++) {
+          const smoke = document.createElement('span'); smoke.className = 'gas-smoke'; smoke.setAttribute('aria-hidden', 'true');
+          smoke.style.setProperty('--smoke-trail', (plume * 9) + 'px');
+          smoke.style.setProperty('--smoke-rise', ((plume % 3) - 1) * 5 + 'px');
+          plaque.appendChild(smoke);
+          const smokeRun = smoke.animate([
+            { transform: 'translate(-8px, -50%)', opacity: 0 },
+            { transform: 'translate(10px, -50%)', opacity: 1, offset: .18 },
+            { transform: 'translate(' + Math.max(0, plaque.clientWidth - 60) + 'px, -50%)', opacity: 1, offset: .85 },
+            { transform: 'translate(' + Math.max(0, plaque.clientWidth - 32) + 'px, -50%)', opacity: 0 }
+          ], { duration: travelMs, delay: i * interval + plume * 25, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
+          smokeRun.finished.then(() => smoke.remove()).catch(() => smoke.remove());
+        }
       }
       plaque.appendChild(ball); runners.push(ball);
       const right = 'translate(' + Math.max(0, plaque.clientWidth - (gas ? 18 : 34 + size)) + 'px, -50%) rotate(720deg)';
@@ -1839,7 +2411,7 @@ async function playHistoryRows(rows, session, reactionKind) {
         { transform: 'translate(0, -50%) rotate(0deg)', opacity: 0 },
         { transform: 'translate(16px, -50%) rotate(100deg)', opacity: 1, offset: .15 },
         { transform: right, opacity: 1 }
-      ], { duration: 600, delay: i * interval, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
+      ], { duration: travelMs, delay: i * interval, easing: 'cubic-bezier(.28,.65,.3,1)', fill: 'both' });
       if (i < values.length - 1) outward.finished.then(() => ball.remove()).catch(() => {});
       finished.push(outward.finished.catch(() => {}));
     }
@@ -1847,7 +2419,7 @@ async function playHistoryRows(rows, session, reactionKind) {
     if (session !== historySession) { runners.forEach(ball => ball.remove()); return; }
     item.classList.remove('waiting'); item.classList.add('revealed', 'rolling-back');
     const last = runners[runners.length - 1];
-    historyBallStyle(values[values.length - 1], item.querySelector('.history-ball'));
+    historyBallStyle(values[values.length - 1], item.querySelector('.history-ball'), gas);
     const returning = last.animate([
       { transform: last.returnFrom }, { transform: 'translate(0, -50%) rotate(1080deg)' }
     ], { duration: 470, easing: 'cubic-bezier(.4,0,.24,1)', fill: 'forwards' });
@@ -1857,18 +2429,25 @@ async function playHistoryRows(rows, session, reactionKind) {
   if (reactionKind) showHistoryReaction(reactionKind, session);
 }
 function showHistory(freshId) {
+  if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
+  if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
+  if (historyPlaqueAnimation) { historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null; }
+  historyEl.querySelectorAll('.history-delivery-star').forEach(star => star.remove());
+  historyEl.classList.remove('returning');
   closeDayVessel();
   closeMonth();
+  closeReward();
   closeSheets();
   historySession++;
   const session = historySession;
   clearTimeout(reactionTimer);
   $('history-reaction').hidden = true; $('history-reaction').classList.remove('show');
-  const animate = state.settings.anim && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate = state.settings.anim;
   historyEl.classList.toggle('still', !animate);
   const entries = state.entries.slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
   $('undo-last').disabled = !state.entries.length;
   const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
+  rewardFreshId = freshEntry?.kind === 'restraint' ? freshEntry.id : null;
   const total = entries.filter(e => e.kind === 'spend' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   const restrained = entries.filter(e => e.kind === 'restraint' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   $('history-summary').textContent = entries.length + '件 · 使った ¥' + fmtN(total) + ' · 我慢した ¥' + fmtN(restrained) + ' · 残り ¥' + fmtN(state.balance);
@@ -1907,12 +2486,15 @@ function showHistory(freshId) {
     }
     const isGas = entry.kind === 'spend' && entry.catId === K.GAS_CAT_ID;
     const item = document.createElement('div'); item.className = 'history-item ' + entry.kind + (isGas ? ' gas' : '') + (entry.id === freshId ? ' fresh' : '');
-    // 古い保存データには球の内訳がないため、記録された金額から組み直す。
-    item.ballValues = entry.balls && entry.balls.length ? entry.balls : K.decompose(entry.amount, 150);
+    // 実際に落ちた球の順序は保存したまま。給油札の走行表示だけ支払額を代表する一球にまとめる。
+    item.ballValues = isGas || entry.kind === 'restraint' ? [entry.amount] : entry.balls && entry.balls.length ? entry.balls : K.decompose(entry.amount, 150);
+    if (isGas) item.gasAmount = entry.amount;
     if (animate && freshId != null && entry.id === freshId) { item.classList.add('waiting'); replayRows.push(item); }
     item.style.setProperty('--float', -(i % 6) * .41 + 's');
     const plaque = document.createElement('div'); plaque.className = 'history-plaque';
     const ball = document.createElement('span'); ball.className = 'history-ball'; ball.setAttribute('aria-hidden', 'true');
+    if (isGas) historyBallStyle(entry.amount, ball, true);
+    if (entry.kind === 'restraint') ball.textContent = '★';
     const info = document.createElement('div'); info.className = 'history-info';
     const name = document.createElement('div'); name.className = 'history-name';
     name.textContent = entry.name || (entry.kind === 'adjust' ? '使い道不明' : entry.kind === 'restraint' ? '我慢した' : entry.kind === 'deposit' ? '財布に入れた' : (entry.catName || state.cats.find(c => c.id === entry.catId)?.name || 'その他'));
@@ -1930,8 +2512,14 @@ function showHistory(freshId) {
       const g = entry.gas; let details = '¥' + g.price.toLocaleString('ja-JP') + '/L · ' + g.liters.toLocaleString('ja-JP') + 'L';
       if (g.odometer != null) {
         details += ' · オド ' + g.odometer.toLocaleString('ja-JP') + 'km';
-        const older = state.entries.slice(0, state.entries.indexOf(entry)).reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
-        if (older && g.odometer >= older.gas.odometer) details += ' · 前回から ' + gasRound(g.odometer - older.gas.odometer, 1).toLocaleString('ja-JP') + 'km';
+        if (g.distance != null) {
+          details += ' · 走行 ' + g.distance.toLocaleString('ja-JP') + 'km';
+          const next = addGasDistance(g.odometer, g.distance);
+          if (next != null) details += ' · 次回オド ' + Number(next).toLocaleString('ja-JP') + 'km';
+        } else {
+          const older = state.entries.slice(0, state.entries.indexOf(entry)).reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
+          if (older && g.odometer >= older.gas.odometer) details += ' · 前回から ' + gasRound(g.odometer - older.gas.odometer, 1).toLocaleString('ja-JP') + 'km';
+        }
       }
       detail.textContent = details; info.appendChild(detail);
     }
@@ -1940,10 +2528,22 @@ function showHistory(freshId) {
   });
   historyList.appendChild(frag); historyList.scrollTop = 0;
   historyEl.classList.add('open'); historyEl.setAttribute('aria-hidden', 'false');
+  if (!historyCatStage) {
+    try { historyCatStage = initHistoryCatStage() || false; } catch (error) { console.warn('[koro] 履歴の猫を描けませんでした', error); historyCatStage = false; }
+    $('history-close').classList.toggle('fallback', !historyCatStage);
+  }
+  if (historyCatStage) historyCatStage.start();
   if (replayRows.length) playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind);
   else if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session);
 }
 function closeHistory() {
+  if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
+  if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
+  if (historyPlaqueAnimation) { historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null; }
+  historyEl.querySelectorAll('.history-delivery-star').forEach(star => star.remove());
+  historyEl.classList.remove('returning');
+  if (historyCatStage) historyCatStage.pause();
+  closeReward();
   closeDayVessel();
   closeMonth();
   historySession++;
@@ -1953,7 +2553,23 @@ function closeHistory() {
   historyEl.classList.remove('open'); historyEl.setAttribute('aria-hidden', 'true');
 }
 $('history-open').addEventListener('click', () => { if (!busy()) showHistory(); });
-$('history-close').addEventListener('click', closeHistory);
+$('history-close').addEventListener('click', () => {
+  if (historyEl.classList.contains('returning')) return;
+  if (!state.settings.anim) { closeHistory(); return; }
+  historyEl.classList.add('returning');
+  if (historyCatStage) { historyCatStage.returnHome(closeHistory); return; }
+  // 3Dを使えない端末も同じ順序で画面の左端へ帰す。
+  const button = $('history-close'), lane = button.parentElement;
+  const end = -lane.getBoundingClientRect().left - button.offsetWidth / 2;
+  const travel = Math.max(500, Math.abs(end) / 340 * 1000), total = 550 + travel;
+  historyReturnAnimation = button.animate([
+    { transform: 'translate(0, 0)', offset: 0 },
+    { transform: 'translate(0, -34px)', offset: 275 / total },
+    { transform: 'translate(0, 0)', offset: 550 / total },
+    { transform: 'translate(' + end + 'px, 0)', offset: 1 }
+  ], { duration: total, easing: 'linear', fill: 'forwards' });
+  historyReturnAnimation.finished.then(() => { if (historyEl.classList.contains('returning')) closeHistory(); }).catch(() => {});
+});
 $('undo-last').addEventListener('click', async () => {
   if (busy() || !state.entries.length) return;
   const entry = state.entries[state.entries.length - 1];
@@ -1973,7 +2589,7 @@ $('undo-last').addEventListener('click', async () => {
     showHistory(); toast('直前の記録を取り消したよ'); return true;
   });
 });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!monthOverlay.hidden) closeMonth(); else if (!dayOverlay.hidden) closeDayVessel(); else if (historyEl.classList.contains('open')) closeHistory(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!rewardOverlay.hidden) closeReward(); else if (!monthOverlay.hidden) closeMonth(); else if (!dayOverlay.hidden) closeDayVessel(); else if (historyEl.classList.contains('open')) closeHistory(); });
 const scrim = $('scrim'), btns = $('btns');
 let openId = null;
 function openSheet(id) {
@@ -2025,10 +2641,23 @@ let outBuf = '', outCat = 1;
 let gasManual = [];
 let gasActive = 'price';
 const gasKeys = ['price', 'amount', 'liters'];
-const gasAllKeys = ['price', 'amount', 'liters', 'odo'];
-const gasLabels = { price: '単価', amount: '金額', liters: 'リッター', odo: 'オドメーター' };
+const gasAllKeys = ['price', 'amount', 'liters', 'odo', 'distance'];
+const gasLabels = { price: '単価', amount: '金額', liters: 'リッター', odo: 'オドメーター', distance: '走行距離' };
 const gasInput = key => $('gas-' + key);
 const gasRound = (v, places) => Math.round((v + Number.EPSILON) * 10 ** places) / 10 ** places;
+function kmTenths(value) {
+  const text = String(value).trim();
+  if (!/^\d+(?:\.\d)?$/.test(text)) throw new Error('距離は小数点第1位まで入力してね');
+  const [whole, fraction = '0'] = text.split('.');
+  return BigInt(whole) * 10n + BigInt(fraction);
+}
+function addGasDistance(odometer, distance) {
+  try {
+    const sum = kmTenths(odometer) + kmTenths(distance);
+    if (sum > BigInt(Number.MAX_SAFE_INTEGER) * 10n) return null;
+    return (sum / 10n).toString() + (sum % 10n ? '.' + (sum % 10n).toString() : '');
+  } catch (error) { return null; }
+}
 function selectGasInput(key) {
   if (!gasAllKeys.includes(key)) return;
   gasActive = key;
@@ -2048,10 +2677,10 @@ function pressGasKey(key) {
   const el = gasInput(gasActive), previous = el.classList.contains('computed') && key !== '⌫' && key !== '消去' ? '' : el.value;
   let next = key === '消去' ? '' : key === '⌫' ? previous.slice(0, -1) : key === '.' ? previous.includes('.') || gasActive === 'amount' ? previous : (previous || '0') + '.' : previous + key;
   if (/^0\d/.test(next)) next = next.replace(/^0+(?=\d)/, '');
-  const decimals = gasActive === 'amount' ? 0 : gasActive === 'odo' ? 1 : 2;
+  const decimals = gasActive === 'amount' ? 0 : gasActive === 'odo' || gasActive === 'distance' ? 1 : 2;
   if (next.length > 12 || !new RegExp('^\\d*(?:\\.\\d{0,' + decimals + '})?$').test(next)) return;
   el.value = next;
-  if (gasActive === 'odo') refreshGas(); else onGasEdited(gasActive);
+  if (gasActive === 'odo' || gasActive === 'distance') refreshGas(); else onGasEdited(gasActive);
   Snd.blip();
 }
 gasAllKeys.forEach(key => {
@@ -2081,11 +2710,23 @@ function refreshGas() {
     } catch (error) { gasInput(target).value = ''; }
   }
   const odo = $('gas-odo').value === '' ? null : Number($('gas-odo').value);
+  const distanceText = $('gas-distance').value;
+  const next = odo != null && distanceText !== '' ? addGasDistance($('gas-odo').value, distanceText) : null;
   const previous = [...state.entries].reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID && Number.isFinite(e.gas?.odometer));
-  $('gas-note').textContent = odo != null && previous ? odo >= previous.gas.odometer ? '前回から ' + (gasRound(odo - previous.gas.odometer, 1)).toLocaleString('ja-JP') + 'km 走行' : '前回より距離が小さいよ。入力を確認してね。' : 'どれか2つを入力すると残りを計算するよ。';
+  $('gas-note').textContent = odo != null && previous && odo < previous.gas.odometer ? '前回よりオドメーターが小さいよ。入力を確認してね。' :
+    next != null ? '次のオドメーターへ ' + Number(next).toLocaleString('ja-JP') + 'km を引き継ぐよ。' :
+    distanceText !== '' && odo == null ? '走行距離を足すにはオドメーターも入力してね。' :
+    odo != null && previous ? '前回から ' + gasRound(odo - previous.gas.odometer, 1).toLocaleString('ja-JP') + 'km 走行' :
+    'どれか2つを入力すると残りを計算するよ。';
 }
 for (const key of gasKeys) gasInput(key).addEventListener('input', () => onGasEdited(key));
+$('gas-amount-choices').querySelectorAll('[data-gas-amount]').forEach(button => button.addEventListener('click', () => {
+  gasInput('amount').value = button.dataset.gasAmount;
+  selectGasInput('amount'); onGasEdited('amount');
+  $('gas-amount-choices').open = false; Snd.blip();
+}));
 $('gas-odo').addEventListener('input', refreshGas);
+$('gas-distance').addEventListener('input', refreshGas);
 $('gas-round-mode').addEventListener('change', refreshGas);
 function toggleGas() {
   const gas = outCat === K.GAS_CAT_ID;
@@ -2109,13 +2750,24 @@ function buildCats() {
   toggleGas();
 }
 mkPad($('out-pad'), k => { outBuf = typeInto(outBuf, k); refreshOut(); });
-$('b-out').addEventListener('click', () => { if (busy()) return; outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = ''); $('gas-odo').value = ''; $('gas-round-mode').value = 'round'; $('gas-place').value = ''; $('gas-extra').open = false; gasActive = 'price'; buildCats(); refreshOut(); openSheet('sh-out'); });
+$('b-out').addEventListener('click', () => {
+  if (busy()) return;
+  outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = '');
+  const latestGas = [...state.entries].reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID);
+  const savedPrice = Number(latestGas?.gas?.price);
+  if (Number.isFinite(savedPrice) && savedPrice > 0) { gasInput('price').value = String(savedPrice); gasManual = ['price']; }
+  $('gas-odo').value = latestGas?.gas?.odometer != null && latestGas?.gas?.distance != null ? addGasDistance(latestGas.gas.odometer, latestGas.gas.distance) || '' : '';
+  $('gas-distance').value = ''; $('gas-round-mode').value = 'round'; $('gas-place').value = ''; $('gas-extra').open = false; $('gas-amount-choices').open = false;
+  gasActive = gasManual.length ? 'amount' : 'price'; buildCats(); refreshOut(); openSheet('sh-out');
+});
 $('out-ok').addEventListener('click', async () => {
   const isGas = outCat === K.GAS_CAT_ID;
   const X = Number(isGas ? gasInput('amount').value : outBuf || 0);
   let gas = null;
   if (isGas) {
     const price = Number(gasInput('price').value), liters = Number(gasInput('liters').value), odoText = $('gas-odo').value, odometer = odoText === '' ? null : Number(odoText);
+    const distanceText = $('gas-distance').value, distance = distanceText === '' ? null : Number(distanceText);
+    const distanceValid = distance == null || (odometer != null && distance > 0 && addGasDistance(odoText, distanceText) != null);
     let mathValid = false;
     try {
       if (gasManual.includes('price') && gasManual.includes('liters')) mathValid = K.fuelMath.amount(gasInput('price').value, gasInput('liters').value) === X;
@@ -2123,10 +2775,10 @@ $('out-ok').addEventListener('click', async () => {
       if (gasManual.includes('amount') && gasManual.includes('liters')) mathValid = K.fuelMath.price(gasInput('amount').value, gasInput('liters').value) === gasInput('price').value;
     } catch (error) { mathValid = false; }
     if (gasManual.length < 2 || !mathValid || !Number.isFinite(price) || price <= 0 || !Number.isFinite(liters) || liters <= 0 || !Number.isSafeInteger(X) || X <= 0 ||
-      (odometer != null && (!Number.isFinite(odometer) || odometer < 0))) {
-      $('gas-note').textContent = '単価・金額・リッターのうち2つと、正しい数値を入力してね。'; return;
+      (odometer != null && (!Number.isFinite(odometer) || odometer < 0 || addGasDistance(odoText, '0') == null)) || !distanceValid) {
+      $('gas-note').textContent = distance != null && !distanceValid ? '走行距離にはオドメーターも必要だよ。距離は小数点第1位まで入力してね。' : '単価・金額・リッターのうち2つと、正しい数値を入力してね。'; return;
     }
-    gas = { price, amount: X, liters, odometer, rounding: $('gas-round-mode').value === 'rounddown' ? 'rounddown' : 'round' };
+    gas = { price, amount: X, liters, odometer, distance, rounding: $('gas-round-mode').value === 'rounddown' ? 'rounddown' : 'round' };
   }
   if (!(X > 0) || !Number.isSafeInteger(X)) return;
   if (X > state.balance) { const n = $('out-note'); n.classList.add('err'); n.textContent = '残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'; return; }
@@ -2134,8 +2786,35 @@ $('out-ok').addEventListener('click', async () => {
 });
 // 設定
 $('gear').addEventListener('click', () => { $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
-$('set-anim').addEventListener('change', e => { state.settings.anim = e.target.checked; save(); if (stage) stage.setDirty(); });
+function applyAnimationSetting(enabled) {
+  state.settings.anim = !!enabled; save();
+  $('set-anim').checked = state.settings.anim;
+  historyEl.classList.toggle('still', !state.settings.anim);
+  if (stage) stage.setDirty();
+  if (historyEl.classList.contains('open')) {
+    if (historyCatStage) { historyCatStage.pause(); historyCatStage.start(); }
+    if (!rewardOverlay.hidden) renderReward();
+  }
+}
+$('set-anim').addEventListener('change', e => applyAnimationSetting(e.target.checked));
 $('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
+$('reset-records').addEventListener('click', async () => {
+  if (busy()) return;
+  if (!confirm('記録と残高を初期化しますか？\n使った・入れた・我慢した履歴、給油記録、宝箱の星をすべて削除し、財布の残高を0円にします。\n元に戻すには、事前に書き出したJSONファイルが必要です。')) return;
+  await exclusive(async () => {
+    closeHistory(); closeSheets();
+    state.entries = []; state.balance = 0; state.lastSet = null;
+    rewardFreshId = null; rewardAutoChest = false;
+    save(); chipSet(0);
+    if (stage) { stage.rebuild(0); stage.setDirty(); }
+    historyList.replaceChildren();
+    $('history-summary').textContent = '0件 · 使った ¥0 · 我慢した ¥0 · 残り ¥0';
+    $('reward-list').replaceChildren(); $('reward-fallback').replaceChildren();
+    $('reward-total').textContent = '¥0'; $('reward-count').textContent = '0回、我慢できたよ';
+    $('undo-last').disabled = true;
+    toast('記録を初期化したよ');
+  });
+});
 const BACKUP_FORMAT = 'korokoro-backup';
 $('backup-save').addEventListener('click', () => {
   const payload = { format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(), data: state };
@@ -2220,7 +2899,7 @@ window.koro = {
   renderNow: () => stage ? stage.renderNow() : null,
   advance: s => { if (stage) stage.advance(s); },
   diag: () => stage ? stage.diag() : null,
-  setAnim: v => { state.settings.anim = !!v; K.saveState(state); },
+  setAnim: applyAnimationSetting,
   sleeping: () => stage ? stage.sleeping() : 0
 };
 </script>
