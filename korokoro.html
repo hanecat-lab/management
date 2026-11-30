@@ -146,6 +146,8 @@
   .history-item.restraint .history-plaque { border-radius: 30px 12px 30px 12px; border-color: #e8d3ff; background: linear-gradient(135deg, #fbf4ff, #ece3ff 60%, #ffeef8); }
   .history-item.restraint .history-amount { color: #8c60cf; }
   .history-item.restraint .history-ball { display: grid; place-items: center; color: #f6bc53; font-size: 31px; line-height: 1; background: none; box-shadow: none; text-shadow: 0 1px #fff9dc, 0 3px 7px #b374b099; }
+  .restraint-flight-layer { position: fixed; inset: 0; z-index: 7; overflow: hidden; overflow: clip; pointer-events: none; }
+  .restraint-flight-layer .history-delivery-star { position: absolute; }
   .history-delivery-star { position: fixed; z-index: 8; width: 36px; height: 36px; display: grid; place-items: center; color: #ffd36e; font-size: 35px; text-shadow: 0 0 10px #fff9bc, 0 3px 6px #ad78b5; pointer-events: none; }
   .history-item.restraint.delivering .history-ball { visibility: hidden; }
   .history-item.deposit .history-plaque { border-color: #ffd3e4; background: linear-gradient(135deg, #fffafd, #ffe7f0 60%, #fff4dc); }
@@ -506,7 +508,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 今日のぐるぐる容器追加版39</div>
+  <div class="foot">ころころ財布 v2 · 星の履歴つなぎ演出版40</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -705,6 +707,28 @@ function chipLoop(ts) {
 let toastTm = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTm); toastTm = setTimeout(() => t.classList.remove('on'), 2600); }
 
+// 星は右へ飛び出した高さを引き継ぎ、履歴の左端から同じ向きに入る。
+let restraintTransfer = null, restraintFlightAnimation = null;
+function cancelRestraintFlight() { if (restraintFlightAnimation) restraintFlightAnimation.cancel(); }
+async function flyRestraintStar(from) {
+  if (!state.settings.anim) return null;
+  const w = window.innerWidth, h = window.innerHeight;
+  const startX = Math.max(24, Math.min(w - 32, from.x)), startY = Math.max(28, Math.min(h - 100, from.y));
+  const endY = Math.max(26, startY - 36), dx = w + 44 - startX;
+  const layer = document.createElement('div'); layer.className = 'restraint-flight-layer'; layer.setAttribute('aria-hidden', 'true');
+  const star = document.createElement('span'); star.className = 'history-delivery-star'; star.textContent = '★';
+  star.style.left = (startX - 18) + 'px'; star.style.top = (startY - 18) + 'px'; layer.appendChild(star); document.body.appendChild(layer);
+  const animation = star.animate([
+    { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
+    { transform: 'translate(' + dx * .42 + 'px, -26px) rotate(70deg) scale(1)', opacity: 1, offset: .42 },
+    { transform: 'translate(' + dx + 'px, ' + (endY - startY) + 'px) rotate(180deg) scale(.9)', opacity: 1 }
+  ], { duration: 560, easing: 'cubic-bezier(.3,.15,.65,1)', fill: 'forwards' });
+  restraintFlightAnimation = animation;
+  try { await animation.finished; return { exitYRatio: endY / h }; }
+  catch (error) { return null; }
+  finally { layer.remove(); if (restraintFlightAnimation === animation) restraintFlightAnimation = null; }
+}
+
 // ---------- three.js の読み込み ----------
 let THREE = null;
 try { THREE = await import('three'); } catch (e) { console.warn('[koro] three.js を読めませんでした', e); }
@@ -883,33 +907,27 @@ const meshes = TIERS.map((t, k) => {
 });
 // 我慢した金額のボールは器の物理演算・残高に一切加えない別の表示物。
 const restraintMats = meshes.map((m, i) => { const mat = m.material.clone(); mat.color.set(TIERS[i].col); return mat; });
-const restraintBalls = [];
-function clearRestraintBalls() {
-  for (const b of restraintBalls) scene.remove(b.mesh);
-  restraintBalls.length = 0;
+const restraintStarGeo = makeRewardStarGeometry();
+const restraintStarMat = new THREE.MeshPhysicalMaterial({ color: '#ffdf86', emissive: '#ad7415', emissiveIntensity: .2, metalness: .3, roughness: .25, clearcoat: 1 });
+let restraintEffect = null;
+function clearRestraintEffect() {
+  if (!restraintEffect) return;
+  scene.remove(restraintEffect.coin); scene.remove(restraintEffect.star); restraintEffect = null;
 }
-function spawnRestraintBall(v, i) {
-  const mesh = new THREE.Mesh(BALL_GEO, restraintMats[tierOf(v)]);
-  mesh.scale.setScalar(radiusOf(v)); mesh.renderOrder = 5; scene.add(mesh);
-  const theta = i * 2.4, x = Math.sin(theta) * 0.32;
-  restraintBalls.push({ mesh, t0: simT, hit: false,
-    from: [cat.root.position.x + x, RIM_H + 3.3, cat.root.position.z - 0.2],
-    catch: [cat.root.position.x + x * 0.5, RIM_H + 1.18, cat.root.position.z + 0.32] });
-}
-function updateRestraintBalls() {
-  for (let i = restraintBalls.length - 1; i >= 0; i--) {
-    const b = restraintBalls[i], t = simT - b.t0, m = b.mesh;
-    if (t < 0.32) {
-      const u = Math.max(0, t / 0.32), e = u * u;
-      m.position.set(b.from[0] + (b.catch[0] - b.from[0]) * e, b.from[1] + (b.catch[1] - b.from[1]) * e, b.from[2] + (b.catch[2] - b.from[2]) * e);
-    } else {
-      if (!b.hit) { b.hit = true; catSwat(i % 2, 0.32); Snd.peshi(); burst(b.catch[0], b.catch[1], b.catch[2], '#c9a8ff', 7, 1.6); }
-      const u = Math.min(1, (t - 0.32) / 0.72), e = 1 - (1 - u) * (1 - u);
-      // うつわの上を高く飛び越え、手前の穴だけに向かう。財布のボールに接触しない。
-      m.position.set(b.catch[0] + (FX - b.catch[0]) * e, b.catch[1] + (F_YB + 0.16 - b.catch[1]) * e + 2.7 * Math.sin(Math.PI * e), b.catch[2] + (FZ - b.catch[2]) * e);
-      m.rotation.z += 0.17;
-      if (u >= 1) { scene.remove(m); restraintBalls.splice(i, 1); Snd.pokon(); burst(FX, F_YB + 0.16, FZ, '#d8b5ff', 5, 1.3); }
-    }
+function updateRestraintEffect() {
+  const effect = restraintEffect; if (!effect) return;
+  const t = simT - effect.t0;
+  if (effect.phase === 'coin') {
+    effect.coin.scale.setScalar(effect.radius * Math.min(1, t / .2));
+  } else if (effect.phase === 'convert') {
+    const u = Math.min(1, t / .34), e = 1 - Math.pow(1 - u, 3);
+    effect.coin.scale.setScalar(Math.max(.001, effect.radius * (1 - u)));
+    effect.star.visible = true; effect.star.scale.setScalar(Math.max(.001, 1.45 * e));
+    effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(.2 * Math.sin(PI * u));
+  } else if (effect.phase === 'rim') {
+    const u = Math.min(1, t / .66), e = u * u * (3 - 2 * u), angle = -PI / 2 + (PI / 2 + .16) * e;
+    effect.star.position.set(Math.cos(angle) * RIM_R, RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * RIM_R + .46 * (1 - e));
+    effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
   }
 }
 const GLOW = radialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,236,160,0.7)'], [1, 'rgba(255,236,160,0)']]);
@@ -1355,7 +1373,7 @@ async function runFlow(fn) {
   flows++; skipReq = false; wakeLoop();
   try { return await fn(); } finally { flows--; if (flows === 0) { skipReq = false; C.flick = false; C.rainWatch = false; spoutS.target = 0; C.spd = 0.32; } wakeLoop(); }
 }
-function skip() { if (flows > 0) { skipReq = true; runTimers(); } }
+function skip() { if (flows > 0) { skipReq = true; cancelRestraintFlight(); runTimers(); } }
 
 // ---- ボールの個別アニメ（ホップ・ふちから渦・両替ポップ・吸い込み）----
 const REff = r => RS - r;
@@ -1536,7 +1554,7 @@ function tick(dt) {
   updateExhaust(dt);
   const mo = motionOn();
   catUpdate(mo ? simT : stillClock, dt, mo);
-  if (restraintBalls.length) updateRestraintBalls();
+  if (restraintEffect) updateRestraintEffect();
 }
 function render() { writeInstances(); updBubble(); updateTodayLabel(); renderer.render(scene, camera); dirty = false; frames++; }
 function loop(ts) {
@@ -1727,20 +1745,32 @@ async function spendAnim(X, sunkCb, gasMode = false) {
 }
 function celebrate() { C.cheerT = simT; bubble('ぴったり！', 2.2); Snd.chime(); burst(cat.root.position.x, RIM_H + 0.8, cat.root.position.z, '#ffd36b', 14, 2.4); wakeLoop(); }
 async function restraintAnim(values) {
-  if (!motionOn() || !values.length) return;
-  clearRestraintBalls();
-  C.flick = true; C.thetaT = 0; C.spd = 2.4; bubble('がまんできた！', 1.4);
-  await waitUntil(() => Math.abs(C.theta) < 0.03, 1.2);
-  const interval = clamp(3.2 / values.length, 0.045, 0.22);
+  if (!motionOn() || !values.length) return null;
+  clearRestraintEffect();
+  C.flick = true; C.thetaT = 0; C.spd = 2.4; bubble('がまんできた！', 1.5);
   try {
-    for (let i = 0; i < values.length; i++) {
-      if (skipReq) break;
-      spawnRestraintBall(values[i], i);
-      await wait(interval);
-    }
-    if (!skipReq) await waitUntil(() => restraintBalls.length === 0, 1.6);
+    await waitUntil(() => Math.abs(C.theta) < .03, .7);
+    if (skipReq) return null;
+    const total = values.reduce((sum, v) => sum + v, 0), radius = Math.min(.38, radiusOf(total));
+    const coin = new THREE.Mesh(BALL_GEO, restraintMats[tierOf(total)]), star = new THREE.Mesh(restraintStarGeo, restraintStarMat);
+    coin.name = 'restraint-convert-coin'; star.name = 'restraint-rim-star';
+    coin.position.set(cat.root.position.x, RIM_H + .74, cat.root.position.z + .46); coin.scale.setScalar(.001);
+    star.position.copy(coin.position); star.visible = false; scene.add(coin, star);
+    restraintEffect = { coin, star, radius, t0: simT, phase: 'coin' };
+    await wait(.22); if (skipReq) return null;
+    catSwat(0, .3); await wait(.18); if (skipReq) return null;
+    restraintEffect.phase = 'convert'; restraintEffect.t0 = simT;
+    burst(coin.position.x, coin.position.y, coin.position.z, '#ffe49c', 12, 1.5); Snd.chime();
+    await wait(.36); if (skipReq) return null;
+    coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
+    await wait(.68); if (skipReq) return null;
+    // ふちの右側まで来た星を画面座標へ引き継ぎ、そのまま右端へ送り出す。
+    const pos = star.position.clone().project(camera);
+    star.visible = false;
+    const transfer = await flyRestraintStar({ x: (pos.x + 1) * cv.clientWidth / 2, y: (1 - pos.y) * cv.clientHeight / 2 });
+    return skipReq ? null : transfer;
   } finally {
-    clearRestraintBalls(); C.flick = false; C.spd = 0.32;
+    clearRestraintEffect(); C.flick = false; C.spd = .32;
   }
 }
 
@@ -1838,7 +1868,11 @@ async function recordRestraint(X, name) {
     const entry = newEntry('restraint', X, 4, String(name || '').trim().slice(0, 30));
     entry.balls = K.decompose(X, 150);
     state.entries.push(entry); save();
-    if (stage) { await stage.restraintAnim(entry.balls); stage.reconcile(); stage.setDirty(); }
+    restraintTransfer = null;
+    let transfer = null;
+    if (stage) { transfer = await stage.restraintAnim(entry.balls); stage.reconcile(); stage.setDirty(); }
+    else if (state.settings.anim) transfer = await flyRestraintStar({ x: window.innerWidth * .55, y: window.innerHeight * .4 });
+    if (transfer) restraintTransfer = { entryId: entry.id, ...transfer };
     showHistory(entry.id); return true;
   });
 }
@@ -2563,7 +2597,7 @@ function historyBallStyle(v, el, gas = false) {
   return size;
 }
 async function playRestraintDelivery(item, session) {
-  // Receive the star first; reveal only this new plaque as the cat runs right.
+  // メイン画面の右端へ飛んだ星を、履歴の左端から受け取って運ぶ。
   const button = $('history-close');
   button.blur(); historyEl.scrollLeft = 0; historyList.scrollLeft = 0;
   if (historyCatStage) {
@@ -2578,14 +2612,19 @@ async function playRestraintDelivery(item, session) {
   const star = document.createElement('span'); star.className = 'history-delivery-star'; star.textContent = '★'; star.setAttribute('aria-hidden', 'true');
   star.style.left = target.left + target.width / 2 - 18 + 'px';
   star.style.top = target.top + target.height / 2 - 18 + 'px'; historyEl.appendChild(star);
+  const bridge = restraintTransfer?.entryId === item.entryId ? restraintTransfer : null;
+  const centerX = target.left + target.width / 2, centerY = target.top + target.height / 2;
+  const incomingY = bridge ? bridge.exitYRatio * window.innerHeight : centerY + 30;
+  const dx = -centerX - 40, dy = incomingY - centerY;
   historyDeliveryAnimation = star.animate([
-    { transform: 'translateY(-65px) rotate(-30deg) scale(.8)', opacity: 0 },
-    { transform: 'translateY(-40px) rotate(-15deg) scale(1)', opacity: 1, offset: .25 },
-    { transform: 'translateY(0) rotate(0deg) scale(.6)', opacity: 1 }
-  ], { duration: 420, easing: 'ease-in', fill: 'forwards' });
+    { transform: 'translate(' + dx + 'px, ' + dy + 'px) rotate(180deg) scale(.9)', opacity: 1 },
+    { transform: 'translate(' + dx * .32 + 'px, ' + (dy * .25 - 12) + 'px) rotate(280deg) scale(.9)', opacity: 1, offset: .6 },
+    { transform: 'translate(0, 0) rotate(360deg) scale(.6)', opacity: 1 }
+  ], { duration: 620, easing: 'cubic-bezier(.22,.7,.3,1)', fill: 'forwards' });
   try { await historyDeliveryAnimation.finished; } catch (error) { star.remove(); return; }
   if (session !== historySession || !historyEl.classList.contains('open')) { star.remove(); return; }
   if (historyCatStage) historyCatStage.receiveStar();
+  if (restraintTransfer === bridge) restraintTransfer = null;
   star.remove(); historyDeliveryAnimation = null;
   item.style.clipPath = 'inset(0 100% 0 0)';
   item.classList.remove('waiting'); item.classList.add('revealing');
@@ -2688,6 +2727,7 @@ function showHistory(freshId) {
   const entries = state.entries.slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
   $('undo-last').disabled = !state.entries.length;
   const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
+  if (restraintTransfer && restraintTransfer.entryId !== freshEntry?.id) restraintTransfer = null;
   rewardFreshId = freshEntry?.kind === 'restraint' ? freshEntry.id : null;
   const total = entries.filter(e => e.kind === 'spend' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   const restrained = entries.filter(e => e.kind === 'restraint' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
@@ -2726,7 +2766,7 @@ function showHistory(freshId) {
       heading.appendChild(summary); frag.appendChild(heading);
     }
     const isGas = entry.kind === 'spend' && entry.catId === K.GAS_CAT_ID;
-    const item = document.createElement('div'); item.className = 'history-item ' + entry.kind + (isGas ? ' gas' : '') + (entry.id === freshId ? ' fresh' : '');
+    const item = document.createElement('div'); item.entryId = entry.id; item.className = 'history-item ' + entry.kind + (isGas ? ' gas' : '') + (entry.id === freshId ? ' fresh' : '');
     // 実際に落ちた球の順序は保存したまま。給油札の走行表示だけ支払額を代表する一球にまとめる。
     item.ballValues = isGas || entry.kind === 'restraint' ? [entry.amount] : entry.balls && entry.balls.length ? entry.balls : K.decompose(entry.amount, 150);
     if (isGas) item.gasAmount = entry.amount;
@@ -2787,7 +2827,7 @@ function closeHistory() {
   closeReward();
   closeDayVessel();
   closeMonth();
-  historySession++;
+  historySession++; restraintTransfer = null;
   clearTimeout(reactionTimer); $('history-reaction').hidden = true;
   historyList.querySelectorAll('.history-runner').forEach(ball => { ball.getAnimations().forEach(a => a.cancel()); ball.remove(); });
   historyList.querySelectorAll('.gas-smoke').forEach(smoke => { smoke.getAnimations().forEach(a => a.cancel()); smoke.remove(); });
@@ -3083,6 +3123,7 @@ setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 $('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
   state.settings.anim = !!enabled; save();
+  if (!state.settings.anim) { cancelRestraintFlight(); if (stage?.busy()) stage.skip(); }
   $('set-anim').checked = state.settings.anim;
   historyEl.classList.toggle('still', !state.settings.anim);
   if (stage) stage.setDirty();
