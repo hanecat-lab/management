@@ -574,7 +574,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 今日の容器・高速回転版52</div>
+  <div class="foot">ころころ財布 v2 · 今日の容器・縁スピン版53</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -1038,11 +1038,11 @@ function playMain(kind, delta = 15) {
   if (flows || !motionOn()) return;
   if (kind === 'cat') { petUntil = simT + 1.6; petLean = clamp(delta * .012, -.16, .16); bubble('ごろごろ…', 1.3); }
   else if (kind === 'today' && isSpendingMode()) {
-    const speed = (Math.sign(delta) || 1) * clamp(14 + Math.abs(delta) * .55, 14, 32);
+    const speed = (Math.sign(delta) || 1) * clamp(14 + Math.abs(delta) * .7, 14, 40);
     for (const b of todayBalls) if (!b.anim) {
       if (!b.stir) {
         const start = b.mesh.position.clone();
-        b.stir = { t0: simT, start, phase: Math.atan2(start.z - FZ, start.x - FX), velocity: speed, lastFrame: simT, lastInput: simT };
+        b.stir = { t0: simT, start, phase: Math.atan2(start.z - FZ, start.x - FX), velocity: speed, rimEnergy: 0, lastFrame: simT, lastInput: simT };
       } else b.stir.velocity += (speed - b.stir.velocity) * .4;
       b.stir.lastInput = simT;
     }
@@ -1147,8 +1147,16 @@ function updateTodayBalls() {
       const strength = Math.min(1, age / .09) * (1 - ease);
       // 中央の1球にも軌道を作る。高さは元の位置と容器の斜面から毎回計算する。
       const homeRho = Math.hypot(start.x - FX, start.z - FZ);
-      const orbit = Math.min(F_RT - .12, Math.max(.7, homeRho + b.r));
+      // 速い回転ほど外側の斜面を上り、十分な勢いで縁の上へ乗る。
+      const energy = clamp((Math.abs(stir.velocity) - 20) / 12, 0, 1);
+      stir.rimEnergy += (energy - stir.rimEnergy) * Math.min(1, dt * 9);
+      const orbit = Math.min(F_RT, Math.max(.7, homeRho + b.r) + stir.rimEnergy * .6);
       const pos = funnelPos(orbit, stir.phase, b.r);
+      const rimBlend = clamp((stir.rimEnergy - .6) / .4, 0, 1);
+      const rimRadius = F_RT - b.r * .15, rimY = F_YB + F_H + b.r + .035;
+      pos[0] += (FX + rimRadius * Math.cos(stir.phase) - pos[0]) * rimBlend;
+      pos[1] += (rimY - pos[1]) * rimBlend;
+      pos[2] += (FZ + rimRadius * Math.sin(stir.phase) - pos[2]) * rimBlend;
       b.mesh.position.set(start.x + (pos[0] - start.x) * strength, start.y + (Math.max(start.y, pos[1]) - start.y) * strength, start.z + (pos[2] - start.z) * strength);
       b.mesh.rotation.x += dt * stir.velocity * .5; b.mesh.rotation.z += dt * stir.velocity * .35;
       if (release >= 1 || !motionOn()) { b.mesh.position.copy(start); b.stir = null; }
