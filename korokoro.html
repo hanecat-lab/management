@@ -48,6 +48,35 @@
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   }
 
+  .shelf-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 15px 0; }
+  .shelf-bottle { min-width: 0; border-radius: 20px; border: 2px solid #fff; background: #ffffff9c; padding: 8px; box-shadow: 0 5px 0 #a392be25; font-size: .8rem; }
+  .shelf-jar { position: relative; height: 142px; margin: 5px auto; touch-action: pan-y; }
+  .shelf-jar canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+  .shelf-bottle small { display: block; color: var(--ink2); margin-top: 3px; }
+  .shelf-jar-fallback { position: absolute; inset: 20px 16px 8px; border: 3px solid #b9a7d6; border-radius: 20px 20px 28px 28px; background: #e4d8ff7a; display: flex; flex-wrap: wrap; align-content: end; justify-content: center; padding: 10px; color: #e6ad45; font-size: 1.4rem; }
+  .shelf-jar.rendered .shelf-jar-fallback { display: none; }
+  .shelf-detail { padding: 12px; border-radius: 18px; background: #ffffffb0; font-size: .82rem; line-height: 1.8; }
+  .shelf-nav { display: flex; justify-content: space-between; gap: 10px; }
+  .shelf-nav button { padding: 8px 12px; border-radius: 999px; background: #e7ddfa; }
+  .shelf-nav button:disabled { opacity: .4; }
+  #star-shelf-overlay { z-index: 7; }
+  #star-shelf-overlay .reward-card { width: min(100%,440px); }
+  .keepsake-notice { overflow: hidden; position: relative; margin: 8px 0; padding: 9px; min-height: 54px; width: 100%; border-radius: 16px; background: #fff2c9; color: var(--ink); }
+  .keepsake-notice[hidden] { display: none; }
+  .keepsake-scene { position: relative; display: inline-block; vertical-align: middle; width: 92px; height: 42px; margin-right: 8px; }
+  .keepsake-scene i { position: absolute; left: 43px; bottom: 0; width: 26px; height: 30px; border: 2px solid #c5a8dd; border-radius: 7px 7px 10px 10px; background: #e3d4f978; }
+  .keepsake-scene b { position: absolute; top: -7px; left: 0; width: 22px; height: 6px; border-radius: 3px; background: #bf9267; }
+  .keepsake-scene em { position: absolute; left: 45px; bottom: 2px; color: #dba938; font-size: 21px; font-style: normal; }
+  .keepsake-scene span { position: absolute; left: 8px; bottom: 0; font-size: 27px; }
+  .keepsake-notice.animate em { animation: keepsakeStar 2.4s ease both; }
+  .keepsake-notice.animate b { animation: keepsakeCork 2.4s ease both; }
+  .keepsake-notice.animate .keepsake-scene span { animation: keepsakePaw 2.4s ease both; }
+  @keyframes keepsakeStar { 0%, 10% { transform: translateY(-36px); opacity: 0; } 25% { opacity: 1; } 45%, 100% { transform: none; opacity: 1; } }
+  @keyframes keepsakeCork { 0%, 40% { transform: translateY(-26px); } 65%, 100% { transform: none; } }
+  @keyframes keepsakePaw { 0%, 35%, 100% { transform: none; } 55%, 70% { transform: translateX(10px) rotate(-8deg); } }
+  .keepsake-notice.animate .keepsake-scene { animation: keepsakeJar 2.4s ease both; }
+  @keyframes keepsakeJar { 0% { transform: translateY(-30px); opacity: 0; } 35% { transform: translateY(0); opacity: 1; } 55% { transform: rotate(-7deg); } 70% { transform: rotate(0); } 85% { transform: translateX(15px); } 100% { transform: none; } }
+  .play-tip { color: var(--ink2); font-size: .7rem; text-align: center; margin: 6px 0; }
   /* ---- 上: 残高の札・設定 ---- */
   #chip {
     position: fixed; left: 50%; top: calc(22px + env(safe-area-inset-top)); transform: translateX(-50%);
@@ -439,6 +468,16 @@
       <p class="reward-note">我慢した記録の合計 · 財布の残高は変わらないよ</p>
       <div id="reward-vessel" class="reward-vessel"><canvas id="reward-canvas" aria-label="我慢した星がたまった3D宝箱"></canvas><div id="reward-fallback" class="reward-fallback"></div><p id="reward-star-amount" class="reward-star-amount" role="status"></p></div>
       <div id="reward-list" class="reward-list"></div>
+      <button id="keepsake-notice" class="keepsake-notice" type="button" hidden></button>
+      <button id="star-shelf-open" class="sheet-action" type="button">これまでの星を見る</button>
+      <p class="play-tip">猫をなぞると、なでられるよ</p>
+    </div>
+  </div>
+  <div id="star-shelf-overlay" class="reward-overlay" hidden>
+    <div class="reward-card" role="dialog" aria-modal="true" aria-labelledby="star-shelf-title">
+      <button id="star-shelf-close" class="month-close" type="button" aria-label="星の棚を閉じる">✕</button>
+      <h2 id="star-shelf-title">これまでの星</h2><p class="play-tip">小瓶をタップして振り返り · 左右になぞって揺らす</p>
+      <div id="star-shelf-grid" class="shelf-grid"></div><div id="star-shelf-nav" class="shelf-nav"></div><div id="star-shelf-detail" class="shelf-detail" hidden></div>
     </div>
   </div>
 </section>
@@ -511,7 +550,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 千円単位の星・連動ジャンプ版48</div>
+  <div class="foot">ころころ財布 v2 · なでる・揺らす・星の棚版49</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -563,7 +602,7 @@ function normalize(raw) {
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
+    settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
   };
   const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
   if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
@@ -730,6 +769,24 @@ async function flyRestraintStar(from) {
   try { await animation.finished; return { exitYRatio: endY / h }; }
   catch (error) { return null; }
   finally { layer.remove(); if (restraintFlightAnimation === animation) restraintFlightAnimation = null; }
+}
+
+function bindPlayDrag(element, move, tap = null) {
+  let gesture = null, suppress = false;
+  const down = event => { if (!state.settings.anim) return; gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, last: event.clientX, moved: false }; };
+  const motion = event => {
+    if (!gesture || gesture.id !== event.pointerId || !state.settings.anim) return;
+    const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+    if (!gesture.moved && Math.abs(dy) > Math.abs(dx) + 8) { gesture = null; return; }
+    if (Math.abs(dx) > 7 && Math.abs(dx) >= Math.abs(dy)) gesture.moved = true;
+    if (gesture.moved) { event.preventDefault?.(); element.setPointerCapture?.(event.pointerId); move(event.clientX - gesture.last, event); }
+    gesture.last = event.clientX;
+  };
+  const up = event => { if (!gesture || gesture.id !== event.pointerId) return; suppress = gesture.moved; if (!gesture.moved && tap) tap(event); gesture = null; };
+  const cancel = () => { gesture = null; };
+  const click = event => { if (suppress) { suppress = false; event.preventDefault(); event.stopPropagation(); } };
+  element.addEventListener('pointerdown', down); element.addEventListener('pointermove', motion); element.addEventListener('pointerup', up); element.addEventListener('pointercancel', cancel); element.addEventListener('click', click, true);
+  return () => { element.removeEventListener('pointerdown', down); element.removeEventListener('pointermove', motion); element.removeEventListener('pointerup', up); element.removeEventListener('pointercancel', cancel); element.removeEventListener('click', click, true); };
 }
 
 // ---------- three.js の読み込み ----------
@@ -933,6 +990,19 @@ function updateRestraintEffect() {
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
   }
 }
+const playBowl = new THREE.Group(); playBowl.name = 'play-bowl'; scene.add(playBowl); playBowl.add(bowl, rim, plate, ...meshes);
+let playTilt = 0, petUntil = -1, petLean = 0;
+function playMain(kind, delta = 15) {
+  if (flows || !motionOn()) return;
+  if (kind === 'cat') { petUntil = simT + 1.6; petLean = clamp(delta * .012, -.16, .16); bubble('ごろごろ…', 1.3); }
+  else if (kind === 'today' && isSpendingMode()) {
+    for (const b of todayBalls) if (!b.anim) b.stir = { t0: simT, start: b.mesh.position.clone(), direction: Math.sign(delta) || 1 };
+  } else if (kind === 'bowl') {
+    playTilt = clamp(playTilt - delta * .002, -.065, .065); wakeAll();
+    for (const b of live()) if (b.st === 'phys') { b.vx += clamp(delta * .035, -.7, .7); b.vy = Math.max(b.vy, .8); }
+  }
+  wakeLoop();
+}
 const GLOW = radialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,236,160,0.7)'], [1, 'rgba(255,236,160,0)']]);
 
 // ---- ボールの状態 ----
@@ -1019,6 +1089,12 @@ function startTodaySwirl(amount) {
 }
 function updateTodayBalls() {
   for (const b of todayBalls) {
+    if (b.stir) {
+      const u = Math.min(1, (simT - b.stir.t0) / 1.5), start = b.stir.start, angle = b.stir.direction * Math.PI * 2 * (1 - Math.pow(1 - u, 2));
+      const x = start.x - FX, z = start.z - FZ;
+      b.mesh.position.set(FX + x * Math.cos(angle) - z * Math.sin(angle), start.y + .1 * Math.sin(Math.PI * u), FZ + x * Math.sin(angle) + z * Math.cos(angle));
+      if (u >= 1 || !motionOn()) { b.mesh.position.copy(start); b.stir = null; }
+    }
     const a = b.anim; if (!a) continue;
     const age = simT - a.t0;
     b.mesh.visible = age >= 0; if (age < 0) continue;
@@ -1254,7 +1330,7 @@ function makeCat() {
   }
   return { root, body, head, eyes, pupils, ears, arms, tails, mouthIn };
 }
-const cat = makeCat(); scene.add(cat.root);
+const cat = makeCat(); cat.root.name = 'main-pet-cat'; scene.add(cat.root);
 const CAT_S = 1.15, RIM_R = (RIM_IN + RIM_OUT) / 2;
 // ねこの状態: theta = 奥のうつわの縁での位置(0=真後ろ・±で左右)
 const C = {
@@ -1334,7 +1410,9 @@ function catUpdate(t, dt, mo) {
   cat.head.position.y = 0.6 + Math.sin(t * 2.2 + 0.6) * 0.008 * (mo ? 1 : 0);
   cat.head.rotation.x = C.look; cat.head.rotation.y = mo && C.sleep < 0.5 ? Math.sin(t * 0.6) * 0.12 * (1 - C.peek) : 0;
   const ph = t % 3.7, bl = ph > 3.5 ? 1 - Math.sin((ph - 3.5) / 0.2 * PI) * 0.92 : 1;   // まばたき
-  const closed = Math.max(C.sleep, yawn * 0.8), ey = bl * (1 - closed * 0.93) * (1 + 0.4 * sur + 0.25 * C.peek);
+  const pet = mo ? clamp((petUntil - simT) / .45, 0, 1) : 0;
+  cat.head.rotation.z = pet * petLean;
+  const closed = Math.max(C.sleep, yawn * 0.8, pet * .9), ey = bl * (1 - closed * 0.93) * (1 + 0.4 * sur + 0.25 * C.peek);
   cat.eyes.forEach(e => e.scale.set(1 + 0.4 * sur, ey, 1)); cat.pupils.forEach(p => p.scale.set(0.017 * (1 - 0.5 * sur), 0.038 * (1 - 0.5 * sur), 0.012));
   cat.mouthIn.visible = sur > 0.3 || yawn > 0.25; if (yawn > 0.25) cat.mouthIn.scale.set(0.034, 0.03 + 0.04 * yawn, 0.02);
   const tw = t % 5.3 > 5.1 ? Math.sin((t % 5.3 - 5.1) / 0.2 * PI) * 0.25 : 0;   // 耳ぴくっ
@@ -1343,7 +1421,7 @@ function catUpdate(t, dt, mo) {
   cat.tails.forEach((g, i) => {   // 関節ごとに位相が遅れる
     const lag = Math.sin(t * 2.2 - i * 0.8) * (i ? 0.16 : 0.1) * (mo ? 1 : 0) - bob * (i + 1) * 0.12;
     g.rotation.x = (i ? 0.32 : -1.25) + lag + sur * 0.25 + (cheer >= 0 ? 0.25 : 0) - C.sleep * (i ? 0.1 : 0);
-    g.rotation.z = (i ? 0 : 0.9) + (i ? whipA * 0.55 * Math.sin(whip * PI * 3) : 0);
+    g.rotation.z = (i ? 0 : 0.9) + pet * Math.sin(t * 5 - i * .5) * .15 + (i ? whipA * 0.55 * Math.sin(whip * PI * 3) : 0);
   });
   cat.arms.forEach((a, i) => {
     const sw = C.sw[i], sp = swatPose((t - sw.t0) / sw.dur), sx = i ? 1 : -1;
@@ -1542,9 +1620,10 @@ function fit() {
 
 // ---- 毎フレームの更新と描画ループ ----
 let dirty = true, raf = 0, lastTs = 0, lastRender = 0, hidden = document.hidden, frames = 0, fpsVal = 0, fpsT = performance.now(), stillClock = 3.7;
-function isFast() { return flows > 0 || todayMoving() || !allAsleep() || pAlive > 0 || smokeAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
+function isFast() { return flows > 0 || Math.abs(playTilt) > .001 || petUntil > simT || todayBalls.some(b => b.stir) || todayMoving() || !allAsleep() || pAlive > 0 || smokeAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
 function tick(dt) {
   simT += dt; runTimers();
+  playTilt *= Math.exp(-dt * 4); playBowl.rotation.z = motionOn() ? playTilt : 0;
   const n = clamp(Math.ceil(dt / (1 / 120)), 1, 4), h = dt / n;
   if (balls.length) for (let i = 0; i < n; i++) step(h);
   updBalls(dt); cleanGone();
@@ -1785,16 +1864,24 @@ async function restraintSingleStarAnim(values) {
 
 // ---- 入力: 画面タップ（演出中はスキップ / ねこはびっくり）----
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let mainGesture = null;
 cv.addEventListener('pointerdown', ev => {
-  Snd.unlock();
-  if (flows > 0) { skip(); return; }
-  const r = cv.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
-  ray.setFromCamera(ndc, camera);
-  if (ray.intersectObject(cat.root, true).length) {
-    if (motionOn()) { C.take = simT; C.nextBeh = simT + 3; Snd.blip(); } else bubble('にゃ', 1.2);
-    wakeLoop();
-  }
+  Snd.unlock(); if (flows > 0) { skip(); return; }
+  const r = cv.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
+  const kind = ray.intersectObject(cat.root, true).length ? 'cat' : ray.intersectObject(funnel, true).length ? 'today' : ray.intersectObject(bowl, true).length ? 'bowl' : null;
+  if (kind) { mainGesture = { id: ev.pointerId, kind, x: ev.clientX, moved: false }; cv.setPointerCapture?.(ev.pointerId); }
 });
+cv.addEventListener('pointermove', ev => {
+  if (!mainGesture || ev.pointerId !== mainGesture.id) return;
+  const delta = ev.clientX - mainGesture.x; if (Math.abs(delta) < 3) return;
+  mainGesture.moved = true; mainGesture.x = ev.clientX; playMain(mainGesture.kind, delta);
+});
+cv.addEventListener('pointerup', ev => {
+  if (!mainGesture || ev.pointerId !== mainGesture.id) return;
+  if (!mainGesture.moved) { if (mainGesture.kind === 'cat') { if (motionOn()) C.take = simT; else bubble('にゃ', 1); } else playMain(mainGesture.kind); }
+  mainGesture = null; wakeLoop();
+});
+cv.addEventListener('pointercancel', () => { mainGesture = null; });
 
 fit();
 rebuild(displayAmount());
@@ -1802,7 +1889,7 @@ wakeLoop();
 
 return {
   rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop,
-  makeHistoryCat: makeCat,
+  makeHistoryCat: makeCat, play: playMain,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
   anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
@@ -2216,6 +2303,7 @@ $('month-next').addEventListener('click', () => shiftMonth(1));
 const rewardOverlay = $('reward-overlay');
 let rewardMonth = K.todayStr().slice(0, 7), rewardFreshId = null, rewardStage = null, rewardAutoChest = false;
 function closeReward() {
+  if (!$('star-shelf-overlay').hidden) closeStarShelf();
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   if (rewardOverlay.hidden) return;
   rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus({ preventScroll: true });
@@ -2225,6 +2313,7 @@ function rewardUnits(entry) {
   return Array.from({ length: Math.ceil(entry.amount / 1000) }, (_, index) => ({ ...entry, amount: Math.min(1000, entry.amount - index * 1000), restraintAmount: entry.amount, partIndex: index }));
 }
 function renderReward() {
+  updateKeepsakeNotice();
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   const entries = state.entries.filter(e => e.kind === 'restraint' && e.amount > 0 && String(e.date).startsWith(rewardMonth + '-'));
   const total = entries.reduce((sum, e) => sum + e.amount, 0);
@@ -2289,6 +2378,56 @@ function renderReward() {
   vessel.classList.toggle('fallback', !rewardStage);
   if (fresh) rewardFreshId = null;
 }
+let shelfPage = 0, shelfStages = [];
+function disposeShelf() { shelfStages.forEach(stage => stage.dispose()); shelfStages = []; }
+function closeStarShelf() { disposeShelf(); $('star-shelf-overlay').hidden = true; $('star-shelf-open').focus({ preventScroll: true }); }
+function updateKeepsakeNotice() {
+  const current = K.todayStr().slice(0, 7), previous = state.settings.lastRewardMonth;
+  if (previous === current) return;
+  state.settings.lastRewardMonth = current; save();
+  const months = [...new Set(state.entries.filter(e => e.kind === 'restraint' && e.amount > 0 && e.date.slice(0, 7) < current).map(e => e.date.slice(0, 7)))].sort();
+  if (!months.length) return;
+  const month = months.at(-1); const notice = $('keepsake-notice'); notice.replaceChildren();
+  const scene = document.createElement('span'); scene.className = 'keepsake-scene'; scene.setAttribute('aria-hidden', 'true');
+  const actor = document.createElement('span'); actor.textContent = '🐈‍⬛';
+  const jar = document.createElement('i'), cork = document.createElement('b'), star = document.createElement('em'); star.textContent = '★'; jar.appendChild(cork); scene.append(jar, star, actor);
+  const label = document.createElement('span'); label.textContent = month + 'の星を小瓶に残したよ'; notice.append(scene, label);
+  notice.hidden = false; notice.classList.toggle('animate', state.settings.anim);
+}
+function renderStarShelf() {
+  disposeShelf();
+  const current = K.todayStr().slice(0, 7), groups = new Map();
+  for (const entry of state.entries) {
+    const month = String(entry.date).slice(0, 7);
+    if (entry.kind !== 'restraint' || !(entry.amount > 0) || !/^\d{4}-\d{2}$/.test(month) || month >= current) continue;
+    if (!groups.has(month)) groups.set(month, []); groups.get(month).push(entry);
+  }
+  const months = [...groups.keys()].sort().reverse(); shelfPage = Math.max(0, Math.min(shelfPage, Math.max(0, Math.ceil(months.length / 6) - 1)));
+  const grid = $('star-shelf-grid'), nav = $('star-shelf-nav'), detail = $('star-shelf-detail'); grid.replaceChildren(); nav.replaceChildren(); detail.hidden = true;
+  if (!months.length) { const empty = document.createElement('p'); empty.textContent = '小瓶は来月から並ぶよ。今月の星は宝箱にたまっています。'; grid.appendChild(empty); return; }
+  const palette = ['#edc9da', '#c9dff3', '#d9c9ee', '#d0e7d8', '#f1dfb7', '#e5d3ef'];
+  months.slice(shelfPage * 6, shelfPage * 6 + 6).forEach((month, index) => {
+    const entries = groups.get(month), total = entries.reduce((n, e) => n + e.amount, 0), stars = entries.reduce((n, e) => n + Math.ceil(e.amount / 1000), 0);
+    const button = document.createElement('button'); button.className = 'shelf-bottle'; button.type = 'button'; button.setAttribute('aria-label', month + 'の星 ' + stars + '個');
+    const label = document.createElement('strong'); label.textContent = month.replace('-', '年') + '月';
+    const jar = document.createElement('div'); jar.className = 'shelf-jar';
+    const fallback = document.createElement('div'); fallback.className = 'shelf-jar-fallback'; fallback.textContent = '★'.repeat(Math.min(9, stars)); jar.appendChild(fallback);
+    const amount = document.createElement('div'); amount.textContent = '¥' + fmtN(total);
+    const count = document.createElement('small'); count.textContent = '星' + stars + '個 · ' + entries.length + '回'; button.append(label, jar, amount, count); grid.appendChild(button);
+    button.addEventListener('click', () => {
+      detail.replaceChildren(); detail.hidden = false;
+      const title = document.createElement('strong'); title.textContent = month + 'の記録'; detail.appendChild(title);
+      for (const entry of entries.slice().sort((a, b) => b.date.localeCompare(a.date))) { const row = document.createElement('div'); row.textContent = entry.date.slice(5) + ' · ' + (entry.name || '我慢した') + ' · ¥' + fmtN(entry.amount); detail.appendChild(row); }
+      const open = document.createElement('button'); open.className = 'sheet-action'; open.textContent = 'この月の宝箱を見る'; open.addEventListener('click', () => { closeStarShelf(); rewardMonth = month; rewardAutoChest = true; renderReward(); }); detail.appendChild(open);
+    });
+    if (THREE) { const canvas = document.createElement('canvas'); jar.appendChild(canvas); try { shelfStages.push(initDayStage(canvas, Array(Math.min(50, stars)).fill(1000), state.settings.anim, true, palette[(Number(month.slice(5)) - 1) % 6], true, true)); jar.classList.add('rendered'); } catch (error) { canvas.remove(); } }
+  });
+  for (const [text, delta] of [['新しい月へ', -1], ['前の月へ', 1]]) { const button = document.createElement('button'); button.textContent = text; button.disabled = delta < 0 ? shelfPage === 0 : (shelfPage + 1) * 6 >= months.length; button.addEventListener('click', () => { shelfPage += delta; renderStarShelf(); }); nav.appendChild(button); }
+}
+function openStarShelf() { shelfPage = 0; $('star-shelf-overlay').hidden = false; renderStarShelf(); $('star-shelf-close').focus(); }
+$('star-shelf-open').addEventListener('click', openStarShelf); $('keepsake-notice').addEventListener('click', openStarShelf);
+$('star-shelf-close').addEventListener('click', closeStarShelf);
+$('star-shelf-overlay').addEventListener('click', event => { if (event.target === $('star-shelf-overlay')) closeStarShelf(); });
 function setRewardView(view) {
   if (view !== 'money' && view !== 'chest') return;
   rewardAutoChest = false; state.settings.rewardView = view; save(); renderReward();
@@ -2460,7 +2599,15 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const replayInterval = .62, freshInterval = .62, entryDelay = .82;
   const lastDrop = fresh.length ? entryDelay + Math.max(0, fresh.length - 1) * .11 + .85 : replayOld ? .15 + (oldStars.length - 1) * replayInterval + 1.2 : 0;
   const landingTimes = fresh.length ? fresh.map((b, i) => entryDelay + i * freshInterval + .85 * .71) : replayOld ? oldStars.map((b, i) => .15 + i * replayInterval + 1.2 * .58) : [];
-  let nextLanding = 0, joyStarted = -10;
+  let nextLanding = 0, joyStarted = -10, petStarted = -10;
+  const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
+  canvas.style.touchAction = 'pan-y';
+  const stopPet = bindPlayDrag(canvas, (delta, event) => {
+    if (!cat || !state.settings.anim) return;
+    const rect = canvas.getBoundingClientRect(); petPointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1); petRay.setFromCamera(petPointer, camera);
+    if (!petRay.intersectObject(cat.root, true).length) return;
+    petStarted = elapsed; last = 0; if (!frame && !ended && !document.hidden) frame = requestAnimationFrame(loop);
+  });
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286);
     renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -2522,18 +2669,20 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : 0;
       cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy; });
     }
+    const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
+    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     glow.intensity = shine * 2.3;
     if (fresh.length && elapsed >= lastDrop && !celebrated) { celebrated = true; Snd.chime(); }
     renderer.render(scene, camera);
-    if (elapsed < lastDrop + 1.25) frame = requestAnimationFrame(loop);
+    if (elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop);
   }
-  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < lastDrop + 1.25) frame = requestAnimationFrame(loop); }
+  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
   if (animated && (fresh.length || replayOld)) frame = requestAnimationFrame(loop);
   return { dispose() {
     ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
-    canvas.removeEventListener('pointerdown', selectStar);
+    stopPet(); canvas.removeEventListener('pointerdown', selectStar);
     ownedGeo.forEach(g => g.dispose()); ownedMat.forEach(m => m.dispose());
     if (cat) cat.root.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); });
     renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss();
@@ -2543,7 +2692,8 @@ const dayOverlay = $('day-overlay');
 let dayTrigger = null, dayStage = null;
 let dayFromMonth = false;
 // 日計専用の小さな 3D シーン。財布のボールと残高には一切アクセスしない。
-function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff', mini = false) {
+function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff', mini = false, starBottle = false) {
+  canvas.style.touchAction = 'pan-y';
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, .1, 40);
@@ -2559,11 +2709,14 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   const rimGeo = new THREE.TorusGeometry(bottle ? .74 : 1.63, .055, 10, 48);
   const rimMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: .14, clearcoat: 1, transparent: true, opacity: .88 });
   const rim = new THREE.Mesh(rimGeo, rimMat); rim.rotation.x = Math.PI / 2; rim.position.y = bottle ? 1.06 : .68; scene.add(rim);
+  const corkGeo = starBottle ? new THREE.CylinderGeometry(.73, .73, .16, 24) : null;
+  const corkMat = starBottle ? new THREE.MeshStandardMaterial({ color: '#ba9068', roughness: .85 }) : null;
+  if (starBottle) { const cork = new THREE.Mesh(corkGeo, corkMat); cork.position.y = 1.15; scene.add(cork); }
   const shadowGeo = new THREE.CircleGeometry(1.4, 40);
   const shadowMat = new THREE.MeshBasicMaterial({ color: '#8f82c0', transparent: true, opacity: .11, depthWrite: false });
   const shadow = new THREE.Mesh(shadowGeo, shadowMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.26; scene.add(shadow);
-  const sphereGeo = new THREE.SphereGeometry(1, 18, 13);
-  const colors = ['#f8aed0', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
+  const sphereGeo = starBottle ? makeRewardStarGeometry() : new THREE.SphereGeometry(1, 18, 13);
+  const colors = starBottle ? Array(6).fill('#ffdc7e') : ['#f8aed0', '#fff4f8', '#d7deea', '#72cbff', '#ac80ff', '#ffc93a'];
   const mats = colors.map(color => new THREE.MeshPhysicalMaterial({ color, roughness: .24, metalness: 0, clearcoat: 1, clearcoatRoughness: .08 }));
   const bodies = [];
   let next = 0, elapsed = 0, still = 0, frame = 0, last = 0, ended = false;
@@ -2574,7 +2727,7 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   function spawn(v, i) {
     const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
     const r = (mini ? [.17, .20, .21, .225, .245, .265] : [.12, .18, .21, .245, .27, .30])[tier];
-    const mesh = new THREE.Mesh(sphereGeo, mats[tier]); mesh.scale.setScalar(r); scene.add(mesh);
+    const mesh = new THREE.Mesh(sphereGeo, mats[tier]); mesh.scale.setScalar(starBottle ? r / .235 : r); mesh.name = starBottle ? 'shelf-star' : 'spending-bottle-ball'; scene.add(mesh);
     const angle = i * 2.39996, x = Math.cos(angle) * .38, z = Math.sin(angle) * .38;
     const b = { mesh, r, x, y: 2.5 + (i % 3) * .18, z, vx: Math.cos(angle) * .8, vy: -1, vz: Math.sin(angle) * .8 };
     mesh.position.set(x, b.y, z); bodies.push(b);
@@ -2615,6 +2768,12 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
       b.mesh.rotation.x -= b.vz * h / b.r;
     }
   }
+  const stopPlay = bindPlayDrag(canvas, delta => {
+    if (!state.settings.anim) return;
+    bodies.forEach(b => { b.vx += Math.max(-.8, Math.min(.8, delta * .03)); b.vy = Math.max(.9, b.vy); });
+    still = 0; elapsed = Math.min(elapsed, 5); last = 0;
+    if (!frame && !ended && !document.hidden) frame = requestAnimationFrame(loop);
+  });
   const interval = Math.min(mini ? .13 : .18, (mini ? 2 : 2.5) / Math.max(1, values.length));
   function advance(dt) {
     elapsed += dt;
@@ -2632,11 +2791,11 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   }
   function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && !frame && elapsed < 8) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
-  if (animated && values.length) frame = requestAnimationFrame(loop);
-  else { for (let i = 0; i < values.length; i++) spawn(values[i], i); for (let i = 0; i < 330; i++) step(1 / 90); draw(); }
+  if (animated && values.length && !starBottle) frame = requestAnimationFrame(loop);
+  else { for (let i = 0; i < values.length; i++) spawn(values[i], i); next = values.length; elapsed = next * interval; for (let i = 0; i < 330; i++) step(1 / 90); draw(); }
   return { dispose() {
     ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
-    bowlGeo.dispose(); bowlMat.dispose(); rimGeo.dispose(); rimMat.dispose(); shadowGeo.dispose(); shadowMat.dispose(); sphereGeo.dispose(); mats.forEach(m => m.dispose());
+    stopPlay(); corkGeo?.dispose(); corkMat?.dispose(); bowlGeo.dispose(); bowlMat.dispose(); rimGeo.dispose(); rimMat.dispose(); shadowGeo.dispose(); shadowMat.dispose(); sphereGeo.dispose(); mats.forEach(m => m.dispose());
     renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss();
   } };
 }
@@ -2992,7 +3151,7 @@ $('undo-last').addEventListener('click', async () => {
     showHistory(); toast('直前の記録を取り消したよ'); return true;
   });
 });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!rewardOverlay.hidden) closeReward(); else if (!monthOverlay.hidden) closeMonth(); else if (!dayOverlay.hidden) closeDayVessel(); else if (historyEl.classList.contains('open')) closeHistory(); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('star-shelf-overlay').hidden) closeStarShelf(); else if (!rewardOverlay.hidden) closeReward(); else if (!monthOverlay.hidden) closeMonth(); else if (!dayOverlay.hidden) closeDayVessel(); else if (historyEl.classList.contains('open')) closeHistory(); });
 const scrim = $('scrim'), btns = $('btns');
 let openId = null;
 function openSheet(id) {
@@ -3245,6 +3404,7 @@ function applyAnimationSetting(enabled) {
   $('set-anim').checked = state.settings.anim;
   historyEl.classList.toggle('still', !state.settings.anim);
   if (stage) stage.setDirty();
+  if (!$('star-shelf-overlay').hidden) renderStarShelf();
   if (historyEl.classList.contains('open')) {
     if (historyCatStage) { historyCatStage.pause(); historyCatStage.start(); }
     if (!rewardOverlay.hidden) renderReward();
@@ -3347,7 +3507,7 @@ if (DIAG) {
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
-  displayAmount, spentToday, setMode, shiftDisplayMonth, refreshDate: syncCalendar,
+  displayAmount, spentToday, setMode, shiftDisplayMonth, refreshDate: syncCalendar, play: (kind, dx) => stage?.play(kind, dx),
   ballCount: () => stage ? stage.count() : 0,
   setCash, addCash, recordRestraint, spend, addCategory, deleteCategory, monthTotals, busy,
   skip: () => { if (stage) stage.skip(); },
