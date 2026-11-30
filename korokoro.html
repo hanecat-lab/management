@@ -50,16 +50,18 @@
 
   /* ---- 上: 残高の札・設定 ---- */
   #chip {
-    position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%);
+    position: fixed; left: 50%; top: calc(22px + env(safe-area-inset-top)); transform: translateX(-50%);
     display: flex; align-items: baseline; gap: 4px; padding: 6px 26px 8px; border-radius: 999px; z-index: 5;
     pointer-events: none; white-space: nowrap;
   }
-  #chip-label { position: absolute; top: 100%; left: 0; width: 100%; padding-top: 3px; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; }
-  #spend-period { position: fixed; top: calc(91px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 3px 7px; border-radius: 999px; white-space: nowrap; font-size: .78rem; }
+  #chip-label { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 14px; z-index: 5; min-width: 86px; padding: 7px 15px; border: 2px solid #fff8e9; border-radius: 8px; background: linear-gradient(180deg, #fff6e4, #ecddc6); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; pointer-events: none; }
+  #chip-label::before, #chip-label::after { content: ''; position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #b79bb3; transform: translateY(-50%); }
+  #chip-label::before { left: 5px; } #chip-label::after { right: 5px; }
+  #spend-period { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 14px; z-index: 5; display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 999px; white-space: nowrap; font-size: .78rem; }
   #spend-period[hidden], #set-cash[hidden] { display: none; }
-  #spend-period button { width: 32px; height: 30px; border-radius: 50%; background: #ffffffb8; font-size: .78rem; }
+  #spend-period button { width: 26px; height: 28px; border-radius: 50%; background: #ffffffb8; font-size: .78rem; }
   #spend-period button:disabled { opacity: .35; }
-  #spend-period-label { min-width: 84px; text-align: center; }
+  #spend-period-label { min-width: 78px; text-align: center; font-size: .7rem; }
   #today-chip { position: fixed; left: 50%; top: calc(100% - 150px); z-index: 5; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 13px 7px; border-radius: 19px; pointer-events: none; white-space: nowrap; }
   #today-chip[hidden] { display: none; }
   #today-chip span { font-size: .68rem; color: #5f8599; }
@@ -69,11 +71,11 @@
   #chip.bump { animation: bump .28s var(--e-spring); }
   @keyframes bump { 0% { transform: translateX(-50%) scale(1); } 40% { transform: translateX(-50%) scale(1.09); } 100% { transform: translateX(-50%) scale(1); } }
   #gear {
-    position: fixed; right: 14px; top: calc(18px + env(safe-area-inset-top)); z-index: 5;
+    position: fixed; right: 14px; top: calc(26px + env(safe-area-inset-top)); z-index: 5;
     height: 34px; padding: 0 12px; border-radius: 999px; font-size: .78rem; color: var(--ink2);
   }
   #history-open {
-    position: fixed; left: 14px; top: calc(18px + env(safe-area-inset-top)); z-index: 5;
+    position: fixed; left: 14px; top: calc(26px + env(safe-area-inset-top)); z-index: 5;
     height: 34px; padding: 0 13px; border-radius: 999px; font-size: .78rem;
   }
   /* 穴の向こう側: 支出の札が水面に浮かぶ履歴画面 */
@@ -397,11 +399,12 @@
 <canvas id="cv"></canvas>
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
-<div id="chip" class="glass"><span id="chip-label">残高</span><span class="yen">¥</span><span id="bal">0</span></div>
+<div id="chip" class="glass"><span class="yen">¥</span><span id="bal">0</span></div>
 <div id="spend-period" class="glass" role="group" aria-label="使った分の表示月" hidden><button id="spend-prev" type="button" aria-label="前の月の使った分">◀</button><span id="spend-period-label"></span><button id="spend-next" type="button" aria-label="次の月の使った分">▶</button></div>
 <div id="today-chip" class="glass" hidden><span>今日使った分</span><strong id="today-amount">¥0</strong></div>
 <button id="history-open" class="glass" type="button">お金の履歴</button>
 <button id="gear" class="glass" type="button">設定</button>
+<div id="chip-label">残高</div>
 <div id="bubble"></div>
 <div id="toast"></div>
 <pre id="diag"></pre>
@@ -508,7 +511,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 星の履歴つなぎ演出版40</div>
+  <div class="foot">ころころ財布 v2 · 画面配置調整版41</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -1530,8 +1533,8 @@ function fit() {
   const w = cv.clientWidth || window.innerWidth, h = cv.clientHeight || window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const th = Math.tan(camera.fov * PI / 360), hw = th * camera.aspect;
-  const D = Math.max(2.9 / hw, 5.2 / (2 * th) * 1.0, 9);
-  const shiftY = h > 700 ? -1.6 : -0.6;   // うつわを少し上にずらす（下はシート・ボタンの場所）
+  const D = Math.max(2.9 / hw, 5.2 / (2 * th), 16);
+  const shiftY = h > 700 ? -.75 : 0;   // 猫と容器を下げ、上段の金額・左右の札と離す
   camera.position.set(0, LOOK_Y + shiftY + D * Math.sin(ELEV), D * Math.cos(ELEV));
   camera.lookAt(0, LOOK_Y + shiftY - 0.15, 0); camera.updateProjectionMatrix();
   dirty = true;
