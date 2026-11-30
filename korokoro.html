@@ -77,6 +77,21 @@
   .keepsake-notice.animate .keepsake-scene { animation: keepsakeJar 2.4s ease both; }
   @keyframes keepsakeJar { 0% { transform: translateY(-30px); opacity: 0; } 35% { transform: translateY(0); opacity: 1; } 55% { transform: rotate(-7deg); } 70% { transform: rotate(0); } 85% { transform: translateX(15px); } 100% { transform: none; } }
   .play-tip { color: var(--ink2); font-size: .7rem; text-align: center; margin: 6px 0; }
+  #motion-skip { position: fixed; right: 14px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 40; border: 1px solid #d7cfe1; border-radius: 999px; padding: 5px 9px; background: #ffffffe0; color: #998ca6; font-size: .65rem; font-weight: 700; }
+  #motion-skip[hidden] { display: none; }
+  .paw-stamp { padding: 2px 6px; min-width: 29px; border: 1px solid #d6c8df; border-radius: 999px; background: #ffffff88; color: #b7a5be; font-size: .85rem; }
+  .paw-stamp[aria-pressed="true"] { background: #ffe1ec; color: #bd6f95; border-color: #edb7d0; }
+  .paw-stamp.stamp { animation: pawStamp .35s ease-out; }
+  @keyframes pawStamp { 0% { transform: translateY(-10px) rotate(-25deg) scale(1.5); } 65% { transform: scale(.85); } 100% { transform: none; } }
+  #paw-filter { align-self: flex-end; padding: 5px 9px; border-radius: 999px; border: 1px solid #e2cee2; background: #ffffffb0; color: var(--ink2); font-size: .64rem; }
+  #paw-filter[aria-pressed="true"] { background: #ffe1ec; }
+  #sh-wishes { max-height: calc(100dvh - 16px - env(safe-area-inset-top)); overflow: auto; }
+  .wish-input { width: 100%; padding: 10px 12px; margin: 5px 0; font: inherit; border: 2px solid #ddcdef; border-radius: 13px; color: var(--ink); background: #fff; }
+  .wish-card { margin-top: 10px; padding: 12px; border-radius: 18px; background: #ffffffc9; }
+  .wish-card strong { display: block; overflow-wrap: anywhere; }
+  .wish-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .wish-actions button { padding: 7px 9px; border-radius: 12px; background: #e9e0f9; font-size: .76rem; }
+  .wish-actions button:first-child { background: #d6f4e6; }
   /* ---- 上: 残高の札・設定 ---- */
   #chip {
     position: fixed; left: 50%; top: calc(22px + env(safe-area-inset-top)); transform: translateX(-50%);
@@ -426,6 +441,7 @@
 <body>
 
 <canvas id="cv"></canvas>
+<button id="motion-skip" type="button" hidden>演出をスキップ</button>
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
 <div id="chip" class="glass"><span class="yen">¥</span><span id="bal">0</span></div>
@@ -438,7 +454,7 @@
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
-  <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="reward-open" type="button">✦ 我慢のごほうび</button><button id="undo-last" type="button">直前を取り消す</button></div></header>
+  <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="reward-open" type="button">✦ 我慢のごほうび</button><button id="undo-last" type="button">直前を取り消す</button><button id="paw-filter" type="button" aria-pressed="false">🐾 肉球付きだけ</button></div></header>
   <div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button></div>
   <div id="history-reaction" class="history-reaction" role="status" hidden><span class="cat-face" aria-hidden="true">🐈‍⬛</span><span id="history-reaction-text"></span></div>
   <div id="history-list"></div>
@@ -512,6 +528,7 @@
 
 <!-- 使う: 金額・ジャンル・品目 -->
 <section id="sh-out" class="sheet">
+  <button id="wishes-open" class="sheet-action" type="button">買おうかな · 迷っているもの</button>
   <div class="hd"><span>いくら使った？</span><button class="x" type="button" data-close>✕</button></div>
   <div id="out-amount-panel" class="amt"><small>¥</small><span id="out-amt">0</span></div>
   <div class="note" id="out-note"></div>
@@ -535,6 +552,13 @@
   <button id="out-ok" class="ok mint" type="button">使う</button>
 </section>
 
+<section id="sh-wishes" class="sheet">
+  <div class="hd"><span>買おうかな</span><button class="x" type="button" data-close>✕</button></div>
+  <p class="foot">迷っている間は、支出にも星にも含めません。</p>
+  <input id="wish-name" class="wish-input" type="text" maxlength="30" placeholder="欲しいもの">
+  <input id="wish-amount" class="wish-input" type="number" inputmode="numeric" min="1" max="99999999" step="1" placeholder="金額（円）">
+  <button id="wish-add" class="sheet-action" type="button">迷っているものに追加</button><div id="wish-list"></div>
+</section>
 <!-- 設定 -->
 <section id="sh-set" class="sheet">
   <div class="hd"><span>設定</span><button class="x" type="button" data-close>✕</button></div>
@@ -550,7 +574,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · なでる・揺らす・星の棚版49</div>
+  <div class="foot">ころころ財布 v2 · 迷う札・肉球・控えめスキップ版51</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -584,13 +608,14 @@ function normalize(raw) {
   const bal = Math.floor(Number(r.balance));
   const s = {
     balance: isFinite(bal) && bal > 0 ? bal : 0,
+    wishes: Array.isArray(r.wishes) ? r.wishes.filter(w => w && typeof w.id === 'string' && typeof w.name === 'string' && w.name.trim() && Number.isSafeInteger(w.amount) && w.amount > 0 && w.amount <= 99999999).map(w => ({ id: w.id, name: w.name.slice(0, 30), amount: w.amount })) : [],
     entries: Array.isArray(r.entries) ? r.entries.filter(e => e && typeof e === 'object').map(e => ({
       id: e.id != null ? e.id : Date.now() + Math.random(), iso: String(e.iso || ''), date: String(e.date || ''), name: String(e.name || ''),
       amount: Math.floor(Number(e.amount)) || 0, catId: Number(e.catId) || 4, catName: String(e.catName || ''), type: e.kind === 'restraint' ? 'memo' : 'cash',
       tags: Array.isArray(e.tags) ? e.tags : [], exported: !!e.exported,
       kind: ['spend', 'adjust', 'deposit', 'restraint', 'reconcile'].includes(e.kind) ? e.kind : 'spend',
       prevLastSet: e.prevLastSet && Number.isSafeInteger(e.prevLastSet.amount) && e.prevLastSet.amount >= 0 ? { iso: String(e.prevLastSet.iso || ''), amount: e.prevLastSet.amount } : null,
-      hadLastSet: e.hadLastSet === true,
+      hadLastSet: e.hadLastSet === true, pawStamp: e.pawStamp === true, sourceWishId: typeof e.sourceWishId === 'string' ? e.sourceWishId : null,
       affectsBalance: e.kind !== 'restraint' && e.affectsBalance !== false,
       gas: e.kind === 'spend' && e.catId === GAS_CAT_ID && e.gas && Number.isSafeInteger(e.gas.amount) && e.gas.amount === Math.floor(Number(e.amount)) &&
         Number.isFinite(e.gas.price) && e.gas.price > 0 && Number.isFinite(e.gas.liters) && e.gas.liters > 0 ?
@@ -712,7 +737,24 @@ const $ = id => document.getElementById(id);
 const fmtN = n => Math.round(n).toLocaleString('ja-JP');
 const state = K.loadState();
 Snd.setOn(state.settings.sound);
-const save = () => K.saveState(state);
+let pendingWish = null, skipChain = false, activeRecordId = null, pawOnly = false;
+const save = () => {
+  if (pendingWish && state.entries.some(e => e.sourceWishId === pendingWish.id)) { state.wishes = state.wishes.filter(w => w.id !== pendingWish.id); pendingWish = null; }
+  K.saveState(state);
+};
+function showMotionSkip() { $('motion-skip').hidden = !state.settings.anim || skipChain; }
+function hideMotionSkip() { $('motion-skip').hidden = true; }
+function skipEverything() {
+  skipChain = true; cancelRestraintFlight(); if (stage) stage.skip();
+  if (historyDeliveryAnimation) historyDeliveryAnimation.cancel(); if (historyPlaqueAnimation) historyPlaqueAnimation.cancel();
+  if (historyCatStage) historyCatStage.pause();
+  if (busy()) { hideMotionSkip(); return; }
+  if (!rewardOverlay.hidden) renderReward();
+  else if (daySceneOpen && dayStage?.finish) dayStage.finish();
+  else if (historyEl.classList.contains('open')) showHistory(activeRecordId);
+  hideMotionSkip();
+}
+$('motion-skip').addEventListener('click', skipEverything);
 
 // ---------- 残高の札（カウントアップ／ダウン）----------
 const balEl = $('bal'), chipEl = $('chip');
@@ -753,7 +795,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 let restraintTransfer = null, restraintFlightAnimation = null;
 function cancelRestraintFlight() { if (restraintFlightAnimation) restraintFlightAnimation.cancel(); }
 async function flyRestraintStar(from) {
-  if (!state.settings.anim) return null;
+  if (!state.settings.anim || skipChain) return null;
   const w = window.innerWidth, h = window.innerHeight;
   const startX = Math.max(24, Math.min(w - 32, from.x)), startY = Math.max(28, Math.min(h - 100, from.y));
   const endY = Math.max(26, startY - 36), dx = w + 44 - startX;
@@ -809,7 +851,7 @@ const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
 const V3 = THREE.Vector3, PI = Math.PI, TAU = PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const motionOn = () => state.settings.anim;
+const motionOn = () => state.settings.anim && !skipChain;
 
 // ---- うつわの寸法（球面のうつわ: 中心 (0,CY,0)・半径 RS の球の内側）----
 const RS = 2.1, PLATE_R = 0.8, CY = Math.sqrt(RS * RS - PLATE_R * PLATE_R), RIM_H = 1.7, WALL = 0.07;
@@ -996,7 +1038,7 @@ function playMain(kind, delta = 15) {
   if (flows || !motionOn()) return;
   if (kind === 'cat') { petUntil = simT + 1.6; petLean = clamp(delta * .012, -.16, .16); bubble('ごろごろ…', 1.3); }
   else if (kind === 'today' && isSpendingMode()) {
-    for (const b of todayBalls) if (!b.anim) b.stir = { t0: simT, start: b.mesh.position.clone(), direction: Math.sign(delta) || 1 };
+    for (const b of todayBalls) if (!b.anim && !b.stir) b.stir = { t0: simT, start: b.mesh.position.clone(), direction: Math.sign(delta) || 1 };
   } else if (kind === 'bowl') {
     playTilt = clamp(playTilt - delta * .002, -.065, .065); wakeAll();
     for (const b of live()) if (b.st === 'phys') { b.vx += clamp(delta * .035, -.7, .7); b.vy = Math.max(b.vy, .8); }
@@ -1509,7 +1551,7 @@ function updBalls(dt) {
         b.x = a.from[0] + (a.to[0] - a.from[0]) * u; b.y = a.from[1] + (a.to[1] - a.from[1]) * u + Math.sin(u * PI) * 0.9; b.z = a.from[2] + (a.to[2] - a.from[2]) * u;
         const dx = a.to[0] - a.from[0], dy = a.to[1] - a.from[1] + 0.5, dz = a.to[2] - a.from[2], dl = Math.hypot(dx, dy, dz) || 1;
         b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.16 * Math.sin(u * PI); b.sqv = 0;
-        if (!a.sw && u >= clamp((a.T - 0.3 * SW_HIT) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.3); }
+        if (!a.sw && u >= clamp((a.T - 0.3 * SW_HIT) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else if (trick === 'tail') C.whipT = simT; else { catSwat(a.side, .3); if (trick === 'both') catSwat(1 - a.side, .3); } }
         if (u >= 1) { startFly(b); Snd.peshi(); }
       } else if (a.type === 'uncollect') {
         const e = u * u * (3 - 2 * u);
@@ -1694,7 +1736,15 @@ async function rain(vals) {   // vals: 金種の大きい順
 }
 
 // 支出をためる: 猫が小さな札を肉球で押し、今回の金額をうつわへ集める。
-async function collectSpend(vals, label, amount, arrived) {
+let lastTrick = '', trick = '';
+async function prepareCatTrick(gas = false) {
+  trick = '';
+  if (!gas && motionOn() && Math.random() < .25) { const choices = ['both', 'tail', 'miss'].filter(x => x !== lastTrick); trick = choices[Math.floor(Math.random() * choices.length)]; lastTrick = trick; }
+  if (trick === 'miss') { catSwat(0, .25); bubble('あれ？', .5); await wait(.32); }
+  if (trick === 'both') { catSwat(0, .3); catSwat(1, .3); }
+  if (trick === 'tail') C.whipT = simT;
+}
+async function collectSpend(vals, label, amount, arrived, gasMode = false) {
   if (!motionOn()) { rebuild(displayAmount()); return; }
   let receipt = null;
   try {
@@ -1713,7 +1763,7 @@ async function collectSpend(vals, label, amount, arrived) {
     bubble('使った分を記録するにゃ', 1.5); Snd.blip();
     await wait(.25);
     if (skipReq) return;
-    catSwat(0, .3); await wait(.18);
+    await prepareCatTrick(gasMode); if (trick !== 'tail') catSwat(0, .3); await wait(.18);
     if (skipReq) return;
     receipt.visible = false; Snd.peshi();
     startTodaySwirl(amount);
@@ -1802,6 +1852,7 @@ async function spendAnim(X, sunkCb, gasMode = false) {
     }
     if (plan.breaks.length) { await waitUntil(() => plan.breaks.every(b => b.done), 1.5); await wait(0.25); }
     if (skipReq) { finishSpend(plan); return plan; }
+    await prepareCatTrick(gasMode);
     plan.sel.forEach(b => setSelected(b, true)); drainS.target = 1; Snd.blip();   // 2) 光る + 容器の渦が強まる
     await wait(0.5);
     if (skipReq) { finishSpend(plan); return plan; }
@@ -1904,14 +1955,17 @@ let topBusy = 0;
 const busy = () => topBusy > 0 || (stage ? stage.busy() : false);
 async function exclusive(fn) {
   if (busy()) return false;
+  skipChain = false; activeRecordId = null; showMotionSkip();
   topBusy++;
-  try { return stage ? await stage.run(fn) : await fn(); } finally { topBusy--; }
+  try { return stage ? await stage.run(fn) : await fn(); } finally { topBusy--; if (!historyEl.classList.contains('open') && rewardOverlay.hidden) hideMotionSkip(); }
 }
 function newEntry(kind, X, catId, name) {
   const d = new Date();
-  return { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), iso: d.toISOString(), date: K.todayStr(d), name: name || '', amount: X, catId,
+  const entry = { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), iso: d.toISOString(), date: K.todayStr(d), name: name || '', amount: X, catId,
     catName: kind === 'spend' ? (state.cats.find(c => c.id === catId)?.name || 'その他') : '',
     type: kind === 'restraint' ? 'memo' : 'cash', tags: [], exported: false, kind, affectsBalance: kind !== 'restraint' };
+  if (pendingWish && pendingWish.kind === kind) entry.sourceWishId = pendingWish.id;
+  activeRecordId = entry.id; return entry;
 }
 async function runSpend(X, catId, name, kind, previousLastSet, gas) {   // 記録して、ボールを減らす演出
   const entry = newEntry(kind, X, catId, name);
@@ -1937,7 +1991,7 @@ async function runCollectedSpend(X, catId, name, gas) {
   state.entries.push(entry); save();
   const goal = displayAmount(); let shown = goal - X;
   if (stage) {
-    await stage.collectSpend(entry.balls, name || entry.catName, X, value => { shown += value; chipTo(Math.min(goal, shown), .18); });
+    await stage.collectSpend(entry.balls, name || entry.catName, X, value => { shown += value; chipTo(Math.min(goal, shown), .18); }, catId === K.GAS_CAT_ID);
     stage.reconcile(); stage.setDirty();
   }
   chipSet(goal); refreshTodayDisplay(); showHistory(entry.id);
@@ -1967,7 +2021,7 @@ async function recordRestraint(X, name) {
     restraintTransfer = null;
     let transfer = null;
     if (stage) { transfer = await stage.restraintAnim(entry.balls); stage.reconcile(); stage.setDirty(); }
-    else if (state.settings.anim) { for (let i = 0; i < Math.ceil(X / 1000); i++) transfer = await flyRestraintStar({ x: window.innerWidth * .55, y: window.innerHeight * .4 }); }
+    else if (state.settings.anim) { for (let i = 0; i < Math.ceil(X / 1000) && !skipChain; i++) transfer = await flyRestraintStar({ x: window.innerWidth * .55, y: window.innerHeight * .4 }); }
     if (transfer) restraintTransfer = { entryId: entry.id, ...transfer };
     showHistory(entry.id); return true;
   });
@@ -2352,7 +2406,8 @@ function renderReward() {
       }
     }
   }
-  const motion = state.settings.anim;
+  const motion = state.settings.anim && !skipChain;
+  if (motion && entries.length) showMotionSkip(); else hideMotionSkip();
   const animateFresh = !!fresh && motion;
   const oldValues = entries.filter(e => !animateFresh || e.id !== fresh.id).flatMap(rewardUnits).slice(-120);
   const newValues = animateFresh ? rewardUnits(fresh) : [];
@@ -2434,7 +2489,7 @@ function setRewardView(view) {
 }
 $('reward-view-money').addEventListener('click', () => setRewardView('money'));
 $('reward-view-chest').addEventListener('click', () => setRewardView('chest'));
-$('reward-open').addEventListener('click', () => { rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
+$('reward-open').addEventListener('click', () => { skipChain = false; rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
 $('reward-close').addEventListener('click', closeReward);
 rewardOverlay.addEventListener('click', e => { if (e.target === rewardOverlay) closeReward(); });
 function shiftRewardMonth(delta) {
@@ -2675,7 +2730,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     glow.intensity = shine * 2.3;
     if (fresh.length && elapsed >= lastDrop && !celebrated) { celebrated = true; Snd.chime(); }
     renderer.render(scene, camera);
-    if (elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop);
+    if (elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop); else hideMotionSkip();
   }
   function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
@@ -2787,13 +2842,19 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
     frame = 0; if (ended || document.hidden) return;
     const dt = Math.min(.04, (t - (last || t)) / 1000); last = t;
     advance(dt); draw();
-    if (elapsed < 8 && still < .7) frame = requestAnimationFrame(loop);
+    if (elapsed < 8 && still < .7) frame = requestAnimationFrame(loop); else if (!mini && !starBottle) hideMotionSkip();
   }
   function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && !frame && elapsed < 8) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
   if (animated && values.length && !starBottle) frame = requestAnimationFrame(loop);
   else { for (let i = 0; i < values.length; i++) spawn(values[i], i); next = values.length; elapsed = next * interval; for (let i = 0; i < 330; i++) step(1 / 90); draw(); }
-  return { dispose() {
+  if (animated && !mini && !starBottle && values.length) showMotionSkip();
+  return { finish() {
+    cancelAnimationFrame(frame); frame = 0;
+    while (next < values.length) { spawn(values[next], next); next++; }
+    for (let i = 0; i < 330; i++) step(1 / 90);
+    elapsed = 8; still = 1; draw(); hideMotionSkip();
+  }, dispose() {
     ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
     stopPlay(); corkGeo?.dispose(); corkMat?.dispose(); bowlGeo.dispose(); bowlMat.dispose(); rimGeo.dispose(); rimMat.dispose(); shadowGeo.dispose(); shadowMat.dispose(); sphereGeo.dispose(); mats.forEach(m => m.dispose());
     renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss();
@@ -2999,9 +3060,11 @@ function showHistory(freshId) {
   const session = historySession;
   clearTimeout(reactionTimer);
   $('history-reaction').hidden = true; $('history-reaction').classList.remove('show');
-  const animate = state.settings.anim;
+  if (freshId == null && !busy()) skipChain = false;
+  if (freshId != null) { pawOnly = false; $('paw-filter').setAttribute('aria-pressed', 'false'); }
+  const animate = state.settings.anim && !skipChain;
   historyEl.classList.toggle('still', !animate);
-  const entries = state.entries.slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
+  const entries = state.entries.filter(e => !pawOnly || (e.kind === 'spend' && e.pawStamp)).slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
   $('undo-last').disabled = !state.entries.length;
   const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
   if (restraintTransfer && restraintTransfer.entryId !== freshEntry?.id) restraintTransfer = null;
@@ -3064,6 +3127,10 @@ function showHistory(freshId) {
     badge.textContent = entry.kind === 'deposit' ? '入れた' : entry.kind === 'restraint' ? '我慢' : isGas ? '給油' : entry.kind === 'spend' ? '使った' : '調整';
     const detailText = document.createElement('span'); detailText.textContent = label + (time ? ' · ' + time : '');
     meta.append(badge, detailText);
+    if (entry.kind === 'spend') {
+      const paw = document.createElement('button'); paw.type = 'button'; paw.className = 'paw-stamp'; paw.textContent = '🐾'; paw.setAttribute('aria-label', '使ってよかった'); paw.setAttribute('aria-pressed', String(!!entry.pawStamp));
+      paw.addEventListener('click', () => { entry.pawStamp = !entry.pawStamp; save(); paw.setAttribute('aria-pressed', String(entry.pawStamp)); if (entry.pawStamp && state.settings.anim) { paw.classList.add('stamp'); setTimeout(() => paw.classList.remove('stamp'), 400); } if (pawOnly && !entry.pawStamp) showHistory(); }); meta.appendChild(paw);
+    }
     info.append(name, meta);
     if (isGas && entry.gas) {
       const detail = document.createElement('div'); detail.className = 'history-gas';
@@ -3091,8 +3158,9 @@ function showHistory(freshId) {
     $('history-close').classList.toggle('fallback', !historyCatStage);
   }
   if (historyCatStage) historyCatStage.start();
-  if (replayRows.length) playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind);
-  else if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session);
+  if (replayRows.length) { showMotionSkip(); playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind).finally(() => { if (rewardOverlay.hidden && session === historySession) hideMotionSkip(); }); }
+  else { hideMotionSkip(); if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session); }
+  if (skipChain && freshEntry?.kind === 'restraint') { rewardMonth = freshEntry.date.slice(0, 7); rewardAutoChest = true; rewardOverlay.hidden = false; renderReward(); }
 }
 function closeHistory() {
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
@@ -3108,7 +3176,7 @@ function closeHistory() {
   clearTimeout(reactionTimer); $('history-reaction').hidden = true;
   historyList.querySelectorAll('.history-runner').forEach(ball => { ball.getAnimations().forEach(a => a.cancel()); ball.remove(); });
   historyList.querySelectorAll('.gas-smoke').forEach(smoke => { smoke.getAnimations().forEach(a => a.cancel()); smoke.remove(); });
-  historyEl.classList.remove('open'); historyEl.setAttribute('aria-hidden', 'true');
+  historyEl.classList.remove('open'); historyEl.setAttribute('aria-hidden', 'true'); skipChain = false; hideMotionSkip();
 }
 $('history-open').addEventListener('click', () => { if (!busy()) showHistory(); });
 $('history-close').addEventListener('click', () => {
@@ -3187,10 +3255,37 @@ $('b-in').addEventListener('click', () => {
   inBuf = ''; refreshIn(); openSheet('sh-in');
 });
 $('in-ok').addEventListener('click', () => { if (!Number(inBuf)) return; const X = Number(inBuf); closeSheets(); addCash(X); });
+function renderWishes() {
+  const list = $('wish-list'); list.replaceChildren();
+  if (!state.wishes.length) { const empty = document.createElement('p'); empty.className = 'foot'; empty.textContent = 'まだ迷っているものはありません。'; list.appendChild(empty); }
+  for (const wish of state.wishes) {
+    const card = document.createElement('div'); card.className = 'wish-card'; const title = document.createElement('strong'); title.textContent = wish.name + ' · ¥' + fmtN(wish.amount); card.appendChild(title);
+    const actions = document.createElement('div'); actions.className = 'wish-actions';
+    for (const [label, kind] of [['買った', 'spend'], ['我慢した', 'restraint'], ['候補から外す', 'remove']]) {
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
+      button.addEventListener('click', () => {
+        if (busy()) return;
+        if (kind === 'remove') { state.wishes = state.wishes.filter(w => w.id !== wish.id); save(); renderWishes(); return; }
+        if (kind === 'spend') { $('b-out').click(); outBuf = String(wish.amount); outCat = 4; $('out-name').value = wish.name; buildCats(); refreshOut(); }
+        else { $('b-resist').click(); resistBuf = String(wish.amount); $('resist-name').value = wish.name; $('resist-amt').textContent = fmtN(wish.amount); }
+        pendingWish = { id: wish.id, kind };
+      }); actions.appendChild(button);
+    }
+    card.appendChild(actions); list.appendChild(card);
+  }
+}
+function addWish(name, amount) {
+  name = String(name).trim().slice(0, 30); amount = Number(amount);
+  if (!name || !Number.isSafeInteger(amount) || amount < 1 || amount > 99999999) { toast('品名と1円以上の金額を入力してね'); return false; }
+  state.wishes.push({ id: String(Date.now()) + '-' + String(Math.random()).slice(2), name, amount }); save(); renderWishes(); return true;
+}
+$('wishes-open').addEventListener('click', () => { if (busy()) return; renderWishes(); openSheet('sh-wishes'); });
+$('wish-add').addEventListener('click', () => { if (addWish($('wish-name').value, $('wish-amount').value)) { $('wish-name').value = ''; $('wish-amount').value = ''; } });
+$('paw-filter').addEventListener('click', () => { pawOnly = !pawOnly; $('paw-filter').setAttribute('aria-pressed', String(pawOnly)); showHistory(); });
 // 我慢した: 入金・支出に含めず記録だけ増やす
 let resistBuf = '';
 mkPad($('resist-pad'), k => { resistBuf = typeInto(resistBuf, k); $('resist-amt').textContent = fmtN(Number(resistBuf || 0)); });
-$('b-resist').addEventListener('click', () => { if (busy()) return; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
+$('b-resist').addEventListener('click', () => { if (busy()) return; pendingWish = null; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
 $('resist-ok').addEventListener('click', () => { const X = Number(resistBuf || 0); if (!(X > 0)) return; const name = $('resist-name').value; closeSheets(); recordRestraint(X, name); });
 // 残高を合わせる: 設定内だけに置き、入力値を合計額として扱う
 let cashBuf = '';
@@ -3317,7 +3412,7 @@ function buildCats() {
 }
 mkPad($('out-pad'), k => { outBuf = typeInto(outBuf, k); refreshOut(); });
 $('b-out').addEventListener('click', () => {
-  if (busy()) return;
+  if (busy()) return; pendingWish = null;
   outBuf = ''; $('out-name').value = ''; gasManual = []; gasKeys.forEach(key => gasInput(key).value = '');
   const latestGas = [...state.entries].reverse().find(e => e.kind === 'spend' && e.catId === K.GAS_CAT_ID);
   const savedPrice = Number(latestGas?.gas?.price);
@@ -3507,7 +3602,7 @@ if (DIAG) {
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
-  displayAmount, spentToday, setMode, shiftDisplayMonth, refreshDate: syncCalendar, play: (kind, dx) => stage?.play(kind, dx),
+  displayAmount, spentToday, setMode, shiftDisplayMonth, addWish, skipAll: skipEverything, refreshDate: syncCalendar, play: (kind, dx) => stage?.play(kind, dx),
   ballCount: () => stage ? stage.count() : 0,
   setCash, addCash, recordRestraint, spend, addCategory, deleteCategory, monthTotals, busy,
   skip: () => { if (stage) stage.skip(); },
