@@ -54,6 +54,12 @@
     display: flex; align-items: baseline; gap: 4px; padding: 6px 26px 8px; border-radius: 999px; z-index: 5;
     pointer-events: none; white-space: nowrap;
   }
+  #chip-label { position: absolute; top: 100%; left: 0; width: 100%; padding-top: 3px; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; }
+  #spend-period { position: fixed; top: calc(91px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 3px 7px; border-radius: 999px; white-space: nowrap; font-size: .78rem; }
+  #spend-period[hidden], #set-cash[hidden] { display: none; }
+  #spend-period button { width: 32px; height: 30px; border-radius: 50%; background: #ffffffb8; font-size: .78rem; }
+  #spend-period button:disabled { opacity: .35; }
+  #spend-period-label { min-width: 84px; text-align: center; }
   #chip .yen { font-size: 1.3rem; color: var(--pink); font-weight: 900; }
   #chip #bal { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 2.5rem; line-height: 1.1; letter-spacing: .02em; color: var(--ink); }
   #chip.bump { animation: bump .28s var(--e-spring); }
@@ -295,7 +301,7 @@
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   }
   .sheet.open { transform: translateY(0); }
-  #sh-out { max-height: calc(100dvh - 12px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
+  #sh-out, #sh-set { max-height: calc(100dvh - 12px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
   .sheet .hd { display: flex; align-items: center; justify-content: space-between; font-size: .95rem; color: var(--ink2); margin-bottom: 4px; }
   .sheet .x { width: 34px; height: 34px; border-radius: 50%; background: rgba(183,164,255,.25); font-size: 1rem; }
   .sheet .cur { font-size: .85rem; color: var(--ink2); }
@@ -358,6 +364,10 @@
   .gas-journey .gas-odo input { max-width: none; }
   .gas-fields select { display: block; margin-top: 3px; padding: 6px 9px; border: 2px solid #c9e1f2; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
   #gas-note { font-size: .72rem; color: #58738e; margin-top: 6px; }
+  .mode-options { display: flex; gap: 7px; margin: 12px 0 4px; }
+  .mode-options button { flex: 1; padding: 10px 5px; border: 2px solid #ddd2ef; border-radius: 16px; background: #ffffffbb; font-size: .84rem; }
+  .mode-options button[aria-pressed="true"] { background: #dcf6ec; border-color: #8bdabe; box-shadow: 0 3px 0 #8bdabe55; }
+  #mode-note { margin-bottom: 10px; line-height: 1.6; }
   .row { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px; font-size: .95rem; }
   .row input { width: 44px; height: 26px; -webkit-appearance: none; appearance: none; border-radius: 999px; background: #d9d0ec; position: relative; cursor: pointer; transition: background .2s; }
   .row input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s var(--e-spring); box-shadow: 0 2px 4px rgba(0,0,0,.2); }
@@ -381,7 +391,8 @@
 <canvas id="cv"></canvas>
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
-<div id="chip" class="glass"><span class="yen">¥</span><span id="bal">0</span></div>
+<div id="chip" class="glass"><span id="chip-label">残高</span><span class="yen">¥</span><span id="bal">0</span></div>
+<div id="spend-period" class="glass" role="group" aria-label="使った分の表示月" hidden><button id="spend-prev" type="button" aria-label="前の月の使った分">◀</button><span id="spend-period-label"></span><button id="spend-next" type="button" aria-label="次の月の使った分">▶</button></div>
 <button id="history-open" class="glass" type="button">お金の履歴</button>
 <button id="gear" class="glass" type="button">設定</button>
 <div id="bubble"></div>
@@ -444,7 +455,7 @@
 <section id="sh-resist" class="sheet">
   <div class="hd"><span>何を我慢した？</span><button class="x" type="button" data-close>✕</button></div>
   <div class="amt"><small>¥</small><span id="resist-amt">0</span></div>
-  <div class="note">財布の残高は変わらないよ</div>
+  <div class="note" id="resist-note">財布の残高は変わらないよ</div>
   <input id="resist-name" type="text" maxlength="30" placeholder="例：コーヒー（なくてもOK）" autocomplete="off">
   <div class="pad" id="resist-pad"></div>
   <button id="resist-ok" class="ok lav" type="button">我慢した分を記録</button>
@@ -478,6 +489,8 @@
 <!-- 設定 -->
 <section id="sh-set" class="sheet">
   <div class="hd"><span>設定</span><button class="x" type="button" data-close>✕</button></div>
+  <div class="mode-options" role="group" aria-label="記録モード"><button id="set-mode-wallet" type="button" aria-pressed="true">残高を管理</button><button id="set-mode-spending" type="button" aria-pressed="false">使った分を記録</button></div>
+  <p id="mode-note" class="foot">財布の残高から、使った金額を引きます。</p>
   <label class="row"><span>アプリ内のアニメ</span><input type="checkbox" id="set-anim"></label>
   <p class="foot">端末の「動きを減らす」設定に関係なく、このスイッチで切り替えます。</p>
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
@@ -488,7 +501,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 · 履歴アニメ修正版37</div>
+  <div class="foot">ころころ財布 v2 · 支出をためるモード追加版38</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -529,6 +542,7 @@ function normalize(raw) {
       kind: ['spend', 'adjust', 'deposit', 'restraint', 'reconcile'].includes(e.kind) ? e.kind : 'spend',
       prevLastSet: e.prevLastSet && Number.isSafeInteger(e.prevLastSet.amount) && e.prevLastSet.amount >= 0 ? { iso: String(e.prevLastSet.iso || ''), amount: e.prevLastSet.amount } : null,
       hadLastSet: e.hadLastSet === true,
+      affectsBalance: e.kind !== 'restraint' && e.affectsBalance !== false,
       gas: e.kind === 'spend' && e.catId === GAS_CAT_ID && e.gas && Number.isSafeInteger(e.gas.amount) && e.gas.amount === Math.floor(Number(e.amount)) &&
         Number.isFinite(e.gas.price) && e.gas.price > 0 && Number.isFinite(e.gas.liters) && e.gas.liters > 0 ?
         { price: e.gas.price, amount: e.gas.amount, liters: e.gas.liters, odometer: Number.isFinite(e.gas.odometer) && e.gas.odometer >= 0 ? e.gas.odometer : null,
@@ -539,7 +553,7 @@ function normalize(raw) {
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
+    settings: { mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
   };
   const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
   if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
@@ -653,7 +667,13 @@ const save = () => K.saveState(state);
 
 // ---------- 残高の札（カウントアップ／ダウン）----------
 const balEl = $('bal'), chipEl = $('chip');
-let chipShown = state.balance, chipTw = null, chipRaf = 0;
+const isSpendingMode = () => state.settings.mode === 'spending';
+let calendarMonth = K.todayStr().slice(0, 7), displayMonth = calendarMonth;
+function spentInMonth(month) {
+  return state.entries.reduce((sum, e) => e.kind === 'spend' && e.amount > 0 && String(e.date).startsWith(month + '-') ? sum + e.amount : sum, 0);
+}
+const displayAmount = () => isSpendingMode() ? spentInMonth(displayMonth) : state.balance;
+let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
 balEl.textContent = fmtN(chipShown);
 function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); }
 function chipTo(n, dur) {
@@ -679,6 +699,7 @@ try { THREE = await import('three'); } catch (e) { console.warn('[koro] three.js
 let stage = null, daySceneOpen = false;
 if (THREE) { try { stage = initStage(); } catch (e) { console.warn('[koro] 3D の初期化に失敗', e); stage = null; } }
 if (!stage) $('fallback').style.display = 'flex';
+refreshModeUI(false);
 
 // =====================================================================
 // 3D ステージ
@@ -1124,7 +1145,7 @@ function pickBehavior(t) {
 const catHeadPos = new V3();
 function catUpdate(t, dt, mo) {
   const busy = flows > 0, bal = state.balance;
-  const mood = busy ? 'busy' : bal >= 20000 ? 'sleep' : bal < 3000 ? 'peek' : 'normal';
+  const mood = busy ? 'busy' : isSpendingMode() ? 'normal' : bal >= 20000 ? 'sleep' : bal < 3000 ? 'peek' : 'normal';
   const k = mo ? Math.min(1, dt * 2.5) : 1;
   C.sleep += ((mood === 'sleep' ? 1 : 0) - C.sleep) * k; C.peek += ((mood === 'peek' ? 1 : 0) - C.peek) * k;
   if (mo && !busy && !C.flick) {
@@ -1276,6 +1297,23 @@ function updBalls(dt) {
         b.nx = dx / dl; b.ny = dy / dl; b.nz = dz / dl; b.sq = -0.16 * Math.sin(u * PI); b.sqv = 0;
         if (!a.sw && u >= clamp((a.T - 0.3 * SW_HIT) / a.T, 0, 1)) { a.sw = true; if (a.last) C.whipT = simT - 0.2; else catSwat(a.side, 0.3); }
         if (u >= 1) { startFly(b); Snd.peshi(); }
+      } else if (a.type === 'uncollect') {
+        const e = u * u * (3 - 2 * u);
+        b.x = a.from[0] + (a.to[0] - a.from[0]) * e;
+        b.y = a.from[1] + (a.to[1] - a.from[1]) * e + Math.sin(u * PI) * .7;
+        b.z = a.from[2] + (a.to[2] - a.from[2]) * e;
+        b.s = 1 - .8 * u;
+        if (u >= 1) { b.anim = null; removeBall(b); }
+      } else if (a.type === 'collect') {
+        const e = u * u * (3 - 2 * u);
+        b.x = a.from[0] + (a.to[0] - a.from[0]) * e;
+        b.y = a.from[1] + (a.to[1] - a.from[1]) * e + Math.sin(u * PI) * .5;
+        b.z = a.from[2] + (a.to[2] - a.from[2]) * e;
+        b.sq = -.14 * Math.sin(u * PI); spinQ(b, dt);
+        if (u >= 1) {
+          b.anim = null; b.st = 'phys'; b.vx = a.to[0] * .4; b.vy = -.8; b.vz = .45; b.still = 0; b.asleep = false; b.sq = 0;
+          Snd.pokon(); if (a.arrived) a.arrived(b.v);
+        }
       } else if (a.type === 'gasJoin') {
         const to = gasRimPos(a.angle, a.radius, b.r);
         const e = 1 - Math.pow(1 - u, 2);
@@ -1410,8 +1448,9 @@ function placeColumn(values, base) {   // 山を作る: 渦巻状に並べて上
 function rebuild(balance) { clearBalls(); placeColumn(K.decompose(balance, CAP), 0); settleOffline(); }
 function reconcile() {   // 終了時の安全網: 金額の不一致は作り直し、150個超過は統合
   let fix = 0;
-  if (ballsValue() !== state.balance) { fix = 1; rebuild(state.balance); diagFix++; }
-  else if (live().length > CAP) { rebuild(state.balance); diagMerge++; }
+  const target = displayAmount();
+  if (ballsValue() !== target) { fix = 1; rebuild(target); diagFix++; }
+  else if (live().length > CAP) { rebuild(target); diagMerge++; }
   return fix;
 }
 let diagFix = 0, diagMerge = 0;
@@ -1435,6 +1474,64 @@ async function rain(vals) {   // vals: 金種の大きい順
   if (skipReq) { settleOffline(); return; }
   await waitUntil(allAsleep, 3.5);
   if (skipReq) settleOffline();
+}
+
+// 支出をためる: 猫が小さな札を肉球で押し、今回の金額をうつわへ集める。
+async function collectSpend(vals, label, amount, arrived) {
+  if (!motionOn()) { rebuild(displayAmount()); return; }
+  let receipt = null;
+  try {
+    C.flick = true; C.thetaT = 0; C.spd = 2.4;
+    await waitUntil(() => Math.abs(C.theta) < .03, .7);
+    if (skipReq) return;
+    const map = canvasTex(512, 192, (g, w, h) => {
+      g.fillStyle = '#fffdf5'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 28); g.fill();
+      g.strokeStyle = '#8cd9bd'; g.lineWidth = 9; g.stroke();
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#65557e';
+      g.font = 'bold 38px sans-serif'; g.fillText(String(label).slice(0, 12), w / 2, 63, w - 42);
+      g.font = 'bold 52px sans-serif'; g.fillText('¥' + fmtN(amount), w / 2, 128, w - 42);
+    });
+    receipt = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }));
+    receipt.scale.set(1.55, .58, 1); receipt.position.set(cat.root.position.x, RIM_H + .77, cat.root.position.z + .48); receipt.renderOrder = 7; scene.add(receipt);
+    bubble('使った分を記録するにゃ', 1.5); Snd.blip();
+    await wait(.25);
+    if (skipReq) return;
+    catSwat(0, .3); await wait(.18);
+    if (skipReq) return;
+    receipt.visible = false; Snd.peshi();
+    burst(receipt.position.x, receipt.position.y, receipt.position.z, '#b9efd9', 9, 1.4);
+    // 既存の山は残し、追加分だけが猫の手元からうつわへ飛び込む。
+    wakeAll();
+    const batch = Math.max(1, Math.ceil(vals.length / 14)), groups = Math.ceil(vals.length / batch);
+    for (let i = 0; i < vals.length; i += batch) {
+      if (skipReq) return;
+      for (let j = i; j < Math.min(vals.length, i + batch); j++) {
+        const b = mkBall(vals[j], cat.root.position.x + (j % 2 ? .17 : -.17), RIM_H + .8, cat.root.position.z + .48, .4);
+        b.st = 'kin'; b.wx = 4; b.wz = 5;
+        const a = j * 2.4, rho = .2 + .5 * (j % 4) / 3;
+        b.anim = { type: 'collect', t0: simT, T: .44, from: [b.x, b.y, b.z], to: [Math.cos(a) * rho, RIM_H + b.r + .22, Math.sin(a) * rho], arrived };
+      }
+      await wait(Math.min(.14, .9 / groups));
+    }
+    await waitUntil(() => !balls.some(b => b.anim?.type === 'collect'), .7);
+    await wait(.35);
+  } finally {
+    if (receipt) { scene.remove(receipt); receipt.material.map.dispose(); receipt.material.dispose(); }
+    // スキップやアプリ中断でも、器の合計を確定した記録に一致させる。
+    if (skipReq || balls.some(b => b.anim?.type === 'collect')) rebuild(displayAmount());
+    else settleOffline();
+    C.flick = false;
+  }
+}
+async function undoCollected(amount) {
+  if (!motionOn() || !(amount > 0)) { rebuild(displayAmount()); return; }
+  // 取り消した月を表示中のときだけ、対応する分を猫の手元に戻す。
+  const plan = planSpend(amount);
+  plan.breaks.forEach(br => { removeBall(br.ball); applyBreakNow(br).forEach(b => { if (b.piece.sel) plan.sel.push(b); }); });
+  for (const b of plan.sel) {
+    b.st = 'kin'; b.anim = { type: 'uncollect', t0: simT, T: .48, from: [b.x, b.y, b.z], to: [cat.root.position.x, RIM_H + .8, cat.root.position.z + .5] };
+  }
+  bubble('ひとつ前に戻したにゃ', 1.2); await wait(.55); rebuild(displayAmount());
 }
 
 // ---- 使う: 取り除くボールの選び方（なければ両替）----
@@ -1541,11 +1638,11 @@ cv.addEventListener('pointerdown', ev => {
 });
 
 fit();
-rebuild(state.balance);
+rebuild(displayAmount());
 wakeLoop();
 
 return {
-  rain, spendAnim, restraintAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
+  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
   makeHistoryCat: makeCat,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
@@ -1568,7 +1665,7 @@ function newEntry(kind, X, catId, name) {
   const d = new Date();
   return { id: Date.now() * 1000 + Math.floor(Math.random() * 1000), iso: d.toISOString(), date: K.todayStr(d), name: name || '', amount: X, catId,
     catName: kind === 'spend' ? (state.cats.find(c => c.id === catId)?.name || 'その他') : '',
-    type: kind === 'restraint' ? 'memo' : 'cash', tags: [], exported: false, kind };
+    type: kind === 'restraint' ? 'memo' : 'cash', tags: [], exported: false, kind, affectsBalance: kind !== 'restraint' };
 }
 async function runSpend(X, catId, name, kind, previousLastSet, gas) {   // 記録して、ボールを減らす演出
   const entry = newEntry(kind, X, catId, name);
@@ -1587,9 +1684,21 @@ async function runSpend(X, catId, name, kind, previousLastSet, gas) {   // 記�
   chipSet(goal); stage.reconcile(); stage.setDirty();
   showHistory(entry.id);
 }
+async function runCollectedSpend(X, catId, name, gas) {
+  const entry = newEntry('spend', X, catId, name);
+  entry.affectsBalance = false; entry.balls = K.decompose(X, 150);
+  if (catId === K.GAS_CAT_ID && gas) entry.gas = gas;
+  state.entries.push(entry); save();
+  const goal = displayAmount(); let shown = goal - X;
+  if (stage) {
+    await stage.collectSpend(entry.balls, name || entry.catName, X, value => { shown += value; chipTo(Math.min(goal, shown), .18); });
+    stage.reconcile(); stage.setDirty();
+  }
+  chipSet(goal); showHistory(entry.id);
+}
 // 入れる: 入力した額を現在の残高に足す
 async function addCash(X) {
-  X = Math.floor(Number(X)); if (!(X > 0) || !Number.isSafeInteger(X) || !Number.isSafeInteger(state.balance + X)) return false;
+  X = Math.floor(Number(X)); if (isSpendingMode() || !(X > 0) || !Number.isSafeInteger(X) || !Number.isSafeInteger(state.balance + X)) return false;
   return exclusive(async () => {
     const entry = newEntry('deposit', X, 4, '財布に入れた');
     entry.balls = K.decompose(X, 150);
@@ -1615,7 +1724,7 @@ async function recordRestraint(X, name) {
 }
 // 設定内: 数えた現金の合計額 A に残高を合わせる
 async function setCash(A) {
-  A = Math.floor(Number(A)); if (!(A >= 0) || !isFinite(A)) return false;
+  A = Math.floor(Number(A)); if (isSpendingMode() || !(A >= 0) || !Number.isSafeInteger(A)) return false;
   return exclusive(async () => {
     const B = state.balance, iso = new Date().toISOString();
     if (A === B) {
@@ -1645,10 +1754,16 @@ async function setCash(A) {
 }
 async function spend(X, catId, name, gas = null) {
   X = Math.floor(Number(X));
-  if (!(X > 0)) return false;
-  if (X > state.balance) { toast('残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'); return false; }
+  if (busy() || !(X > 0) || !Number.isSafeInteger(X)) return false;
+  syncCalendar(isSpendingMode());
+  if (!Number.isSafeInteger(spentInMonth(calendarMonth) + X)) { toast('記録できる金額の上限だよ'); return false; }
+  if (!isSpendingMode() && X > state.balance) { toast('残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'); return false; }
   const cid = state.cats.some(c => c.id === catId) ? catId : state.cats[0].id;
-  return exclusive(async () => { await runSpend(X, cid, String(name || '').slice(0, 30), 'spend', undefined, gas); return true; });
+  return exclusive(async () => {
+    if (isSpendingMode()) await runCollectedSpend(X, cid, String(name || '').slice(0, 30), gas);
+    else await runSpend(X, cid, String(name || '').slice(0, 30), 'spend', undefined, gas);
+    return true;
+  });
 }
 
 // =====================================================================
@@ -2456,7 +2571,7 @@ function showHistory(freshId) {
   rewardFreshId = freshEntry?.kind === 'restraint' ? freshEntry.id : null;
   const total = entries.filter(e => e.kind === 'spend' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   const restrained = entries.filter(e => e.kind === 'restraint' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
-  $('history-summary').textContent = entries.length + '件 · 使った ¥' + fmtN(total) + ' · 我慢した ¥' + fmtN(restrained) + ' · 残り ¥' + fmtN(state.balance);
+  $('history-summary').textContent = entries.length + '件 · 使った ¥' + fmtN(total) + ' · 我慢した ¥' + fmtN(restrained) + (isSpendingMode() ? '' : ' · 残り ¥' + fmtN(state.balance));
   historyList.replaceChildren();
   if (!entries.length) {
     const empty = document.createElement('p'); empty.className = 'history-empty'; empty.textContent = 'まだお金の記録はないよ。'; historyList.appendChild(empty);
@@ -2579,7 +2694,7 @@ $('history-close').addEventListener('click', () => {
 $('undo-last').addEventListener('click', async () => {
   if (busy() || !state.entries.length) return;
   const entry = state.entries[state.entries.length - 1];
-  const delta = ['spend', 'adjust'].includes(entry.kind) ? entry.amount : ['deposit', 'reconcile'].includes(entry.kind) ? -entry.amount : 0;
+  const delta = entry.affectsBalance === false ? 0 : ['spend', 'adjust'].includes(entry.kind) ? entry.amount : ['deposit', 'reconcile'].includes(entry.kind) ? -entry.amount : 0;
   if (!Number.isSafeInteger(state.balance + delta) || state.balance + delta < 0) { toast('残高を戻せない記録だよ'); return; }
   const kindText = entry.kind === 'restraint' ? '我慢の記録' : entry.kind === 'deposit' ? '入れた記録' : entry.kind === 'spend' ? '使った記録' : '残高調整';
   if (!confirm('直前の' + kindText + ' ¥' + fmtN(entry.amount) + ' を取り消しますか？')) return;
@@ -2587,11 +2702,15 @@ $('undo-last').addEventListener('click', async () => {
     closeHistory();
     state.entries.pop(); state.balance += delta;
     if (entry.kind === 'adjust' || entry.kind === 'reconcile') state.lastSet = entry.hadLastSet ? entry.prevLastSet : null;
-    save(); chipSet(state.balance);
+    save();
+    const target = displayAmount();
     if (stage) {
-      if (delta > 0 && state.settings.anim) await stage.rain(Array.isArray(entry.balls) ? entry.balls : K.decompose(delta, 150));
-      stage.rebuild(state.balance); stage.setDirty();
+      if (isSpendingMode() && entry.kind === 'spend' && String(entry.date).startsWith(displayMonth + '-')) {
+        chipTo(target, state.settings.anim ? .5 : 0); await stage.undoCollected(entry.amount);
+      } else if (!isSpendingMode() && delta > 0 && state.settings.anim) await stage.rain(Array.isArray(entry.balls) ? entry.balls : K.decompose(delta, 150));
+      stage.rebuild(target); stage.setDirty();
     }
+    chipSet(target);
     showHistory(); toast('直前の記録を取り消したよ'); return true;
   });
 });
@@ -2625,7 +2744,11 @@ function refreshIn() {
   $('in-note').textContent = inBuf === '' ? '追加する金額を入力' : '入れた後の残高 ¥' + fmtN(state.balance + X);
 }
 mkPad($('in-pad'), k => { inBuf = typeInto(inBuf, k); refreshIn(); });
-$('b-in').addEventListener('click', () => { if (busy()) return; inBuf = ''; refreshIn(); openSheet('sh-in'); });
+$('b-in').addEventListener('click', () => {
+  if (busy()) return;
+  if (isSpendingMode()) { showHistory(); viewedMonth = displayMonth; renderMonth(); monthOverlay.hidden = false; startMiniStages(); $('month-close').focus(); return; }
+  inBuf = ''; refreshIn(); openSheet('sh-in');
+});
 $('in-ok').addEventListener('click', () => { if (!Number(inBuf)) return; const X = Number(inBuf); closeSheets(); addCash(X); });
 // 我慢した: 入金・支出に含めず記録だけ増やす
 let resistBuf = '';
@@ -2640,7 +2763,7 @@ function refreshCash() {
   $('cash-note').textContent = cashBuf === '' ? '数えた現金の合計額を入力' : A > B ? '差額 +¥' + fmtN(A - B) : A < B ? '差額 −¥' + fmtN(B - A) : '残高と同じ';
 }
 mkPad($('cash-pad'), k => { cashBuf = typeInto(cashBuf, k); refreshCash(); });
-$('set-cash').addEventListener('click', () => { cashBuf = ''; refreshCash(); openSheet('sh-cash'); });
+$('set-cash').addEventListener('click', () => { if (busy() || isSpendingMode()) return; cashBuf = ''; refreshCash(); openSheet('sh-cash'); });
 $('cash-ok').addEventListener('click', () => { if (cashBuf === '') return; const A = Number(cashBuf); closeSheets(); setCash(A); });
 // 使う
 let outBuf = '', outCat = 1;
@@ -2743,7 +2866,7 @@ function toggleGas() {
 }
 function refreshOut() {
   $('out-amt').textContent = fmtN(Number(outBuf || 0));
-  const n = $('out-note'); n.classList.remove('err'); n.textContent = 'いまの残高 ¥' + fmtN(state.balance);
+  const n = $('out-note'); n.classList.remove('err'); n.textContent = isSpendingMode() ? '今月の使った分 ¥' + fmtN(spentInMonth(K.todayStr().slice(0, 7))) + ' · 残高の入力は不要だよ' : 'いまの残高 ¥' + fmtN(state.balance);
 }
 function buildCats() {
   const el = $('out-cats'); el.textContent = '';
@@ -2787,11 +2910,55 @@ $('out-ok').addEventListener('click', async () => {
     gas = { price, amount: X, liters, odometer, distance, rounding: $('gas-round-mode').value === 'rounddown' ? 'rounddown' : 'round' };
   }
   if (!(X > 0) || !Number.isSafeInteger(X)) return;
-  if (X > state.balance) { const n = $('out-note'); n.classList.add('err'); n.textContent = '残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'; return; }
+  if (!isSpendingMode() && X > state.balance) { const n = $('out-note'); n.classList.add('err'); n.textContent = '残高が足りないよ（いま ¥' + fmtN(state.balance) + '）'; return; }
   const nm = (isGas ? $('gas-place').value : $('out-name').value).trim(); closeSheets(); spend(X, outCat, nm, gas);
 });
+// 表示モードは記録から集計する。財布残高と支出合計を混ぜない。
+function refreshModeUI(rebuild = true) {
+  const spending = isSpendingMode();
+  $('chip-label').textContent = spending ? '使った分' : '残高';
+  $('spend-period').hidden = !spending;
+  const [year, month] = displayMonth.split('-');
+  $('spend-period-label').textContent = year + '年' + Number(month) + '月';
+  $('spend-next').disabled = displayMonth >= K.todayStr().slice(0, 7);
+  $('b-in').textContent = spending ? '月別ジャンル' : '入れる';
+  $('set-cash').hidden = spending;
+  $('set-mode-wallet').setAttribute('aria-pressed', String(!spending));
+  $('set-mode-spending').setAttribute('aria-pressed', String(spending));
+  $('mode-note').textContent = spending ? '残高を入れずに、使った分を月ごとにためます。これまでの支出も表示します。' : '財布の残高から、使った金額を引きます。';
+  $('resist-note').textContent = spending ? '使った分には含めず、星として記録するよ' : '財布の残高は変わらないよ';
+  document.querySelector('.reward-note').textContent = spending ? '我慢した記録の合計 · 使った分には含めないよ' : '我慢した記録の合計 · 財布の残高は変わらないよ';
+  chipSet(displayAmount());
+  if (rebuild && stage) { stage.rebuild(displayAmount()); stage.setDirty(); }
+}
+function setMode(mode) {
+  if (busy() || !['wallet', 'spending'].includes(mode)) return false;
+  state.settings.mode = mode; displayMonth = calendarMonth = K.todayStr().slice(0, 7); save(); refreshModeUI();
+  toast(mode === 'spending' ? '使った分をためるモードにしたよ' : '残高を管理するモードにしたよ'); return true;
+}
+function syncCalendar(forceCurrent = false) {
+  if (busy()) return;
+  const current = K.todayStr().slice(0, 7), changed = current !== calendarMonth;
+  if (forceCurrent || (changed && displayMonth === calendarMonth)) {
+    const different = displayMonth !== current; displayMonth = current; calendarMonth = current;
+    if (different) refreshModeUI();
+  } else calendarMonth = current;
+}
+function shiftDisplayMonth(delta) {
+  if (busy() || !isSpendingMode()) return;
+  const [y, m] = displayMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1), next = K.todayStr(date).slice(0, 7);
+  if (next > K.todayStr().slice(0, 7)) return;
+  displayMonth = next; refreshModeUI();
+}
+$('spend-prev').addEventListener('click', () => shiftDisplayMonth(-1));
+$('spend-next').addEventListener('click', () => shiftDisplayMonth(1));
+$('set-mode-wallet').addEventListener('click', () => setMode('wallet'));
+$('set-mode-spending').addEventListener('click', () => setMode('spending'));
+window.addEventListener('pageshow', () => syncCalendar());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCalendar(); });
+setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 // 設定
-$('gear').addEventListener('click', () => { $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
+$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
   state.settings.anim = !!enabled; save();
   $('set-anim').checked = state.settings.anim;
@@ -2811,10 +2978,10 @@ $('reset-records').addEventListener('click', async () => {
     closeHistory(); closeSheets();
     state.entries = []; state.balance = 0; state.lastSet = null;
     rewardFreshId = null; rewardAutoChest = false;
-    save(); chipSet(0);
+    save(); displayMonth = calendarMonth = K.todayStr().slice(0, 7); refreshModeUI();
     if (stage) { stage.rebuild(0); stage.setDirty(); }
     historyList.replaceChildren();
-    $('history-summary').textContent = '0件 · 使った ¥0 · 我慢した ¥0 · 残り ¥0';
+    $('history-summary').textContent = '0件 · 使った ¥0 · 我慢した ¥0' + (isSpendingMode() ? '' : ' · 残り ¥0');
     $('reward-list').replaceChildren(); $('reward-fallback').replaceChildren();
     $('reward-total').textContent = '¥0'; $('reward-count').textContent = '0回、我慢できたよ';
     $('undo-last').disabled = true;
@@ -2845,8 +3012,9 @@ $('backup-file').addEventListener('change', async e => {
     if (!confirm('この記録に復元しますか？\n残高 ¥' + fmtN(restored.balance) + ' · 履歴 ' + restored.entries.length + '件 · ジャンル ' + restored.cats.length + '件\n現在の記録は置き換わります。')) return;
     await exclusive(async () => {
       Object.assign(state, restored); save();
-      if (stage) { stage.rebuild(state.balance); stage.setDirty(); }
-      chipSet(state.balance); Snd.setOn(state.settings.sound); closeSheets(); closeHistory(); toast('記録を復元したよ');
+      displayMonth = calendarMonth = K.todayStr().slice(0, 7); refreshModeUI();
+      $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound;
+      Snd.setOn(state.settings.sound); closeSheets(); closeHistory(); toast('記録を復元したよ');
     });
   } catch (error) { toast('復元できないファイルだよ: ' + error.message); }
 });
@@ -2890,14 +3058,15 @@ if (DIAG) {
   const upd = () => {
     const sd = stage ? stage.diag() : null, bv = stage ? stage.ballsValue() : 0;
     d.textContent = 'key: ' + K.APP_KEY + '\nWebGL: ' + (stage ? 'ok' : 'ng') + '\nfps: ' + (sd ? sd.fps : '-') + '  calls: ' + (sd ? sd.calls : '-') +
-      '\nballs: ' + (stage ? stage.count() : 0) + '  sleeping: ' + (stage ? stage.sleeping() : 0) + '\nvalue: ' + bv + ' / balance: ' + state.balance + (bv === state.balance ? ' OK' : ' MISMATCH') +
+      '\nballs: ' + (stage ? stage.count() : 0) + '  sleeping: ' + (stage ? stage.sleeping() : 0) + '\nvalue: ' + bv + ' / displayed: ' + displayAmount() + (bv === displayAmount() ? ' OK' : ' MISMATCH') +
       '\nanim: ' + (stage ? stage.anim() : '-') + '  setting: ' + state.settings.anim + '\ncat: ' + (sd ? sd.cat : '-') + '  fix/merge: ' + (sd ? sd.fix + '/' + sd.merge : '-');
   };
   upd(); setInterval(upd, 400);
 }
 window.koro = {
   balance: () => state.balance,
-  ballsValue: () => stage ? stage.ballsValue() : state.balance,
+  ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
+  displayAmount, setMode, shiftDisplayMonth,
   ballCount: () => stage ? stage.count() : 0,
   setCash, addCash, recordRestraint, spend, addCategory, deleteCategory, monthTotals, busy,
   skip: () => { if (stage) stage.skip(); },
