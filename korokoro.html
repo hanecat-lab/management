@@ -511,7 +511,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 宝箱の猫・ジャンプ喜び版46</div>
+  <div class="foot">ころころ財布 v2 · 拡大宝箱・星の縦積み版47</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -2321,7 +2321,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const gold = makeMat('#e9b853', { metalness: .45 }), pawGold = makeMat('#ffe09a', { metalness: .3 });
   const pink = makeMat('#ed9ca9');
   const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink];
-  const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; scene.add(chest);
+  const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.5); scene.add(chest);
   const cat = stage?.makeHistoryCat?.();
   // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
   const extraDepth = cat ? new THREE.Box3().setFromObject(cat.root).getSize(new THREE.Vector3()).y * .72 : .63;
@@ -2405,21 +2405,27 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   oval(pawGold, 0, -.28, 1.002, .108, .084, .028);
   for (const [x, y] of [[-.13, -.16], [-.052, -.095], [.052, -.095], [.13, -.16]]) oval(pawGold, x, y, 1.005, .046, .057, .025);
   const floorGeo = new THREE.CircleGeometry(1.5, 32), floorMat = new THREE.MeshBasicMaterial({ color: '#9878ae', transparent: true, opacity: .16, depthWrite: false });
-  const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.36 - extraDepth; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
-  const rewardCatScale = .72 * 1.3 * 2.5, rewardCatGround = -1.34 - extraDepth;
+  const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(1.5); shadow.position.y = (-1.36 - extraDepth) * 1.5; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
+  const rewardCatScale = .72 * 1.3 * 2.5, rewardCatGround = (-1.34 - extraDepth) * 1.5;
   const tailRest = cat ? cat.tails.map(part => part.rotation.z) : [];
-  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(2.22, rewardCatGround, .46); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
-  const tokenGeo = makeRewardStarGeometry(); ownedGeo.push(tokenGeo);
+  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(3.02, rewardCatGround, .69); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  const tokenGeo = makeRewardStarGeometry(); tokenGeo.computeBoundingBox(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
-  // The stars are twice their previous size, so give each one room to roll and settle.
-  const slot = i => ({ x: -.87 + i % 4 * .58, z: -.49 + Math.floor(i / 4) % 3 * .49, y: -.92 - extraDepth + Math.floor(i / 12) * .14 });
+  const rewardStarScale = .82 * 1.3;
+  const starBottom = -tokenGeo.boundingBox.min.y * rewardStarScale;
+  const stackPitch = (tokenGeo.boundingBox.max.y - tokenGeo.boundingBox.min.y) * rewardStarScale + .035;
+  const starTilt = i => i % 2 ? .065 : -.065;
+  // 星の正面を立て、まず上へ4段積んでから奥の列へ移る。
+  const slot = i => ({ x: ((i % 2 ? .32 : -.32) + (Math.floor(i / 2) % 2 ? .025 : -.025)) * 1.5,
+    z: (.5 - Math.floor(i / 8) * .5) * 1.5,
+    y: (-.992 - extraDepth) * 1.5 + starBottom + .03 + Math.floor(i / 2) % 4 * stackPitch });
   const tokens = [];
   const token = (entry, i) => {
     const mesh = new THREE.Mesh(tokenGeo, tokenMats[i % tokenMats.length]);
-    mesh.scale.setScalar(.82); mesh.name = 'reward-star'; scene.add(mesh);
+    mesh.scale.setScalar(rewardStarScale); mesh.name = 'reward-star'; scene.add(mesh);
     const result = { mesh, target: slot(i), entry }; tokens.push(result); return result;
   };
-  const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(-Math.PI / 2, 0, i * .72); return b; });
+  const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return b; });
   const fresh = newValues.map((entry, i) => { const b = token(entry, oldValues.length + i); b.mesh.visible = false; return b; });
   const replayOld = animated && !fresh.length && oldStars.length > 0;
   if (replayOld) oldStars.forEach(b => { b.mesh.visible = false; });
@@ -2440,13 +2446,13 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286);
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    const target = new THREE.Vector3(.7, .65 - extraDepth / 2, 0);
+    const target = new THREE.Vector3(.85, (.65 - extraDepth / 2) * 1.5, 0);
     const viewingAngle = Math.atan2(3.4, Math.hypot(2.3, 7.3)) - Math.PI / 18;
     const direction = new THREE.Vector3(2.3, Math.hypot(2.3, 7.3) * Math.tan(viewingAngle), 7.3).normalize();
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right).normalize();
     const tanV = Math.tan(camera.fov * Math.PI / 360) * .86, tanH = tanV * camera.aspect;
     let distance = 0;
-    for (const x of [-1.52, 3.08]) for (const y of [-1.43 - extraDepth, 2.55]) for (const z of [-2.0, 1.4]) {
+    for (const x of [-2.28, 3.9]) for (const y of [(-1.43 - extraDepth) * 1.5, 2.55 * 1.5]) for (const z of [-3.0, 2.1]) {
       const point = new THREE.Vector3(x, y, z).sub(target);
       distance = Math.max(distance, point.dot(direction) + Math.abs(point.dot(right)) / tanH, point.dot(direction) + Math.abs(point.dot(up)) / tanV);
     }
@@ -2462,17 +2468,17 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       if (!b.mesh.visible) return;
       const fall = Math.min(1, p / .58), roll = Math.max(0, (p - .58) / .42);
       const bounce = roll ? Math.abs(Math.sin(roll * Math.PI * 2.3)) * (1 - roll) * .17 : 0;
-      b.mesh.position.set(b.target.x + (i % 2 ? .3 : -.3) * (1 - p), 1.35 + (b.target.y - 1.35) * fall * fall + bounce, b.target.z + (i % 3 - 1) * .16 * (1 - p));
-      b.mesh.rotation.set(-Math.PI / 2 + (1 - p) * Math.PI * 3.2, (1 - p) * Math.PI * 1.7, i * .72 + (1 - p) * Math.PI * 2.6);
+      b.mesh.position.set(b.target.x + (i % 2 ? .3 : -.3) * (1 - p), 2.025 + (b.target.y - 2.025) * fall * fall + bounce, b.target.z + (i % 3 - 1) * .16 * (1 - p));
+      b.mesh.rotation.set((1 - p) * Math.PI * 3.2, .3 + (1 - p) * Math.PI * 1.7, starTilt(i) + (1 - p) * Math.PI * 2.6);
     });
     if (fresh.length) oldStars.forEach((b, i) => {
       const ripple = Math.max(0, elapsed - (entryDelay + .62));
       if (!ripple) return;
-      if (ripple > 1.2) { b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.z = i * .72; return; }
+      if (ripple > 1.2) { b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.z = starTilt(i); return; }
       const distance = Math.hypot(b.target.x - fresh[0].target.x, b.target.z - fresh[0].target.z);
       const strength = Math.exp(-distance * 2.2 - ripple * 3) * Math.sin(ripple * 17);
       b.mesh.position.set(b.target.x + strength * .095, b.target.y + Math.abs(strength) * .075, b.target.z);
-      b.mesh.rotation.z = i * .72 + strength * .55;
+      b.mesh.rotation.z = starTilt(i) + strength * .55;
     });
     fresh.forEach((b, i) => {
       const p = Math.min(1, Math.max(0, (elapsed - entryDelay - i * .11) / .85));
@@ -2480,10 +2486,10 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       if (!b.mesh.visible) return;
       const fall = Math.max(0, Math.min(1, (p - .28) / .43));
       const roll = Math.max(0, Math.min(1, (p - .71) / .29));
-      const x = p < .28 ? 1.23 + (b.target.x + .2 - 1.23) * p / .28 : b.target.x + .2 * (1 - roll);
-      const y = p < .28 ? 1.35 + .12 * Math.sin(p / .28 * Math.PI) : 1.35 + (b.target.y - 1.35) * (1 - (1 - fall) * (1 - fall)) + Math.sin(roll * Math.PI) * .12;
-      b.mesh.position.set(x, y, .65 + (b.target.z - .65) * Math.max(fall, roll));
-      b.mesh.rotation.set(-Math.PI / 2 + (1 - p) * Math.PI * 3, (1 - p) * Math.PI * 1.2, i * .72 + (1 - p) * Math.PI * 2.5);
+      const x = p < .28 ? 1.845 + (b.target.x + .2 - 1.845) * p / .28 : b.target.x + .2 * (1 - roll);
+      const y = p < .28 ? 2.025 + .12 * Math.sin(p / .28 * Math.PI) : 2.025 + (b.target.y - 2.025) * (1 - (1 - fall) * (1 - fall)) + Math.sin(roll * Math.PI) * .12;
+      b.mesh.position.set(x, y, .975 + (b.target.z - .975) * Math.max(fall, roll));
+      b.mesh.rotation.set((1 - p) * Math.PI * 3, .3 + (1 - p) * Math.PI * 1.2, starTilt(oldStars.length + i) + (1 - p) * Math.PI * 2.5);
     });
     while (nextLanding < landingTimes.length && elapsed >= landingTimes[nextLanding]) { joyStarted = landingTimes[nextLanding++]; }
     if (cat) {
