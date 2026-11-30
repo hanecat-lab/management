@@ -70,7 +70,7 @@
   #history {
     position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column;
     background: radial-gradient(ellipse at 50% -15%, #fff9e6 0, transparent 58%), linear-gradient(180deg, #d4f4ff, #e5dbff 54%, #e0f7ed);
-    overflow: hidden;
+    overflow: hidden; overflow: clip;
   }
   #history.open { display: flex; animation: historyIn .42s ease-out both; }
   @keyframes historyIn { from { opacity: 0; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
@@ -82,8 +82,11 @@
   .history-reaction[hidden] { display: none; }
   .history-reaction.show { animation: historyAppear .36s var(--e-spring) both; }
   .history-reaction .cat-face { font-size: 1.35rem; line-height: 1; }
-  #month-open, #undo-last { background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; }
+  #month-open, #reward-open, #undo-last { display: flex; align-items: center; justify-content: center; min-height: 36px; background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; line-height: 1.4; }
+  #undo-last { align-self: flex-end; min-height: 28px; padding: 4px 10px; font-size: .68rem; }
   .history-cat-lane { position: relative; flex: none; width: min(100%, 600px); height: 86px; margin: 0 auto 2px; background: radial-gradient(ellipse 65% 3px at 50% 76px, #9587b02a, transparent); }
+  /* Keep the running cat outside the horizontal scroll area; allow the return jump above the lane. */
+  .history-cat-lane { overflow-x: clip; overflow-y: visible; }
   #history-close { position: absolute; left: 0; top: 0; width: 96px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
   #history-close:focus-visible { outline: 3px solid #8171cc; outline-offset: 2px; }
   #history-close canvas { display: block; width: 88px; height: 65px; pointer-events: none; }
@@ -95,7 +98,7 @@
   #month-open { background: #dcf6ec; }
   #reward-open { background: #fff2c9; border-color: #fff9de; color: #86649b; }
   #undo-last:disabled { opacity: .45; }
-  #history-list { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 12px 17px calc(34px + env(safe-area-inset-bottom)); max-width: 600px; width: 100%; margin: 0 auto; }
+  #history-list { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 12px 17px calc(34px + env(safe-area-inset-bottom)); max-width: 600px; width: 100%; margin: 0 auto; }
   .history-day { margin: 15px 8px 11px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 11px; font-size: .82rem; color: #6b6194; }
   .history-day-open { padding: 5px 10px; border-radius: 999px; background: #ffffffbb; border: 1px solid #fff; box-shadow: 0 3px 8px #8575a422; font-size: .83rem; }
   .history-day-open:focus-visible { outline: 3px solid #8171cc; }
@@ -485,7 +488,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 · 履歴アニメ修正版36</div>
+  <div class="foot">ころころ財布 · 履歴アニメ修正版37</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -1755,6 +1758,7 @@ function initHistoryCatStage() {
   return {
     start() { if (!frameId) frameId = requestAnimationFrame(draw); },
     meetDeliveryStart() {
+      button.blur(); historyEl.scrollLeft = 0;
       return new Promise(resolve => {
         approaching = { started: performance.now(), from: currentX, target: 7, yaw: cat.root.rotation.y, resolve };
         if (!frameId) frameId = requestAnimationFrame(draw);
@@ -1770,6 +1774,7 @@ function initHistoryCatStage() {
       renderer.render(scene, camera);
     },
     deliverStar(onProgress) {
+      button.blur(); historyEl.scrollLeft = 0;
       wallet.visible = false; carriedStar.visible = true;
       return new Promise(resolve => {
         const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth / 2;
@@ -1935,7 +1940,7 @@ let rewardMonth = K.todayStr().slice(0, 7), rewardFreshId = null, rewardStage = 
 function closeReward() {
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   if (rewardOverlay.hidden) return;
-  rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus();
+  rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus({ preventScroll: true });
   if (historyCatStage && historyEl.classList.contains('open')) historyCatStage.start();
 }
 function renderReward() {
@@ -2325,6 +2330,7 @@ function historyBallStyle(v, el, gas = false) {
 async function playRestraintDelivery(item, session) {
   // Receive the star first; reveal only this new plaque as the cat runs right.
   const button = $('history-close');
+  button.blur(); historyEl.scrollLeft = 0; historyList.scrollLeft = 0;
   if (historyCatStage) {
     if (!(await historyCatStage.meetDeliveryStart())) return;
   } else {
@@ -2369,7 +2375,7 @@ async function playRestraintDelivery(item, session) {
   rewardMonth = String(fresh.date).slice(0, 7);
   rewardAutoChest = true;
   rewardOverlay.classList.add('auto-delivery'); rewardOverlay.hidden = false;
-  renderReward(); $('reward-close').focus();
+  renderReward(); $('reward-close').focus({ preventScroll: true });
 }
 async function playHistoryRows(rows, session, reactionKind) {
   for (const item of rows) {
