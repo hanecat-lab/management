@@ -574,7 +574,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 今日の容器・縁スピン版53</div>
+  <div class="foot">ころころ財布 v2 · 今日の容器・回転速度調整版54</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -1141,7 +1141,7 @@ function updateTodayBalls() {
     if (b.stir) {
       const stir = b.stir, start = stir.start, age = simT - stir.t0, idle = simT - stir.lastInput;
       const dt = Math.min(.05, Math.max(0, simT - stir.lastFrame)); stir.lastFrame = simT;
-      stir.phase += stir.velocity * dt;
+      stir.phase += stir.velocity * dt * .7;
       if (idle > .16) stir.velocity *= Math.exp(-dt * 1.2);
       const release = clamp((idle - .55) / .35, 0, 1), ease = release * release * (3 - 2 * release);
       const strength = Math.min(1, age / .09) * (1 - ease);
@@ -1158,7 +1158,7 @@ function updateTodayBalls() {
       pos[1] += (rimY - pos[1]) * rimBlend;
       pos[2] += (FZ + rimRadius * Math.sin(stir.phase) - pos[2]) * rimBlend;
       b.mesh.position.set(start.x + (pos[0] - start.x) * strength, start.y + (Math.max(start.y, pos[1]) - start.y) * strength, start.z + (pos[2] - start.z) * strength);
-      b.mesh.rotation.x += dt * stir.velocity * .5; b.mesh.rotation.z += dt * stir.velocity * .35;
+      b.mesh.rotation.x += dt * stir.velocity * .5 * .7; b.mesh.rotation.z += dt * stir.velocity * .35 * .7;
       if (release >= 1 || !motionOn()) { b.mesh.position.copy(start); b.stir = null; }
     }
     const a = b.anim; if (!a) continue;
