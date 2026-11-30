@@ -511,7 +511,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · ガラス宝箱・深さ視点調整版45</div>
+  <div class="foot">ころころ財布 v2 · 宝箱の猫・ジャンプ喜び版46</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -2406,7 +2406,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   for (const [x, y] of [[-.13, -.16], [-.052, -.095], [.052, -.095], [.13, -.16]]) oval(pawGold, x, y, 1.005, .046, .057, .025);
   const floorGeo = new THREE.CircleGeometry(1.5, 32), floorMat = new THREE.MeshBasicMaterial({ color: '#9878ae', transparent: true, opacity: .16, depthWrite: false });
   const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.36 - extraDepth; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
-  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(1.73, -1.34 - extraDepth, .46); cat.root.scale.setScalar(.72 * 1.3); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  const rewardCatScale = .72 * 1.3 * 2.5, rewardCatGround = -1.34 - extraDepth;
+  const tailRest = cat ? cat.tails.map(part => part.rotation.z) : [];
+  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(2.22, rewardCatGround, .46); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
   const tokenGeo = makeRewardStarGeometry(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
   // The stars are twice their previous size, so give each one room to roll and settle.
@@ -2433,16 +2435,18 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   let frame = 0, elapsed = 0, last = 0, ended = false, celebrated = false;
   const replayInterval = Math.min(.14, 2 / Math.max(1, oldStars.length)), entryDelay = .82;
   const lastDrop = fresh.length ? entryDelay + Math.max(0, fresh.length - 1) * .11 + .85 : replayOld ? .15 + (oldStars.length - 1) * replayInterval + 1.2 : 0;
+  const landingTimes = fresh.length ? fresh.map((b, i) => entryDelay + i * .11 + .85 * .71) : replayOld ? oldStars.map((b, i) => .15 + i * replayInterval + 1.2 * .58) : [];
+  let nextLanding = 0, joyStarted = -10;
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286);
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    const target = new THREE.Vector3(.23, .65 - extraDepth / 2, 0);
+    const target = new THREE.Vector3(.7, .65 - extraDepth / 2, 0);
     const viewingAngle = Math.atan2(3.4, Math.hypot(2.3, 7.3)) - Math.PI / 18;
     const direction = new THREE.Vector3(2.3, Math.hypot(2.3, 7.3) * Math.tan(viewingAngle), 7.3).normalize();
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right).normalize();
     const tanV = Math.tan(camera.fov * Math.PI / 360) * .86, tanH = tanV * camera.aspect;
     let distance = 0;
-    for (const x of [-1.52, 2.12]) for (const y of [-1.43 - extraDepth, 2.55]) for (const z of [-2.0, 1.16]) {
+    for (const x of [-1.52, 3.08]) for (const y of [-1.43 - extraDepth, 2.55]) for (const z of [-2.0, 1.4]) {
       const point = new THREE.Vector3(x, y, z).sub(target);
       distance = Math.max(distance, point.dot(direction) + Math.abs(point.dot(right)) / tanH, point.dot(direction) + Math.abs(point.dot(up)) / tanV);
     }
@@ -2481,14 +2485,26 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       b.mesh.position.set(x, y, .65 + (b.target.z - .65) * Math.max(fall, roll));
       b.mesh.rotation.set(-Math.PI / 2 + (1 - p) * Math.PI * 3, (1 - p) * Math.PI * 1.2, i * .72 + (1 - p) * Math.PI * 2.5);
     });
-    if (cat) { cat.arms[0].rotation.x = Math.sin(elapsed * 11) * .28; cat.head.rotation.y = Math.sin(elapsed * 3) * .12; }
+    while (nextLanding < landingTimes.length && elapsed >= landingTimes[nextLanding]) { joyStarted = landingTimes[nextLanding++]; }
+    if (cat) {
+      const age = elapsed - joyStarted, active = age >= 0 && age < 1.05;
+      const u = active ? age / 1.05 : 0, joy = active ? Math.sin(Math.PI * u) : 0;
+      const hop = active ? Math.abs(Math.sin(u * Math.PI * 2)) * .5 * (1 - u * .3) : 0;
+      const stretch = active ? Math.sin(u * Math.PI * 4) * .1 : 0;
+      cat.root.position.y = rewardCatGround + hop;
+      cat.root.scale.set(rewardCatScale * (1 - stretch * .5), rewardCatScale * (1 + stretch), rewardCatScale * (1 - stretch * .5));
+      cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : 0;
+      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
+      cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : 0;
+      cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy; });
+    }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     glow.intensity = shine * 2.3;
     if (fresh.length && elapsed >= lastDrop && !celebrated) { celebrated = true; Snd.chime(); }
     renderer.render(scene, camera);
-    if (elapsed < lastDrop + .8) frame = requestAnimationFrame(loop);
+    if (elapsed < lastDrop + 1.25) frame = requestAnimationFrame(loop);
   }
-  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < lastDrop + .8) frame = requestAnimationFrame(loop); }
+  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < lastDrop + 1.25) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
   if (animated && (fresh.length || replayOld)) frame = requestAnimationFrame(loop);
   return { dispose() {
