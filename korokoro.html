@@ -60,6 +60,10 @@
   #spend-period button { width: 32px; height: 30px; border-radius: 50%; background: #ffffffb8; font-size: .78rem; }
   #spend-period button:disabled { opacity: .35; }
   #spend-period-label { min-width: 84px; text-align: center; }
+  #today-chip { position: fixed; left: 50%; top: calc(100% - 150px); z-index: 5; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 13px 7px; border-radius: 19px; pointer-events: none; white-space: nowrap; }
+  #today-chip[hidden] { display: none; }
+  #today-chip span { font-size: .68rem; color: #5f8599; }
+  #today-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.15rem; line-height: 1.3; color: #478399; }
   #chip .yen { font-size: 1.3rem; color: var(--pink); font-weight: 900; }
   #chip #bal { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 2.5rem; line-height: 1.1; letter-spacing: .02em; color: var(--ink); }
   #chip.bump { animation: bump .28s var(--e-spring); }
@@ -393,6 +397,7 @@
 
 <div id="chip" class="glass"><span id="chip-label">残高</span><span class="yen">¥</span><span id="bal">0</span></div>
 <div id="spend-period" class="glass" role="group" aria-label="使った分の表示月" hidden><button id="spend-prev" type="button" aria-label="前の月の使った分">◀</button><span id="spend-period-label"></span><button id="spend-next" type="button" aria-label="次の月の使った分">▶</button></div>
+<div id="today-chip" class="glass" hidden><span>今日使った分</span><strong id="today-amount">¥0</strong></div>
 <button id="history-open" class="glass" type="button">お金の履歴</button>
 <button id="gear" class="glass" type="button">設定</button>
 <div id="bubble"></div>
@@ -501,7 +506,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 支出をためるモード追加版38</div>
+  <div class="foot">ころころ財布 v2 · 今日のぐるぐる容器追加版39</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -668,9 +673,16 @@ const save = () => K.saveState(state);
 // ---------- 残高の札（カウントアップ／ダウン）----------
 const balEl = $('bal'), chipEl = $('chip');
 const isSpendingMode = () => state.settings.mode === 'spending';
-let calendarMonth = K.todayStr().slice(0, 7), displayMonth = calendarMonth;
+let calendarDay = K.todayStr(), calendarMonth = calendarDay.slice(0, 7), displayMonth = calendarMonth;
 function spentInMonth(month) {
   return state.entries.reduce((sum, e) => e.kind === 'spend' && e.amount > 0 && String(e.date).startsWith(month + '-') ? sum + e.amount : sum, 0);
+}
+function spentToday(date = K.todayStr()) {
+  return state.entries.reduce((sum, e) => e.kind === 'spend' && e.amount > 0 && e.date === date ? sum + e.amount : sum, 0);
+}
+function refreshTodayDisplay(amount = spentToday()) {
+  $('today-chip').hidden = !isSpendingMode();
+  $('today-amount').textContent = '¥' + fmtN(amount);
 }
 const displayAmount = () => isSpendingMode() ? spentInMonth(displayMonth) : state.balance;
 let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
@@ -827,6 +839,9 @@ vortTex.wrapS = THREE.RepeatWrapping;
 const vortex = new THREE.Mesh(new THREE.LatheGeometry(fPts(0.012, F_RT * 0.9), 48), new THREE.MeshBasicMaterial({ map: vortTex, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
 vortex.renderOrder = 2; funnel.add(vortex);
 const drainS = { k: 0, target: 0 };
+// 支出をためるモードでは底を閉じ、日計のボールを残す。
+const todayLid = new THREE.Mesh(new THREE.CircleGeometry(F_HR + .04, 40), new THREE.MeshPhysicalMaterial({ color: '#d9f4ff', transparent: true, opacity: .82, roughness: .18, clearcoat: 1, side: THREE.DoubleSide }));
+todayLid.rotation.x = -PI / 2; todayLid.position.y = F_YB + .009; todayLid.visible = false; todayLid.renderOrder = 3; funnel.add(todayLid);
 
 // ---- 入れるときの口（スパウト）----
 const spout = new THREE.Group(); spout.position.set(0, SPOUT_Y, 0.3); spout.scale.setScalar(0.001); spout.visible = false; scene.add(spout);
@@ -915,6 +930,106 @@ function clearBalls() { balls.forEach(removeBall); balls.length = 0; }
 const live = () => balls.filter(b => b.st !== 'gone');
 function ballsValue() { let s = 0; for (const b of balls) if (b.st !== 'gone') s += b.v; return s; }
 function wakeAll() { for (const b of balls) { b.asleep = false; b.still = 0; } }
+
+// ---- 手前の容器: 今日の支出だけを回してためる ----
+const TODAY_CAP = 48, todayBalls = [];
+let todayDate = K.todayStr();
+const todayValue = () => todayBalls.reduce((sum, b) => sum + b.v, 0);
+const todayMoving = () => todayBalls.some(b => b.anim);
+function clearTodayBalls() { todayBalls.forEach(b => scene.remove(b.mesh)); todayBalls.length = 0; }
+function makeTodayBall(v, count) {
+  const mesh = new THREE.Mesh(BALL_GEO, restraintMats[tierOf(v)]);
+  const r = Math.min(.25, radiusOf(v) * .55) * Math.min(1, Math.cbrt(32 / Math.max(1, count)));
+  mesh.scale.setScalar(r); mesh.renderOrder = 1; mesh.name = 'today-spend-ball'; scene.add(mesh);
+  const b = { v, r, mesh, anim: null }; todayBalls.push(b); return b;
+}
+function todaySlot(b, placed) {
+  // 球面に接する候補から、先にある球と重ならない最も低い場所を選ぶ。
+  let best = null, score = Infinity;
+  for (let ring = 0; ring <= 9; ring++) {
+    const rho = (F_RT - b.r * .9) * ring / 9;
+    const n = ring ? Math.max(8, Math.ceil(TAU * rho / .16)) : 1;
+    for (let j = 0; j < n; j++) {
+      const angle = TAU * j / n + ring * .37, pos = funnelPos(rho, angle, b.r);
+      const baseY = pos[1];
+      for (const old of placed) {
+        const rr = b.r + old.r + .009, dx = pos[0] - old.mesh.position.x, dz = pos[2] - old.mesh.position.z, d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr) pos[1] = Math.max(pos[1], old.mesh.position.y + Math.sqrt(rr * rr - d2));
+      }
+      const cost = pos[1] + rho * .006;
+      if (cost < score) { score = cost; best = { pos, rho, angle, lift: pos[1] - baseY }; }
+    }
+  }
+  return best;
+}
+function rebuildToday() {
+  clearTodayBalls(); todayDate = K.todayStr();
+  const active = isSpendingMode(); todayLid.visible = active; holeIn.visible = !active;
+  refreshTodayDisplay();
+  if (!active) return;
+  const values = K.decompose(spentToday(todayDate), TODAY_CAP), placed = [];
+  for (const v of values) {
+    const b = makeTodayBall(v, values.length), slot = todaySlot(b, placed);
+    b.mesh.position.set(...slot.pos); placed.push(b);
+  }
+}
+function reconcileToday() {
+  if (todayDate !== K.todayStr() || todayValue() !== (isSpendingMode() ? spentToday() : 0) || todayBalls.length > TODAY_CAP || todayMoving()) rebuildToday();
+  else refreshTodayDisplay();
+}
+function startTodaySwirl(amount) {
+  if (!isSpendingMode()) return;
+  const values = K.decompose(amount, 32), placed = todayBalls.slice();
+  let shown = Math.max(0, spentToday() - amount);
+  refreshTodayDisplay(shown);
+  const count = placed.length + values.length;
+  for (let i = 0; i < values.length; i++) {
+    const b = makeTodayBall(values[i], count), slot = todaySlot(b, placed);
+    // 予約した着地点を使って後続球を配置し、飛行中の位置とは分けて扱う。
+    b.mesh.position.set(...slot.pos); placed.push({ r: b.r, mesh: { position: b.mesh.position.clone() } });
+    const angle = F_PSI0 + i * .22, rho = F_RT - b.r * .9;
+    const targetAngle = angle + TAU * 2.5 + ((slot.angle - angle - PI) % TAU + TAU) % TAU;
+    b.anim = { t0: simT + i * Math.min(.09, .75 / Math.max(1, values.length - 1)), entry: .52, swirl: 1.85,
+      from: [cat.root.position.x + (i % 2 ? .15 : -.15), RIM_H + .8, cat.root.position.z + .48],
+      angle, targetAngle, rho, slot, arrived: () => { shown += b.v; if (todayDate === K.todayStr()) refreshTodayDisplay(shown); } };
+    b.mesh.position.set(...b.anim.from); b.mesh.visible = false;
+  }
+  drainS.target = 1;
+}
+function updateTodayBalls() {
+  for (const b of todayBalls) {
+    const a = b.anim; if (!a) continue;
+    const age = simT - a.t0;
+    b.mesh.visible = age >= 0; if (age < 0) continue;
+    if (age < a.entry) {
+      const u = age / a.entry, e = 1 - Math.pow(1 - u, 2), rimPos = funnelPos(a.rho, a.angle, b.r);
+      b.mesh.position.set(a.from[0] + (rimPos[0] - a.from[0]) * e, a.from[1] + (rimPos[1] - a.from[1]) * e + 2 * Math.sin(PI * e), a.from[2] + (rimPos[2] - a.from[2]) * e);
+      b.mesh.scale.setScalar(b.r * (.4 + .6 * Math.min(1, u * 3)));
+    } else {
+      const u = Math.min(1, (age - a.entry) / a.swirl), e = u * u * (3 - 2 * u);
+      // 回転数は保ちつつ徐々に減速し、球を縮めずに底の山へ着地させる。
+      const turn = 1 - Math.pow(1 - u, 1.5), angle = a.angle + (a.targetAngle - a.angle) * turn;
+      const rho = a.rho + (a.slot.rho - a.rho) * e;
+      const pos = funnelPos(rho, angle, b.r);
+      pos[1] += a.slot.lift * e + .045 * Math.sin(PI * u);
+      b.mesh.position.set(...pos); b.mesh.rotation.x += .12; b.mesh.rotation.z -= .18;
+      b.mesh.scale.setScalar(b.r);
+      if (u >= 1) {
+        b.mesh.position.set(...a.slot.pos); b.anim = null; a.arrived();
+        Snd.poyon(.25); burst(a.slot.pos[0], a.slot.pos[1], a.slot.pos[2], '#bdeaff', 3, .5);
+      }
+    }
+  }
+  if (!todayMoving() && isSpendingMode()) drainS.target = 0;
+}
+function updateTodayLabel() {
+  if (!isSpendingMode()) return;
+  const anchor = new V3(FX, F_YB - .08, FZ + .6).project(camera);
+  const width = Math.max(116, $('today-chip').offsetWidth || 116), x = (anchor.x + 1) * cv.clientWidth / 2;
+  $('today-chip').style.left = clamp(x, width / 2 + 10, cv.clientWidth - width / 2 - 10) + 'px';
+  const maxTop = Math.max(140, Math.min(cv.clientHeight - 146, $('btns').getBoundingClientRect().top - ($('today-chip').offsetHeight || 48) - 14));
+  $('today-chip').style.top = clamp((1 - anchor.y) * cv.clientHeight / 2 + 10, 140, maxTop) + 'px';
+}
 
 // ---- 物理: 球どうし + うつわ（球面 + 床 + 縁の円筒）----
 function hitSurface(b, nx, ny, nz, pen, e0) {
@@ -1406,12 +1521,13 @@ function fit() {
 
 // ---- 毎フレームの更新と描画ループ ----
 let dirty = true, raf = 0, lastTs = 0, lastRender = 0, hidden = document.hidden, frames = 0, fpsVal = 0, fpsT = performance.now(), stillClock = 3.7;
-function isFast() { return flows > 0 || !allAsleep() || pAlive > 0 || smokeAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
+function isFast() { return flows > 0 || todayMoving() || !allAsleep() || pAlive > 0 || smokeAlive > 0 || balls.some(b => b.anim || b.sq !== 0) || timers.length > 0; }
 function tick(dt) {
   simT += dt; runTimers();
   const n = clamp(Math.ceil(dt / (1 / 120)), 1, 4), h = dt / n;
   if (balls.length) for (let i = 0; i < n; i++) step(h);
   updBalls(dt); cleanGone();
+  updateTodayBalls();
   drainS.k += (drainS.target - drainS.k) * Math.min(1, dt * 4);
   vortex.material.opacity = 0.55 + 0.45 * drainS.k; vortTex.offset.x = (vortTex.offset.x + dt * (0.08 + 0.75 * drainS.k)) % 1;
   spoutS.k += (spoutS.target - spoutS.k) * Math.min(1, dt * 8); spout.visible = spoutS.k > 0.02;
@@ -1422,7 +1538,7 @@ function tick(dt) {
   catUpdate(mo ? simT : stillClock, dt, mo);
   if (restraintBalls.length) updateRestraintBalls();
 }
-function render() { writeInstances(); updBubble(); renderer.render(scene, camera); dirty = false; frames++; }
+function render() { writeInstances(); updBubble(); updateTodayLabel(); renderer.render(scene, camera); dirty = false; frames++; }
 function loop(ts) {
   raf = 0; if (hidden) return;
   if (daySceneOpen && flows === 0) { lastTs = ts; return; }
@@ -1445,12 +1561,13 @@ function renderNow() { render(); return cv.toDataURL('image/png'); }
 function placeColumn(values, base) {   // 山を作る: 渦巻状に並べて上から落とす（settleOffline で静止させる）
   values.forEach((v, k) => { const a = k * 2.4, rho = 0.1 + 0.9 * Math.sqrt((k % 12) / 12); mkBall(v, Math.cos(a) * rho, base + 0.4 + (k / 10) * 0.6, Math.sin(a) * rho); });
 }
-function rebuild(balance) { clearBalls(); placeColumn(K.decompose(balance, CAP), 0); settleOffline(); }
+function rebuild(balance) { clearBalls(); placeColumn(K.decompose(balance, CAP), 0); settleOffline(); rebuildToday(); }
 function reconcile() {   // 終了時の安全網: 金額の不一致は作り直し、150個超過は統合
   let fix = 0;
   const target = displayAmount();
   if (ballsValue() !== target) { fix = 1; rebuild(target); diagFix++; }
   else if (live().length > CAP) { rebuild(target); diagMerge++; }
+  reconcileToday();
   return fix;
 }
 let diagFix = 0, diagMerge = 0;
@@ -1499,6 +1616,7 @@ async function collectSpend(vals, label, amount, arrived) {
     catSwat(0, .3); await wait(.18);
     if (skipReq) return;
     receipt.visible = false; Snd.peshi();
+    startTodaySwirl(amount);
     burst(receipt.position.x, receipt.position.y, receipt.position.z, '#b9efd9', 9, 1.4);
     // 既存の山は残し、追加分だけが猫の手元からうつわへ飛び込む。
     wakeAll();
@@ -1514,12 +1632,14 @@ async function collectSpend(vals, label, amount, arrived) {
       await wait(Math.min(.14, .9 / groups));
     }
     await waitUntil(() => !balls.some(b => b.anim?.type === 'collect'), .7);
-    await wait(.35);
+    await waitUntil(() => !todayMoving(), 3.2);
+    await wait(.2);
   } finally {
     if (receipt) { scene.remove(receipt); receipt.material.map.dispose(); receipt.material.dispose(); }
     // スキップやアプリ中断でも、器の合計を確定した記録に一致させる。
     if (skipReq || balls.some(b => b.anim?.type === 'collect')) rebuild(displayAmount());
     else settleOffline();
+    reconcileToday(); drainS.target = 0;
     C.flick = false;
   }
 }
@@ -1642,12 +1762,12 @@ rebuild(displayAmount());
 wakeLoop();
 
 return {
-  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, reconcile, skip, advance, renderNow, wakeLoop,
+  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop,
   makeHistoryCat: makeCat,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
   anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
-  diag: () => ({ fps: fpsVal, calls: renderer.info.render.calls, fix: diagFix, merge: diagMerge, cat: C.sleep > 0.5 ? 'sleep' : C.peek > 0.5 ? 'peek' : 'normal' })
+  diag: () => ({ fps: fpsVal, calls: renderer.info.render.calls, fix: diagFix, merge: diagMerge, todayValue: todayValue(), todayCount: todayBalls.length, todayMoving: todayMoving(), cat: C.sleep > 0.5 ? 'sleep' : C.peek > 0.5 ? 'peek' : 'normal' })
 };
 }   // initStage ここまで
 
@@ -1694,7 +1814,7 @@ async function runCollectedSpend(X, catId, name, gas) {
     await stage.collectSpend(entry.balls, name || entry.catName, X, value => { shown += value; chipTo(Math.min(goal, shown), .18); });
     stage.reconcile(); stage.setDirty();
   }
-  chipSet(goal); showHistory(entry.id);
+  chipSet(goal); refreshTodayDisplay(); showHistory(entry.id);
 }
 // 入れる: 入力した額を現在の残高に足す
 async function addCash(X) {
@@ -2710,7 +2830,7 @@ $('undo-last').addEventListener('click', async () => {
       } else if (!isSpendingMode() && delta > 0 && state.settings.anim) await stage.rain(Array.isArray(entry.balls) ? entry.balls : K.decompose(delta, 150));
       stage.rebuild(target); stage.setDirty();
     }
-    chipSet(target);
+    chipSet(target); refreshTodayDisplay();
     showHistory(); toast('直前の記録を取り消したよ'); return true;
   });
 });
@@ -2917,7 +3037,7 @@ $('out-ok').addEventListener('click', async () => {
 function refreshModeUI(rebuild = true) {
   const spending = isSpendingMode();
   $('chip-label').textContent = spending ? '使った分' : '残高';
-  $('spend-period').hidden = !spending;
+  $('spend-period').hidden = !spending; refreshTodayDisplay();
   const [year, month] = displayMonth.split('-');
   $('spend-period-label').textContent = year + '年' + Number(month) + '月';
   $('spend-next').disabled = displayMonth >= K.todayStr().slice(0, 7);
@@ -2938,11 +3058,13 @@ function setMode(mode) {
 }
 function syncCalendar(forceCurrent = false) {
   if (busy()) return;
-  const current = K.todayStr().slice(0, 7), changed = current !== calendarMonth;
+  const day = K.todayStr(), dayChanged = day !== calendarDay; calendarDay = day;
+  const current = day.slice(0, 7), changed = current !== calendarMonth;
   if (forceCurrent || (changed && displayMonth === calendarMonth)) {
     const different = displayMonth !== current; displayMonth = current; calendarMonth = current;
     if (different) refreshModeUI();
   } else calendarMonth = current;
+  if (dayChanged) { refreshTodayDisplay(); if (stage) { stage.rebuildToday(); stage.setDirty(); } }
 }
 function shiftDisplayMonth(delta) {
   if (busy() || !isSpendingMode()) return;
@@ -3066,7 +3188,7 @@ if (DIAG) {
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
-  displayAmount, setMode, shiftDisplayMonth,
+  displayAmount, spentToday, setMode, shiftDisplayMonth, refreshDate: syncCalendar,
   ballCount: () => stage ? stage.count() : 0,
   setCash, addCash, recordRestraint, spend, addCategory, deleteCategory, monthTotals, busy,
   skip: () => { if (stage) stage.skip(); },
