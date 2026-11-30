@@ -511,7 +511,7 @@
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
   <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 赤いガラス・ドーム宝箱版44</div>
+  <div class="foot">ころころ財布 v2 · ガラス宝箱・深さ視点調整版45</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -2322,6 +2322,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const pink = makeMat('#ed9ca9');
   const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink];
   const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; scene.add(chest);
+  const cat = stage?.makeHistoryCat?.();
+  // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
+  const extraDepth = cat ? new THREE.Box3().setFromObject(cat.root).getSize(new THREE.Vector3()).y * .72 : .63;
   function roundedShape(w, h, radius) {
     const x = -w / 2, y = -h / 2, r = Math.min(radius, w / 2, h / 2), sh = new THREE.Shape();
     sh.moveTo(x + r, y); sh.lineTo(x + w - r, y); sh.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -2348,20 +2351,20 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     const geo = new THREE.SphereGeometry(1, 16, 10); ownedGeo.push(geo);
     const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); mesh.scale.set(sx, sy, sz); parent.add(mesh); return mesh;
   }
-  slab(2.72, 1.8, .18, red, 0, -1.1, 0);
+  slab(2.72, 1.8, .18, red, 0, -1.1 - extraDepth, 0);
 
   for (const side of [-1, 1]) {
-    roundedBox(2.62, 1.12, .13, .1, red, 0, -.49, side * .82);
-    roundedBox(.13, 1.12, 1.52, .06, red, side * 1.27, -.49, 0);
-    for (const z of [-.62, .62]) oval(gold, side * 1.12, -1.23, z, .19, .13, .18);
+    roundedBox(2.62, 1.12 + extraDepth, .13, .1, red, 0, -.49 - extraDepth / 2, side * .82);
+    roundedBox(.13, 1.12 + extraDepth, 1.52, .06, red, side * 1.27, -.49 - extraDepth / 2, 0);
+    for (const z of [-.62, .62]) oval(gold, side * 1.12, -1.23 - extraDepth, z, .19, .13, .18);
   }
   // 四隅の金具は前後と側面をまたぐL字形。上端と下端にも厚い金のキャップを付ける。
   for (const side of [-1, 1]) for (const end of [-1, 1]) {
     const bracket = new THREE.Group(); bracket.name = 'gold-corner-bracket'; chest.add(bracket);
-    roundedBox(.16, 1.12, .07, .035, gold, side * 1.235, -.49, end * .925, bracket);
-    roundedBox(.07, 1.12, .27, .03, gold, side * 1.36, -.49, end * .76, bracket);
-    for (const y of [.08, -1.06]) roundedBox(.32, .14, .29, .055, gold, side * 1.22, y, end * .76, bracket);
-    for (const y of [-.04, -.95]) oval(pawGold, side * 1.235, y, end * .974, .037, .037, .025, bracket);
+    roundedBox(.16, 1.12 + extraDepth, .07, .035, gold, side * 1.235, -.49 - extraDepth / 2, end * .925, bracket);
+    roundedBox(.07, 1.12 + extraDepth, .27, .03, gold, side * 1.36, -.49 - extraDepth / 2, end * .76, bracket);
+    for (const y of [.08, -1.06 - extraDepth]) roundedBox(.32, .14, .29, .055, gold, side * 1.22, y, end * .76, bracket);
+    for (const y of [-.04, -.95 - extraDepth]) oval(pawGold, side * 1.235, y, end * .974, .037, .037, .025, bracket);
   }
   rimRing(.09);
   const lid = new THREE.Group(); lid.name = 'cat-ear-lid'; lid.position.set(0, .12, -.84);
@@ -2402,13 +2405,12 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   oval(pawGold, 0, -.28, 1.002, .108, .084, .028);
   for (const [x, y] of [[-.13, -.16], [-.052, -.095], [.052, -.095], [.13, -.16]]) oval(pawGold, x, y, 1.005, .046, .057, .025);
   const floorGeo = new THREE.CircleGeometry(1.5, 32), floorMat = new THREE.MeshBasicMaterial({ color: '#9878ae', transparent: true, opacity: .16, depthWrite: false });
-  const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.36; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
-  const cat = stage?.makeHistoryCat?.();
-  if (cat) { cat.root.position.set(1.73, -1.2, .46); cat.root.scale.setScalar(.72); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.36 - extraDepth; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
+  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(1.73, -1.34 - extraDepth, .46); cat.root.scale.setScalar(.72 * 1.3); cat.root.rotation.y = -.36; scene.add(cat.root); }
   const tokenGeo = makeRewardStarGeometry(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
   // The stars are twice their previous size, so give each one room to roll and settle.
-  const slot = i => ({ x: -.87 + i % 4 * .58, z: -.49 + Math.floor(i / 4) % 3 * .49, y: -.92 + Math.floor(i / 12) * .14 });
+  const slot = i => ({ x: -.87 + i % 4 * .58, z: -.49 + Math.floor(i / 4) % 3 * .49, y: -.92 - extraDepth + Math.floor(i / 12) * .14 });
   const tokens = [];
   const token = (entry, i) => {
     const mesh = new THREE.Mesh(tokenGeo, tokenMats[i % tokenMats.length]);
@@ -2434,11 +2436,13 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286);
     renderer.setSize(w, h, false); camera.aspect = w / h;
-    const target = new THREE.Vector3(.23, .65, 0), direction = new THREE.Vector3(2.3, 3.4, 7.3).normalize();
+    const target = new THREE.Vector3(.23, .65 - extraDepth / 2, 0);
+    const viewingAngle = Math.atan2(3.4, Math.hypot(2.3, 7.3)) - Math.PI / 18;
+    const direction = new THREE.Vector3(2.3, Math.hypot(2.3, 7.3) * Math.tan(viewingAngle), 7.3).normalize();
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right).normalize();
     const tanV = Math.tan(camera.fov * Math.PI / 360) * .86, tanH = tanV * camera.aspect;
     let distance = 0;
-    for (const x of [-1.52, 2.05]) for (const y of [-1.43, 2.55]) for (const z of [-2.0, 1.16]) {
+    for (const x of [-1.52, 2.12]) for (const y of [-1.43 - extraDepth, 2.55]) for (const z of [-2.0, 1.16]) {
       const point = new THREE.Vector3(x, y, z).sub(target);
       distance = Math.max(distance, point.dot(direction) + Math.abs(point.dot(right)) / tanH, point.dot(direction) + Math.abs(point.dot(up)) / tanV);
     }
