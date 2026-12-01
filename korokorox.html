@@ -1115,7 +1115,7 @@ function updateRestraintEffect() {
     const u = Math.min(1, t / rimDur), e = u * u * (3 - 2 * u), angle = -PI / 2 + rimSpan * e;
     effect.star.position.set(Math.cos(angle) * RIM_R, RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * RIM_R + .46 * (1 - e));
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
-    if (effect.big) { rimGlow = 1; if (simT - (effect.lastSpark || 0) > .12) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffe49c', 3, 1); } }
+    rimGlow = 1; if (simT - (effect.lastSpark || 0) > .06) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffce1f', 14, 0.9); }
   } else if (effect.phase === 'catch') {
     const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
     const rimEndX = Math.cos(angle) * RIM_R, rimEndY = RIM_H + .34, rimEndZ = Math.sin(angle) * RIM_R;
@@ -1385,10 +1385,10 @@ function settleOffline(maxSteps) {   // アニメなし / スキップ: 物理�
 }
 
 // ---- パーティクル ----
-const PN = 220, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pBase = new Float32Array(PN * 3);
+const PN = 340, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN), pBase = new Float32Array(PN * 3);
 let pHead = 0, pAlive = 0;
 const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.16, map: radialTex([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.30, map: radialTex([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.95)'], [0.7, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]), vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.NormalBlending }));
 pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
 for (let i = 0; i < PN; i++) pPos[i * 3 + 1] = -50;
 function burst(x, y, z, color, n, speed) {
@@ -1398,7 +1398,7 @@ function burst(x, y, z, color, n, speed) {
     pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z;
     pVel[k * 3] = Math.cos(a) * sp * (1 - Math.abs(e) * 0.3); pVel[k * 3 + 1] = e * sp + speed * 0.4; pVel[k * 3 + 2] = Math.sin(a) * sp * (1 - Math.abs(e) * 0.3);
     pBase[k * 3] = Math.min(1, c.r * 1.3 + 0.15); pBase[k * 3 + 1] = Math.min(1, c.g * 1.3 + 0.15); pBase[k * 3 + 2] = Math.min(1, c.b * 1.3 + 0.15);
-    pLife[k] = rnd(0.45, 0.9);
+    pLife[k] = rnd(0.65, 1.15);
   }
   pAlive = Math.max(pAlive, 1);
 }
@@ -1408,7 +1408,7 @@ function updParticles(dt) {
     if (pLife[i] <= 0) { pCol[i * 3] = pCol[i * 3 + 1] = pCol[i * 3 + 2] = 0; continue; }
     pLife[i] -= dt; n++;
     pVel[i * 3 + 1] -= 9 * dt; pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
-    const f = clamp(pLife[i] / 0.5, 0, 1); pCol[i * 3] = pBase[i * 3] * f; pCol[i * 3 + 1] = pBase[i * 3 + 1] * f; pCol[i * 3 + 2] = pBase[i * 3 + 2] * f;
+    const f = pLife[i] > 0.18 ? 1 : Math.max(0, pLife[i] / 0.18); pCol[i * 3] = pBase[i * 3] * f; pCol[i * 3 + 1] = pBase[i * 3 + 1] * f; pCol[i * 3 + 2] = pBase[i * 3 + 2] * f;
   }
   pAlive = n; pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
 }
@@ -2271,11 +2271,11 @@ function initHistoryCatStage() {
   }
   const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
   carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
-  const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,244,190,1)'); grad.addColorStop(.4, 'rgba(255,223,134,.85)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const behindPool = Array.from({ length: 16 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
+  const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,214,0,1)'); grad.addColorStop(.35, 'rgba(255,196,0,.96)'); grad.addColorStop(.7, 'rgba(255,205,20,.6)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const behindPool = Array.from({ length: 32 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let behindLast = 0, behindAcc = 0;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .05) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .4 + Math.random() * .2; q.life = q.max; q.vx = -1 - Math.random() * .6; q.vy = (Math.random() - .5) * .35; q.sprite.position.set(-.32 - Math.random() * .18, .18 + Math.random() * .3, 0); q.sprite.visible = true; q.sprite.material.opacity = .95; }
-  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.1 + .14 * (1 - u)); q.sprite.material.opacity = .95 * u; } }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .028) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .65 + Math.random() * .3; q.life = q.max; q.vx = -.65 - Math.random() * .4; q.vy = (Math.random() - .5) * .3; q.sprite.position.set(-.34 - Math.random() * .16, .18 + Math.random() * .3, 0); q.sprite.visible = true; q.sprite.scale.setScalar(.28); q.sprite.material.opacity = .96; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.28 + .22 * (1 - u)); q.sprite.material.opacity = .96 * (u < .25 ? u / .25 : 1); } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
@@ -2849,11 +2849,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const freshAnimCount = Math.min(fresh.length, 20), replayAnimCount = Math.min(oldStars.length, 20);
   const lastDrop = fresh.length ? freshStart(freshAnimCount - 1) + .85 : replayOld ? replayStart(replayAnimCount - 1) + 1.2 : 0;
   const landingTimes = fresh.length ? [...new Set(fresh.slice(0, freshAnimCount).map((b, i) => freshStart(i) + .85 * .71))] : replayOld ? [...new Set(oldStars.slice(0, replayAnimCount).map((b, i) => replayStart(i) + 1.2 * .58))] : [];
-  const afterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,246,192,1)'); grad.addColorStop(.45, 'rgba(255,223,134,.8)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-  const afterPool = Array.from({ length: 12 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: afterTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
+  const afterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,214,0,1)'); grad.addColorStop(.35, 'rgba(255,196,0,.96)'); grad.addColorStop(.7, 'rgba(255,205,20,.6)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const afterPool = Array.from({ length: 30 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: afterTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let afterAcc = 0, afterPrev = 0;
-  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .08) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.2 + Math.random() * .8; q.life = q.max; q.vx = (Math.random() - .5) * .2; q.vy = .15 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 2.2, 1.05 + Math.random() * .4, .6 + Math.random() * .6); q.sprite.visible = true; }
-  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.12 + .12 * (1 - u)); q.sprite.material.opacity = .95 * Math.sin(PI * (1 - u)); } }
+  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .04) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.6 + Math.random() * .8; q.life = q.max; q.vx = (Math.random() - .5) * .24; q.vy = .12 + Math.random() * .16; q.sprite.position.set((Math.random() - .5) * 3.2, .85 + Math.random() * .5, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.38); q.sprite.material.opacity = .96; }
+  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.38 + .3 * (1 - u)); q.sprite.material.opacity = .96 * (u < .25 ? u / .25 : 1); } }
   let nextLanding = 0, joyStarted = -10, petStarted = -10;
   const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
   canvas.style.touchAction = 'pan-y';
