@@ -128,8 +128,8 @@
     background: radial-gradient(ellipse at 50% -15%, #fff9e6 0, transparent 58%), linear-gradient(180deg, #d4f4ff, #e5dbff 54%, #e0f7ed);
     overflow: hidden; overflow: clip;
   }
-  #history.open { display: flex; animation: historyIn .42s ease-out both; }
-  @keyframes historyIn { from { opacity: 0; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
+  #history.open { display: flex; animation: historyIn .25s ease-out both; background-color: #e5dbff; }
+  @keyframes historyIn { from { opacity: 0.6; } to { opacity: 1; } }
   .history-head { flex: none; padding: calc(15px + env(safe-area-inset-top)) 18px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .history-head-tools { display: flex; flex: none; flex-direction: column; gap: 6px; }
   .history-head h1 { font-size: 1.22rem; }
@@ -146,15 +146,15 @@
   .history-cat-lane.particle-dim { background: radial-gradient(ellipse 90% 92% at 50% 50%, rgba(45,30,80,.38), rgba(30,20,60,.22) 62%, rgba(20,15,40,.10)); }
   /* Keep the running cat outside the horizontal scroll area; allow the return jump above the lane. */
   .history-cat-lane { overflow-x: clip; overflow-y: visible; }
-  .history-chest { position: absolute; right: 8px; top: 4px; z-index: 2; width: 70px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 3px solid #e9b853; border-radius: 10px 10px 14px 14px; background: linear-gradient(180deg, #ff8fa3, #d84a58); box-shadow: 0 6px 14px #71558c55, 0 0 14px #ffe790aa; color: #ffe790; font-weight: 900; pointer-events: none; }
+  .history-chest { position: absolute; right: 8px; top: 4px; z-index: 2; width: 70px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 3px solid #e9b853; border-radius: 10px 10px 14px 14px; background: linear-gradient(180deg, #ff8fa3, #d84a58); box-shadow: 0 6px 14px #71558c55, 0 0 14px #ffe790aa; color: #ffe790; font-weight: 900; pointer-events: none; overflow: hidden; } .history-chest::before { content: ''; position: absolute; left: 50%; top: 58%; width: var(--ellipse-w, 0px); height: var(--ellipse-h, 0px); transform: translate(-50%, -50%); background: radial-gradient(ellipse, #1a0f2e 0, #000 75%); border-radius: 50%; box-shadow: inset 0 0 10px #000; opacity: .9; } .history-chest .chest-star, .history-chest .chest-label { position: relative; z-index: 1; }
   .history-chest[hidden] { display: none; }
   .history-chest .chest-star { font-size: 22px; line-height: 1; text-shadow: 0 0 8px #fff6b9; }
   .history-chest .chest-label { font-size: .62rem; color: #fff; letter-spacing: .12em; line-height: 1; }
   .history-chest.glow { animation: chestGlow 1s ease-in-out infinite alternate; }
   @keyframes chestGlow { from { box-shadow: 0 6px 14px #71558c55, 0 0 10px #ffe79088; } to { box-shadow: 0 6px 14px #71558c55, 0 0 24px #ffe790cc; } }
-  #history-close { position: absolute; left: 0; top: 0; width: 96px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+  #history-close { position: absolute; left: 0; top: 0; width: 176px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
   #history-close:focus-visible { outline: 3px solid #8171cc; outline-offset: 2px; }
-  #history-close canvas { display: block; width: 88px; height: 65px; pointer-events: none; }
+  #history-close canvas { display: block; width: 176px; height: 65px; pointer-events: none; }
   #history-close .return-label { color: #756b91; opacity: .6; font-size: .7rem; font-weight: 800; line-height: 1; letter-spacing: .08em; }
   #history-close .cat-fallback { display: none; font-size: 2.4rem; height: 65px; line-height: 65px; }
   #history-close.fallback canvas { display: none; }
@@ -358,7 +358,7 @@
   #scrim { position: fixed; inset: 0; z-index: 8; display: none; }
   #scrim.on { display: block; }
   .sheet {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; transform: translateY(105%); transition: transform .32s var(--e-spring);
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; transform: translateY(105%); transition: transform .20s var(--e-spring);
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; max-width: 520px; margin: 0 auto;
     background: #fff; border: 2px solid var(--glass-b); border-bottom: 0; box-shadow: 0 -10px 30px rgba(120,90,160,.2);
     -webkit-backdrop-filter: none; backdrop-filter: none;
@@ -971,7 +971,7 @@ function makeEnv() {
   const t = pm.fromScene(es, 0.03).texture; pm.dispose(); return t;
 }
 scene.environment = makeEnv();
-scene.add(new THREE.HemisphereLight(0xffffff, 0xffd6e8, 0.75));
+scene.add(new THREE.HemisphereLight(0xffffff, 0xbcc4ed, 0.75));
 const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(3, 7, 4); scene.add(sun);
 
 // ---- 床・影・足 ----
@@ -1622,8 +1622,7 @@ const _p = new V3();
 function updBubble() {
   const now = performance.now(), txt = now < bubbleUntil ? bubbleTxt : (C.sleep > 0.8 && flows === 0 ? 'z z z' : '');
   if (!txt) { bubbleEl.classList.remove('on'); return; }
-  _p.copy(catHeadPos); _p.y += 0.55; _p.project(camera);
-  bubbleEl.textContent = txt; const bubbleLeftRaw = ((_p.x + 1) / 2 * cv.clientWidth), bubbleW = bubbleEl.offsetWidth || 160, bubbleLeft = Math.min(Math.max(8, bubbleLeftRaw), Math.max(8, cv.clientWidth - bubbleW - 8)); bubbleEl.style.left = bubbleLeft + 'px'; bubbleEl.style.top = ((1 - _p.y) / 2 * cv.clientHeight) + 'px'; bubbleEl.classList.add('on');
+  bubbleEl.textContent = txt; const bubbleW = bubbleEl.offsetWidth || 160, bubbleLeft = Math.min(Math.max(8, cv.clientWidth / 2 - bubbleW / 2), Math.max(8, cv.clientWidth - bubbleW - 8)); bubbleEl.style.left = bubbleLeft + 'px'; bubbleEl.style.top = (cv.clientHeight * 0.28) + 'px'; bubbleEl.classList.add('on');
 }
 
 // ---- 演出の時計・待ち ----
@@ -2267,9 +2266,9 @@ function initHistoryCatStage() {
   const button = $('history-close'), canvas = $('history-cat-canvas'), lane = button.parentElement;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(88, 65, false);
+  renderer.setSize(176, 65, false);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 88 / 65, .1, 10);
+  const camera = new THREE.PerspectiveCamera(36, 176 / 65, .1, 10);
   camera.position.set(0, .48, 1.65); camera.lookAt(0, .43, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xbcc4ed, 2));
   const light = new THREE.DirectionalLight(0xffffff, 1.8); light.position.set(-2, 4, 5); scene.add(light);
@@ -2289,9 +2288,9 @@ function initHistoryCatStage() {
   const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
   carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
   const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const grad = g.createRadialGradient(16, 16, 1, 16, 16, 15); grad.addColorStop(0, 'rgba(255,240,170,1)'); grad.addColorStop(.35, 'rgba(255,220,90,.95)'); grad.addColorStop(.70, 'rgba(255,205,20,.55)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-  const behindPool = Array.from({ length: 192 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
+  const behindPool = Array.from({ length: 384 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
   let behindLast = 0, behindAcc = 0, behindDir = -1;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .006) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (0.70 + Math.random() * 0.60); q.vy = (Math.random() - .5) * .40; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.20 - Math.random() * .60 : .20 + Math.random() * .60; q.sprite.position.set(bx, .15 + Math.random() * .30, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .003) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (0.70 + Math.random() * 0.60); q.vy = (Math.random() - .5) * .40; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.20 - Math.random() * 1.20 : .20 + Math.random() * 1.20; q.sprite.position.set(bx, .15 + Math.random() * .30, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
   function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .25 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; const behindS = Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u)); q.sprite.scale.setScalar(behindS); q.sprite.material.rotation = 0; q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
@@ -2316,7 +2315,10 @@ function initHistoryCatStage() {
     if (delivering) {
       behindDir = -1; lane.classList.add('particle-dim');
       const run = Math.min(1, (ts - delivering.started) / delivering.duration);
-      currentX = delivering.from + (delivering.end - delivering.from) * run;
+      const chestEl = $('history-chest');
+      let ellipse = 0;
+      if (run < 0.50) { const p = run / 0.50; currentX = delivering.from + (delivering.end - delivering.from) * (p * 0.82); cat.root.scale.setScalar(1); cat.root.position.y = 0; button.style.opacity = ''; ellipse = 0; } else if (run < 0.65) { const open = (run - 0.50) / 0.15; const p = 0.82 + open * 0.10; currentX = delivering.from + (delivering.end - delivering.from) * p; cat.root.scale.setScalar(1); cat.root.position.y = 0; button.style.opacity = ''; ellipse = open; } else if (run < 0.80) { const p = 0.92 + (run - 0.65) / 0.15 * 0.08; currentX = delivering.from + (delivering.end - delivering.from) * p; cat.root.scale.setScalar(1); cat.root.position.y = 0; button.style.opacity = ''; ellipse = 1; } else if (run < 0.85) { const overlap = (run - 0.80) / 0.05; currentX = delivering.end + overlap * 12; cat.root.scale.setScalar(Math.max(0, 1 - overlap)); cat.root.position.y = overlap * 0.25; button.style.opacity = String(Math.max(0, 1 - overlap)); ellipse = 1; } else { const close = (run - 0.85) / 0.15; currentX = delivering.end + 12; cat.root.scale.setScalar(0); cat.root.position.y = 0.25; button.style.opacity = '0'; ellipse = Math.max(0, 1 - close); }
+      if (chestEl) { chestEl.style.setProperty('--ellipse-w', (ellipse * 44).toFixed(1) + 'px'); chestEl.style.setProperty('--ellipse-h', (ellipse * 32).toFixed(1) + 'px'); chestEl.style.transform = ellipse > 0 ? 'scale(' + (1 + 0.06 * ellipse).toFixed(3) + ')' : ''; }
       button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
       cat.root.rotation.y = delivering.yaw + (Math.PI / 2 - delivering.yaw) * Math.min(1, run * 6);
       cat.body.position.y = Math.abs(Math.sin(t * 11)) * .045;
@@ -2328,13 +2330,13 @@ function initHistoryCatStage() {
       spawnBehind(behindDt);
       if (delivering.onProgress) delivering.onProgress(run);
       renderer.render(scene, camera);
-      if (run >= 1) { lane.classList.remove('particle-dim'); const resolve = delivering.resolve; delivering = null; resolve(true); return; }
+      if (run >= 1) { lane.classList.remove('particle-dim'); cat.root.scale.setScalar(1); cat.root.position.y = 0; button.style.opacity = ''; const chestEl2 = $('history-chest'); if (chestEl2) { chestEl2.style.setProperty('--ellipse-w', '0px'); chestEl2.style.setProperty('--ellipse-h', '0px'); chestEl2.style.transform = ''; } const resolve = delivering.resolve; delivering = null; resolve(true); return; }
       frameId = requestAnimationFrame(draw); return;
     }
     if (returning) {
       const elapsed = (ts - returning.started) / 1000;
-      const hop = Math.min(1, elapsed / .55);
-      const run = Math.max(0, Math.min(1, (elapsed - .55) / returning.travel));
+      const hop = Math.min(1, elapsed / .28);
+      const run = Math.max(0, Math.min(1, (elapsed - .28) / returning.travel));
       // 先に高さ34px（旧17pxの2倍）跳び、着地して左を向いてから端まで歩く。
       currentX = returning.from + (returning.end - returning.from) * run;
       button.style.transform = 'translate(' + currentX.toFixed(1) + 'px, ' + (-34 * Math.sin(Math.PI * hop)).toFixed(1) + 'px)';
@@ -2370,7 +2372,7 @@ function initHistoryCatStage() {
     if (historyEl.classList.contains('open') && !document.hidden && !frameId) frameId = requestAnimationFrame(draw);
   });
   return {
-    start() { if (!frameId) frameId = requestAnimationFrame(draw); },
+    start() { currentX = 7; button.style.transform = 'translateX(7px)'; button.style.opacity = ''; cat.root.visible = true; cat.root.scale.setScalar(1); cat.root.position.y = 0; cat.root.rotation.y = 0; cat.body.position.y = 0; cat.body.rotation.z = 0; wallet.rotation.z = 0; for (const q of behindPool) { q.life = 0; q.sprite.visible = false; q.sprite.material.opacity = 0; } behindLast = 0; behindAcc = 0; returning = null; delivering = null; approaching = null; const chestElS = $('history-chest'); if (chestElS) { chestElS.style.setProperty('--ellipse-w', '0px'); chestElS.style.setProperty('--ellipse-h', '0px'); chestElS.style.transform = ''; } renderer.clear(); if (!frameId) frameId = requestAnimationFrame(draw); },
     meetDeliveryStart() {
       button.blur(); historyEl.scrollLeft = 0;
       return new Promise(resolve => {
@@ -2380,7 +2382,7 @@ function initHistoryCatStage() {
     },
     returnHome(done) {
       const end = -lane.getBoundingClientRect().left - button.offsetWidth / 2;
-      returning = { started: performance.now(), from: currentX, end, travel: Math.max(.5, (currentX - end) / 340), yaw: cat.root.rotation.y, done };
+      returning = { started: performance.now(), from: currentX, end, travel: Math.max(.25, (currentX - end) / 450), yaw: cat.root.rotation.y, done };
       if (!frameId) frameId = requestAnimationFrame(draw);
     },
     receiveStar() {
@@ -2391,7 +2393,7 @@ function initHistoryCatStage() {
       button.blur(); historyEl.scrollLeft = 0;
       wallet.visible = false; carriedStar.visible = true;
       return new Promise(resolve => {
-        const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth - 8;
+        const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth / 2 - 43;
         delivering = { started: performance.now(), from: currentX, end, duration: Math.max(900, (end - currentX) / .28), yaw: cat.root.rotation.y, resolve, onProgress, burstDone: false };
         if (!frameId) frameId = requestAnimationFrame(draw);
       });
@@ -2401,7 +2403,13 @@ function initHistoryCatStage() {
       if (frameId) cancelAnimationFrame(frameId); frameId = 0; returning = null;
       if (approaching) { approaching.resolve(false); approaching = null; }
       if (delivering) { delivering.resolve(false); delivering = null; }
+      for (const q of behindPool) { q.life = 0; q.sprite.visible = false; q.sprite.material.opacity = 0; }
+      behindLast = 0; behindAcc = 0;
+      currentX = 7; button.style.transform = 'translateX(7px)'; button.style.opacity = '';
+      cat.root.visible = false; cat.root.scale.setScalar(1); cat.root.position.y = 0; cat.root.rotation.y = 0;
+      const chestElP = $('history-chest'); if (chestElP) { chestElP.style.setProperty('--ellipse-w', '0px'); chestElP.style.setProperty('--ellipse-h', '0px'); chestElP.style.transform = ''; }
       wallet.visible = true; carriedStar.visible = false;
+      renderer.clear();
     }
   };
 }
@@ -2829,28 +2837,29 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const tokenGeo = makeRewardStarGeometry(); tokenGeo.computeBoundingBox(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
   const pileScale = Math.min(1, Math.cbrt(24 / Math.max(24, oldValues.length + newValues.length)));
-  const rewardStarScale = .82 * 1.3 * pileScale;
+  const rewardStarScale = .95 * 1.3 * pileScale;
   const starBottom = -tokenGeo.boundingBox.min.y * rewardStarScale;
   const stackPitch = (tokenGeo.boundingBox.max.y - tokenGeo.boundingBox.min.y) * rewardStarScale + .035;
   const starTilt = i => i % 2 ? .065 : -.065;
   // 星の正面を立て、まず上へ4段積んでから奥の列へ移る。
   const columns = Math.max(2, Math.floor(2 / pileScale)), rows = Math.max(3, Math.floor(3 / pileScale));
   const count = oldValues.length + newValues.length;
-  const layers = Math.max(1, Math.min(4, Math.ceil(count / columns)), Math.ceil(count / (columns * rows)));
+  const layers = Math.max(1, Math.min(5, Math.ceil(count / columns)), Math.ceil(count / (columns * rows)));
   const safePitch = Math.min(stackPitch, 2.2 / Math.max(1, layers));
+  const starJitter = seed => { const x = Math.sin(seed * 127.1) * 43758.5453; return x - Math.floor(x); };
   const slot = i => {
     const column = i % columns, layer = Math.floor(i / columns) % layers, row = Math.floor(i / (columns * layers));
-    return { x: (column - (columns - 1) / 2) * .96 * pileScale,
-      z: .75 - row * .75 * pileScale,
-      y: (-.992 - extraDepth) * 1.5 + starBottom + .03 + layer * safePitch };
+    return { x: (column - (columns - 1) / 2) * .96 * pileScale + (starJitter(i + 1) - .5) * .50,
+      z: .75 - row * .75 * pileScale + (starJitter(i + 7) - .5) * .45,
+      y: (-.992 - extraDepth) * 1.5 + starBottom + .03 + layer * safePitch + (starJitter(i + 13) - .5) * .25 };
   };
   const tokens = [];
   const token = (entry, i) => {
     const mesh = new THREE.Mesh(tokenGeo, tokenMats[i % tokenMats.length]);
-    mesh.scale.setScalar(rewardStarScale); mesh.name = 'reward-star'; scene.add(mesh);
+    mesh.scale.setScalar(rewardStarScale * (0.90 + starJitter(i + 11) * 0.25)); mesh.name = 'reward-star'; scene.add(mesh);
     const result = { mesh, target: slot(i), entry }; tokens.push(result); return result;
   };
-  const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return b; });
+  const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set((starJitter(i + 3) - .5) * .6, .3 + (starJitter(i + 5) - .5) * .8, starTilt(i) + (starJitter(i + 9) - .5) * .4); return b; });
   const fresh = newValues.map((entry, i) => { const b = token(entry, oldValues.length + i); b.mesh.visible = false; return b; });
   const replayOld = animated && !fresh.length && oldStars.length > 0;
   if (replayOld) oldStars.forEach(b => { b.mesh.visible = false; });
@@ -2994,7 +3003,7 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   else { camera.position.set(0, 2.15, 7.1); camera.lookAt(0, .2, 0); }
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd8bcff, 2.1));
   const light = new THREE.DirectionalLight(0xffffff, 2.2); light.position.set(-3, 7, 5); scene.add(light);
-  const fill = new THREE.DirectionalLight(0xa2dfff, 1.2); fill.position.set(4, 3, -2); scene.add(fill);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.8); fill.position.set(4, 3, -2); scene.add(fill);
   const bowlProfile = (bottle ? [[0, -1.26], [.72, -1.25], [1.03, -1.17], [1.09, -.86], [1.09, .52], [.81, .83], [.74, 1.06]] : [[0, -1.22], [.46, -1.16], [.84, -.91], [1.19, -.39], [1.49, .36], [1.63, .68]]).map(p => new THREE.Vector2(p[0], p[1]));
   const bowlGeo = new THREE.LatheGeometry(bowlProfile, 48);
   const bowlMat = new THREE.MeshPhysicalMaterial({ color: tint, transparent: true, opacity: .29, roughness: .12, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
@@ -3441,11 +3450,11 @@ $('history-close').addEventListener('click', () => {
   // 3Dを使えない端末も同じ順序で画面の左端へ帰す。
   const button = $('history-close'), lane = button.parentElement;
   const end = -lane.getBoundingClientRect().left - button.offsetWidth / 2;
-  const travel = Math.max(500, Math.abs(end) / 340 * 1000), total = 550 + travel;
+  const travel = Math.max(250, Math.abs(end) / 450 * 1000), total = 275 + travel;
   historyReturnAnimation = button.animate([
     { transform: 'translate(0, 0)', offset: 0 },
-    { transform: 'translate(0, -34px)', offset: 275 / total },
-    { transform: 'translate(0, 0)', offset: 550 / total },
+    { transform: 'translate(0, -34px)', offset: 137 / total },
+    { transform: 'translate(0, 0)', offset: 275 / total },
     { transform: 'translate(' + end + 'px, 0)', offset: 1 }
   ], { duration: total, easing: 'linear', fill: 'forwards' });
   historyReturnAnimation.finished.then(() => { if (historyEl.classList.contains('returning')) closeHistory(); }).catch(() => {});
