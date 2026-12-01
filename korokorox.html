@@ -282,8 +282,15 @@
   .reward-vessel.fallback canvas { display: none; }
   .reward-fallback { display: none; position: absolute; inset: 44px 22px 18px; padding: 48px 14px 14px; border: 8px ridge #f6cf74; border-radius: 20px 20px 36px 36px; background: linear-gradient(115deg, #a92b40, #d84a58, #a22b40); box-shadow: 0 12px 20px #71558c55; overflow: hidden; }
   .reward-vessel.fallback .reward-fallback { display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 3px; }
+  .reward-vessel.fallback.lid-closed .reward-fallback .reward-ball { opacity: 0; visibility: hidden; }
+  .reward-vessel.fallback.lid-closed .reward-fallback::after { content: 'フタを閉じたよ'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; background: linear-gradient(180deg, #ff8fa3, #d84a58); color: #fff; font-size: .85rem; font-weight: 800; border-radius: 12px; }
   .reward-vessel.compact.fallback .reward-fallback { inset: 14px 30px 13px; padding: 27px 8px 8px; border-width: 5px; }
-  .reward-star-amount { position: absolute; bottom: 5px; left: 12px; right: 12px; min-height: 19px; border-radius: 12px; text-align: center; font-size: .78rem; color: #72538f; background: #fff9e8c9; pointer-events: none; }
+  .reward-star-amount { position: absolute; bottom: 5px; left: 12px; right: 12px; min-height: 19px; border-radius: 12px; text-align: center; font-size: .78rem; color: #72538f; background: #fff9e8c9; pointer-events: none; transition: opacity .3s ease; }
+  .reward-star-amount.hint-fade { opacity: 0; }
+  .reward-star-amount.idle-hint { animation: idleHintPulse 1.6s ease-in-out infinite; background: #fff3b8e8; }
+  @keyframes idleHintPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  .reward-vessel.fallback { animation: lidFallbackGlow 3.8s ease-in-out infinite; }
+  @keyframes lidFallbackGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,223,134,0); } 50% { box-shadow: 0 0 28px 8px rgba(255,223,134,.75); } }
   .reward-star-amount:empty { background: none; }
   .reward-fallback::before { content: '✦'; position: absolute; top: 5px; left: 45%; font-size: 2rem; color: #ffe790; text-shadow: 0 0 12px #fff6b9; }
   .reward-vessel.awaiting-first .reward-fallback::before { opacity: 0; animation: rewardEmblem .3s ease-out 1.65s forwards; }
@@ -2559,12 +2566,20 @@ function shiftMonth(delta) {
 $('month-prev').addEventListener('click', () => shiftMonth(-1));
 $('month-next').addEventListener('click', () => shiftMonth(1));
 const rewardOverlay = $('reward-overlay');
-let rewardMonth = K.todayStr().slice(0, 7), rewardFreshId = null, rewardStage = null, rewardAutoChest = false;
+let rewardMonth = K.todayStr().slice(0, 7), rewardFreshId = null, rewardStage = null, rewardAutoChest = false, rewardHintTimer = null, rewardIdleTimer = null, rewardLidEverTouched = false;
+function setRewardHint(text) { const el = $('reward-star-amount'); if (!el) return; if (rewardHintTimer) { clearTimeout(rewardHintTimer); rewardHintTimer = null; } el.classList.remove('hint-fade'); el.classList.remove('idle-hint'); el.textContent = text || ''; if (!text) return; rewardHintTimer = setTimeout(() => { el.classList.add('hint-fade'); setTimeout(() => { if (el.textContent === text) el.textContent = ''; el.classList.remove('hint-fade'); }, 300); rewardHintTimer = null; }, 2000); }
+function clearRewardHint() { if (rewardHintTimer) { clearTimeout(rewardHintTimer); rewardHintTimer = null; } const el = $('reward-star-amount'); if (el) { el.textContent = ''; el.classList.remove('hint-fade'); el.classList.remove('idle-hint'); } }
+function clearRewardIdleTimer() { if (rewardIdleTimer) { clearTimeout(rewardIdleTimer); rewardIdleTimer = null; } }
+function armRewardIdleHint() { clearRewardIdleTimer(); if (rewardLidEverTouched || rewardOverlay.hidden) return; rewardIdleTimer = setTimeout(() => { rewardIdleTimer = null; if (rewardLidEverTouched || rewardOverlay.hidden) return; const el = $('reward-star-amount'); if (!el) return; if (rewardHintTimer) { clearTimeout(rewardHintTimer); rewardHintTimer = null; } el.classList.remove('hint-fade'); el.classList.add('idle-hint'); el.textContent = 'フタをタップ'; }, 10000); }
+function markRewardLidTouched() { rewardLidEverTouched = true; clearRewardIdleTimer(); const el = $('reward-star-amount'); if (el && el.textContent === 'フタをタップ') { el.textContent = ''; el.classList.remove('idle-hint'); } else if (el) el.classList.remove('idle-hint'); }
+function noteRewardVesselTouch() { if (rewardLidEverTouched) return; armRewardIdleHint(); }
 function closeReward() {
+  clearRewardHint(); clearRewardIdleTimer();
   if (!$('star-shelf-overlay').hidden) closeStarShelf();
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   if (rewardOverlay.hidden) return;
   historyEl.style.visibility = '';
+  rewardOverlay.style.visibility = '';
   rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus({ preventScroll: true });
   if (historyCatStage && historyEl.classList.contains('open')) historyCatStage.start();
 }
@@ -2618,7 +2633,7 @@ function renderReward() {
   const newValues = animateFresh ? rewardUnits(fresh) : [];
   const totalStars = entries.reduce((sum, e) => sum + Math.ceil(e.amount / 1000), 0);
   vessel.classList.toggle('awaiting-first', animateFresh && oldValues.length === 0);
-  $('reward-star-amount').textContent = totalStars > oldValues.length + newValues.length ? '星は新しい' + (oldValues.length + newValues.length) + '個を表示 · 合計は全件分' : '';
+  setRewardHint(totalStars > oldValues.length + newValues.length ? '星は新しい' + (oldValues.length + newValues.length) + '個を表示 · 合計は全件分' : ''); armRewardIdleHint();
   const fallback = $('reward-fallback'); fallback.replaceChildren();
   const totalBalls = oldValues.length + newValues.length, fallbackGrouped = totalBalls > 5;
   for (const [i, entry] of oldValues.concat(newValues).entries()) {
@@ -2630,7 +2645,7 @@ function renderReward() {
     const delayMs = animateFresh ? (i < oldValues.length ? 0 : 820 + (fallbackGrouped ? groupIdx * 450 + withinIdx * 80 : localIdx * 620)) : (fallbackGrouped ? groupIdx * 450 + withinIdx * 80 : i * 620);
     ball.style.setProperty('--reward-delay', delayMs + 'ms');
     ball.textContent = '★'; ball.setAttribute('aria-label', '我慢した ¥' + fmtN(entry.amount));
-    ball.addEventListener('click', () => { $('reward-star-amount').textContent = (entry.name || '我慢した') + ' · ¥' + fmtN(entry.amount); });
+    ball.addEventListener('click', () => { noteRewardVesselTouch(); setRewardHint((entry.name || '我慢した') + ' · ¥' + fmtN(entry.amount)); });
     fallback.appendChild(ball);
   }
   if (motion && totalBalls) {
@@ -2650,7 +2665,7 @@ function renderReward() {
     try { rewardStage = initRewardStage(canvas, oldValues, newValues, motion); }
     catch (error) { console.warn('[koro] ごほうびの宝箱を描けませんでした', error); rewardStage = null; }
   }
-  vessel.classList.toggle('fallback', !rewardStage);
+  vessel.classList.toggle('fallback', !rewardStage); vessel.classList.remove('lid-closed');
   if (fresh) rewardFreshId = null;
 }
 let shelfPage = 0, shelfStages = [];
@@ -2709,9 +2724,11 @@ function setRewardView(view) {
 }
 $('reward-view-money').addEventListener('click', () => setRewardView('money'));
 $('reward-view-chest').addEventListener('click', () => setRewardView('chest'));
-$('reward-open').addEventListener('click', () => { flashFade(); if (historyEl.classList.contains('open')) historyEl.style.visibility = 'hidden'; skipChain = false; rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
+$('reward-open').addEventListener('click', () => { flashFade(); historyEl.style.visibility = ''; rewardOverlay.style.visibility = ''; skipChain = false; rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
 $('reward-close').addEventListener('click', closeReward);
 rewardOverlay.addEventListener('click', e => { if (e.target === rewardOverlay) closeReward(); });
+rewardOverlay.addEventListener('pointerdown', () => { noteRewardVesselTouch(); });
+$('reward-vessel').addEventListener('click', e => { const vessel = $('reward-vessel'); if (!vessel.classList.contains('fallback')) return; if (e.target.closest('.reward-ball')) return; const closed = vessel.classList.toggle('lid-closed'); markRewardLidTouched(); setRewardHint(closed ? 'フタを閉じたよ' : 'フタを開けたよ'); });
 function shiftRewardMonth(delta) {
   const [y, m] = rewardMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1);
   rewardMonth = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'); renderReward();
@@ -2745,7 +2762,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const red = makeMat('#ffc0ce', { transparent: true, opacity: .23, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
   const gold = makeMat('#e9b853', { metalness: .45 }), pawGold = makeMat('#ffe09a', { metalness: .3 });
   const pink = makeMat('#ed9ca9');
-  const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink];
+  const lidRimMat = makeMat('#e9b853', { metalness: .45, emissive: '#ffbe3a', emissiveIntensity: 1.1 });
+  const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink, lidRimMat];
   const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.5); scene.add(chest);
   const cat = stage?.makeHistoryCat?.();
   // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
@@ -2794,6 +2812,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   rimRing(.09);
   const lid = new THREE.Group(); lid.name = 'cat-ear-lid'; lid.position.set(0, .12, -.84);
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
+  let lidClosed = false, lidManual = false, lidAnim = null;
+  function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed, dur: .45 }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
   // 半楕円の曲面を持つ薄いガラスのふた。平板の内張りは置かない。
   const domePositions = [], domeIndices = [], segments = 36;
   for (let side = 0; side < 2; side++) for (let i = 0; i <= segments; i++) {
@@ -2815,17 +2835,21 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   // 曲面に沿う金色の帯で、閉じたときにも丸い輪郭が分かるようにする。
   for (const x of [-1.28, 1.28]) {
     const points = Array.from({ length: 37 }, (_, i) => { const angle = Math.PI * i / 36; return new THREE.Vector3(x, .06 + .59 * Math.sin(angle), .84 + .91 * Math.cos(angle)); });
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, .035, 8, false); ownedGeo.push(geo); lid.add(new THREE.Mesh(geo, gold));
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, .035, 8, false); ownedGeo.push(geo); lid.add(new THREE.Mesh(geo, lidRimMat));
   }
-  for (const z of [-.06, 1.74]) roundedBox(2.73, .075, .075, .025, gold, 0, .05, z, lid);
+  for (const z of [-.06, 1.74]) roundedBox(2.73, .075, .075, .025, lidRimMat, 0, .05, z, lid);
+  const lidEarGroups = [];
   for (const side of [-1, 1]) {
     const ear = new THREE.Shape(); ear.moveTo(-.27, 0); ear.quadraticCurveTo(-.22, .26, -.09, .44); ear.quadraticCurveTo(0, .55, .09, .44); ear.quadraticCurveTo(.22, .26, .27, 0); ear.closePath();
     const geo = new THREE.ExtrudeGeometry(ear, { depth: .13, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 3, curveSegments: 8 }); ownedGeo.push(geo);
-    const outer = new THREE.Mesh(geo, rimRed); outer.rotation.x = Math.PI / 2; outer.position.set(side * .93, .035, 1.65); lid.add(outer);
-    const inner = new THREE.Mesh(geo, pink); inner.rotation.x = Math.PI / 2; inner.scale.set(.65, .68, .2); inner.position.set(side * .93, -.13, 1.71); lid.add(inner);
+    const earGroup = new THREE.Group(); earGroup.position.set(side * .93, .035, 1.65); lid.add(earGroup); lidEarGroups.push(earGroup);
+    const outer = new THREE.Mesh(geo, rimRed); outer.rotation.x = Math.PI / 2; outer.position.set(0, 0, 0); earGroup.add(outer);
+    const inner = new THREE.Mesh(geo, pink); inner.rotation.x = Math.PI / 2; inner.scale.set(.65, .68, .2); inner.position.set(0, -.165, .06); earGroup.add(inner);
     const hingeGeo = new THREE.CylinderGeometry(.09, .09, .31, 16); ownedGeo.push(hingeGeo);
     const hinge = new THREE.Mesh(hingeGeo, gold); hinge.rotation.z = Math.PI / 2; hinge.position.set(side * .93, .14, -.84); chest.add(hinge);
   }
+  const lidSparkleTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,255,230,1)'); grad.addColorStop(.30, 'rgba(255,242,160,.95)'); grad.addColorStop(.60, 'rgba(255,210,0,.55)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const lidSparkle = new THREE.Sprite(new THREE.SpriteMaterial({ map: lidSparkleTex, transparent: true, opacity: .9, depthWrite: false })); lidSparkle.position.set(.93, .78, 1.65); lidSparkle.scale.setScalar(.5); lidSparkle.renderOrder = 6; lid.add(lidSparkle); ownedMat.push(lidSparkle.material);
   oval(gold, 0, -.23, .94, .25, .23, .06);
   oval(pawGold, 0, -.28, 1.002, .108, .084, .028);
   for (const [x, y] of [[-.13, -.16], [-.052, -.095], [.052, -.095], [.13, -.16]]) oval(pawGold, x, y, 1.005, .046, .057, .025);
@@ -2864,14 +2888,17 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const replayOld = animated && !fresh.length && oldStars.length > 0;
   if (replayOld) oldStars.forEach(b => { b.mesh.visible = false; });
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  function hitLid(event) { const rect = canvas.getBoundingClientRect(); pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1); ray.setFromCamera(pointer, camera); return ray.intersectObject(lid, true).length > 0; }
   function selectStar(event) {
+    if (hitLid(event)) { toggleLid(); return; }
     const rect = canvas.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
     ray.setFromCamera(pointer, camera);
     const hit = ray.intersectObjects(tokens.filter(t => t.mesh.visible).map(t => t.mesh), false)[0];
-    if (hit) { const picked = tokens.find(t => t.mesh === hit.object)?.entry; if (picked) $('reward-star-amount').textContent = (picked.name || '我慢した') + ' · ¥' + fmtN(picked.amount); }
+    if (hit) { const picked = tokens.find(t => t.mesh === hit.object)?.entry; if (picked) { noteRewardVesselTouch(); setRewardHint((picked.name || '我慢した') + ' · ¥' + fmtN(picked.amount)); } }
   }
   canvas.addEventListener('pointerdown', selectStar);
+  canvas.addEventListener('pointermove', e => { canvas.style.cursor = hitLid(e) ? 'pointer' : ''; });
   let frame = 0, elapsed = 0, last = 0, ended = false, celebrated = false;
   const replayInterval = .62, freshInterval = .62, entryDelay = .82;
   const freshGrouped = fresh.length > 5, replayGrouped = !fresh.length && oldStars.length > 5;
@@ -2914,7 +2941,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   function loop(ts) {
     frame = 0; if (ended || document.hidden) return;
     elapsed += Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
-    if (fresh.length) lid.rotation.x = openAngle * Math.max(0, Math.min(1, (elapsed - .48) / .55));
+    if (lidAnim) { const p = Math.min(1, (elapsed - lidAnim.start) / lidAnim.dur), e = 1 - Math.pow(1 - p, 3); lid.rotation.x = lidAnim.from + (lidAnim.to - lidAnim.from) * e; if (p >= 1) lidAnim = null; } else if (fresh.length && !lidManual) lid.rotation.x = openAngle * Math.max(0, Math.min(1, (elapsed - .48) / .55));
+    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidEarGroups.forEach(g => { g.rotation.z = earWiggle; }); }
     if (replayOld) oldStars.forEach((b, i) => {
       if (replayGrouped && i >= 20) { b.mesh.visible = true; b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return; }
       const p = Math.max(0, Math.min(1, (elapsed - replayStart(i)) / 1.2));
@@ -3308,6 +3336,7 @@ async function playHistoryRows(rows, session, reactionKind) {
   if (reactionKind) showHistoryReaction(reactionKind, session);
 }
 function showHistory(freshId) {
+  historyEl.style.visibility = '';
   if (!historyEl.classList.contains('open')) { flashFade(); const mainCv = $('cv'); if (mainCv) { mainCv.style.visibility = 'hidden'; setTimeout(() => { mainCv.style.visibility = ''; }, 200); } }
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
   if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
