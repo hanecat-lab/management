@@ -1123,11 +1123,11 @@ function updateRestraintEffect() {
   } else if (effect.phase === 'rim') {
     const rimDur = effect.rimDuration || .95, rimSpan = effect.rimSpan || (PI / 2 + .16);
     const u = Math.min(1, t / rimDur), e = u * u * (3 - 2 * u), angle = -PI / 2 + rimSpan * e;
-    effect.star.position.set(Math.cos(angle) * RIM_R, RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * RIM_R + .46 * (1 - e));
+    effect.star.position.set(Math.cos(angle) * (RIM_R + 0.25), RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * (RIM_R + 0.25) + .46 * (1 - e));
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
     if (_dimEl) _dimEl.style.opacity = '0.28';
-    rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 6, 0.7, 0.35, 0.55); }
-    const starTheta = angle + Math.PI / 2, starCap = effect.big ? 1.45 : 1.60; if (starTheta >= 0 && starTheta <= starCap) C.thetaT = starTheta;
+    rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 12, 0.7, 0.35, 0.55); }
+    const starTheta = angle + Math.PI / 2, starCap = effect.big ? 1.45 : 1.60; if (starTheta >= 0 && starTheta <= starCap) { C.thetaT = Math.max(0, starTheta - 0.35); const gap = starTheta - C.theta; C.spd = gap < 0.45 ? 1.0 : (effect.big ? 2.2 : 3.2); }
   } else if (effect.phase === 'catch') {
     if (_dimEl) _dimEl.style.opacity = '0.15';
     const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
@@ -1553,7 +1553,7 @@ function catUpdate(t, dt, mo) {
   const moveYaw = dth > 0 ? Math.atan2(Math.cos(C.theta), Math.sin(C.theta)) : Math.atan2(-Math.cos(C.theta), -Math.sin(C.theta));
   const ty = (C.faceOverride != null ? C.faceOverride : (mv && mo ? moveYaw : -C.theta)) + whipA * 2.6;
   C.yaw += angDiff(C.yaw, ty) * (mo ? Math.min(1, dt * (C.faceOverride != null ? 12 : 7)) : 1);
-  const x = Math.sin(C.theta) * RIM_R, z = -Math.cos(C.theta) * RIM_R;
+  const catR = (restraintEffect && restraintEffect.phase === 'rim') ? RIM_R - 0.10 : RIM_R; const x = Math.sin(C.theta) * catR, z = -Math.cos(C.theta) * catR;
   // タップ（ボールをちょんと触る）
   let tapA = 0;
   if (C.tap) {
@@ -1623,7 +1623,7 @@ function updBubble() {
   const now = performance.now(), txt = now < bubbleUntil ? bubbleTxt : (C.sleep > 0.8 && flows === 0 ? 'z z z' : '');
   if (!txt) { bubbleEl.classList.remove('on'); return; }
   _p.copy(catHeadPos); _p.y += 0.55; _p.project(camera);
-  bubbleEl.textContent = txt; bubbleEl.style.left = ((_p.x + 1) / 2 * cv.clientWidth) + 'px'; bubbleEl.style.top = ((1 - _p.y) / 2 * cv.clientHeight) + 'px'; bubbleEl.classList.add('on');
+  bubbleEl.textContent = txt; const bubbleLeftRaw = ((_p.x + 1) / 2 * cv.clientWidth), bubbleW = bubbleEl.offsetWidth || 160, bubbleLeft = Math.min(Math.max(8, bubbleLeftRaw), Math.max(8, cv.clientWidth - bubbleW - 8)); bubbleEl.style.left = bubbleLeft + 'px'; bubbleEl.style.top = ((1 - _p.y) / 2 * cv.clientHeight) + 'px'; bubbleEl.classList.add('on');
 }
 
 // ---- 演出の時計・待ち ----
@@ -2289,10 +2289,10 @@ function initHistoryCatStage() {
   const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
   carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
   const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const grad = g.createRadialGradient(16, 16, 1, 16, 16, 15); grad.addColorStop(0, 'rgba(255,240,170,1)'); grad.addColorStop(.35, 'rgba(255,220,90,.95)'); grad.addColorStop(.70, 'rgba(255,205,20,.55)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
-  const behindPool = Array.from({ length: 96 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
+  const behindPool = Array.from({ length: 192 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
   let behindLast = 0, behindAcc = 0, behindDir = -1;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .012) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .28 + Math.random() * .17; q.life = q.max; q.vx = behindDir * (1.4 + Math.random() * 1.2); q.vy = (Math.random() - .5) * .80; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.30 - Math.random() * .40 : .30 + Math.random() * .40; q.sprite.position.set(bx, .05 + Math.random() * .55, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
-  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .50 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u))); q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .012) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (1.4 + Math.random() * 1.2); q.vy = (Math.random() - .5) * .80; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.30 - Math.random() * 1.10 : .30 + Math.random() * 1.10; q.sprite.position.set(bx, .05 + Math.random() * .55, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .25 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u))); q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
@@ -2556,6 +2556,7 @@ function closeReward() {
   if (!$('star-shelf-overlay').hidden) closeStarShelf();
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   if (rewardOverlay.hidden) return;
+  historyEl.style.visibility = '';
   rewardOverlay.hidden = true; rewardOverlay.classList.remove('auto-delivery'); rewardFreshId = null; rewardAutoChest = false; $('reward-open').focus({ preventScroll: true });
   if (historyCatStage && historyEl.classList.contains('open')) historyCatStage.start();
 }
@@ -2700,7 +2701,7 @@ function setRewardView(view) {
 }
 $('reward-view-money').addEventListener('click', () => setRewardView('money'));
 $('reward-view-chest').addEventListener('click', () => setRewardView('chest'));
-$('reward-open').addEventListener('click', () => { flashFade(); skipChain = false; rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
+$('reward-open').addEventListener('click', () => { flashFade(); if (historyEl.classList.contains('open')) historyEl.style.visibility = 'hidden'; skipChain = false; rewardAutoChest = false; rewardOverlay.classList.remove('auto-delivery'); rewardMonth = K.todayStr().slice(0, 7); rewardOverlay.hidden = false; renderReward(); $('reward-close').focus(); });
 $('reward-close').addEventListener('click', closeReward);
 rewardOverlay.addEventListener('click', e => { if (e.target === rewardOverlay) closeReward(); });
 function shiftRewardMonth(delta) {
@@ -2942,8 +2943,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       const u = active ? age / .52 : 0, joy = active ? Math.sin(Math.PI * u) : 0;
       const hop = active ? Math.sin(u * Math.PI) * .5 : 0;
       const stretch = active ? Math.sin(u * Math.PI * 4) * .1 : 0;
-      const idleCycle = elapsed % 2.0, idleHop = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .25 : 0; const idleSquash = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .08 : 0;
-      cat.root.position.y = rewardCatGround + hop + idleHop;
+      const idleCycle = elapsed % 2.0, idleHop = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .25 : 0; const idleSquash = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .08 : 0; const idleBob = Math.sin(elapsed * 2) * .03;
+      cat.root.position.y = rewardCatGround + hop + idleHop + idleBob;
       cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5), rewardCatScale * (1 + stretch + idleSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5));
       cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : 0;
       cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
@@ -2952,7 +2953,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     }
     if (!fresh.length && oldStars.length && elapsed > lastDrop) { const ti = Math.floor(elapsed / 1.5) % oldStars.length; oldStars.forEach((b, i) => { const s = i === ti ? 1 + .12 * Math.sin((elapsed % 1.5) / 1.5 * Math.PI * 2) : 1; b.mesh.scale.setScalar(rewardStarScale * s); }); }
     const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
-    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const idleEar = (elapsed % 2.0) < .35 ? .10 * Math.sin((elapsed % 2.0) / .35 * Math.PI) : 0; cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12 + idleEar; }
+    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const idleEar = (elapsed % 2.0) < .35 ? .16 * Math.sin((elapsed % 2.0) / .35 * Math.PI) : 0; cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12 + idleEar; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     const afterAge = elapsed - lastDrop, hasAfter = (fresh.length || replayOld) && lastDrop > 0;
     const denseAfter = hasAfter && afterAge >= 0 && afterAge < 10;
@@ -3298,7 +3299,7 @@ async function playHistoryRows(rows, session, reactionKind) {
   if (reactionKind) showHistoryReaction(reactionKind, session);
 }
 function showHistory(freshId) {
-  if (!historyEl.classList.contains('open')) flashFade();
+  if (!historyEl.classList.contains('open')) { flashFade(); const mainCv = $('cv'); if (mainCv) { mainCv.style.visibility = 'hidden'; setTimeout(() => { mainCv.style.visibility = ''; }, 200); } }
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
   if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
   if (historyPlaqueAnimation) { historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null; }
@@ -3476,6 +3477,7 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (
 const scrim = $('scrim'), btns = $('btns');
 let openId = null;
 function openSheet(id) {
+  if (openId === id) return;
   closeSheets(true); openId = id; $(id).classList.add('open'); scrim.classList.add('on'); btns.classList.add('hide'); Snd.unlock();
 }
 function closeSheets(keep) {
@@ -3540,7 +3542,7 @@ $('paw-filter').addEventListener('click', () => { pawOnly = !pawOnly; $('paw-fil
 // 我慢した: 入金・支出に含めず記録だけ増やす
 let resistBuf = '';
 mkPad($('resist-pad'), k => { resistBuf = typeInto(resistBuf, k); $('resist-amt').textContent = fmtN(Number(resistBuf || 0)); });
-$('b-resist').addEventListener('click', () => { if (busy()) return; pendingWish = null; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
+$('b-resist').addEventListener('click', () => { if (busy()) return; const bResistBtn = $('b-resist'); if (bResistBtn.disabled) return; bResistBtn.disabled = true; setTimeout(() => { bResistBtn.disabled = false; }, 300); pendingWish = null; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
 $('resist-ok').addEventListener('click', () => { const X = Number(resistBuf || 0); if (!(X > 0)) return; const name = $('resist-name').value; resistBuf = ''; $('resist-amt').textContent = '0'; closeSheets(); setTimeout(() => recordRestraint(X, name), 180); });
 // 残高を合わせる: 設定内だけに置き、入力値を合計額として扱う
 let cashBuf = '';
