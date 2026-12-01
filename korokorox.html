@@ -1315,11 +1315,16 @@ function updateTodayBalls() {
 }
 function updateTodayLabel() {
   if (!isSpendingMode()) return;
-  const anchor = new V3(FX - 1.55, F_YB + .2, FZ + .6).project(camera);
-  const width = Math.max(116, $('today-chip').offsetWidth || 116), x = (anchor.x + 1) * cv.clientWidth / 2;
+  // Xだけ左側アンカー、Yは小さい容器の穴そのものに合わせる（位置関係は変えない）
+  const anchorX = new V3(FX - 1.55, F_YB, FZ + .6).project(camera);
+  const hole = new V3(FX, F_YB, FZ).project(camera);
+  const width = Math.max(116, $('today-chip').offsetWidth || 116), x = (anchorX.x + 1) * cv.clientWidth / 2;
+  const height = $('today-chip').offsetHeight || 60;
   $('today-chip').style.left = clamp(x - width / 2 - 8, 10, cv.clientWidth - width - 10) + 'px';
-  const maxTop = Math.max(140, Math.min(cv.clientHeight - 146, $('btns').getBoundingClientRect().top - ($('today-chip').offsetHeight || 48) - 14));
-  $('today-chip').style.transform = 'none'; $('today-chip').style.top = clamp((1 - anchor.y) * cv.clientHeight / 2 + 10, 140, maxTop) + 'px';
+  const holeY = (1 - hole.y) * cv.clientHeight / 2;
+  // チップの中心 = 穴の中心。重なってもよいので下ボタン直前まで許す
+  const maxTop = Math.max(140, cv.clientHeight - height - 96);
+  $('today-chip').style.transform = 'none'; $('today-chip').style.top = clamp(holeY - height / 2, 140, maxTop) + 'px';
 }
 
 // ---- 物理: 球どうし + うつわ（球面 + 床 + 縁の円筒）----
@@ -1811,7 +1816,7 @@ function fit() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const th = Math.tan(camera.fov * PI / 360), hw = th * camera.aspect;
   const D = Math.max(2.9 / hw, 5.2 / (2 * th), 16);
-  const shiftY = h > 700 ? -1.12 : -0.35;   // 猫と容器をさらに下げ、上部を空ける
+  const shiftY = h > 700 ? -2.25 : -1.10;   // 猫と容器の位置関係は変えず、全体をさらに下へ
   camera.position.set(0, LOOK_Y + shiftY + D * Math.sin(ELEV), D * Math.cos(ELEV));
   camera.lookAt(0, LOOK_Y + shiftY - 0.15, 0); camera.updateProjectionMatrix();
   dirty = true;
