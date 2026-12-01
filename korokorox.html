@@ -102,17 +102,23 @@
     display: flex; align-items: baseline; gap: 4px; padding: 6px 26px 8px; border-radius: 999px; z-index: 5;
     pointer-events: none; white-space: nowrap;
   }
-  #chip-label { position: fixed; top: calc(68px + env(safe-area-inset-top)); right: 14px; z-index: 5; min-width: 86px; padding: 7px 15px; border: 2px solid #fff8e9; border-radius: 8px; background: linear-gradient(180deg, #fff6e4, #ecddc6); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; pointer-events: none; }
+  #chip-label { position: fixed; top: calc(78px + env(safe-area-inset-top)); right: 14px; z-index: 5; min-width: 86px; padding: 7px 15px; border: 2px solid #fff8e9; border-radius: 8px; background: linear-gradient(180deg, #fff6e4, #ecddc6); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; pointer-events: none; }
   #chip-label::before, #chip-label::after { content: ''; position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #b79bb3; transform: translateY(-50%); }
   #chip-label::before { left: 5px; } #chip-label::after { right: 5px; }
-  #spend-period { position: fixed; top: calc(68px + env(safe-area-inset-top)); left: 14px; z-index: 5; display: flex; align-items: center; gap: 3px; padding: 3px 5px; border-radius: 999px; white-space: nowrap; font-size: .78rem; }
+  #spend-period { position: fixed; top: calc(78px + env(safe-area-inset-top)); left: 14px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; white-space: nowrap; font-size: .78rem; background: linear-gradient(180deg, #fff6c8, #ffd6e8 55%, #d9c8ff); border: 2px solid #fff; box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; }
   #spend-period[hidden], #set-cash[hidden] { display: none; }
-  #spend-period button { width: 26px; height: 28px; border-radius: 50%; background: #ffffffb8; font-size: .78rem; }
+  #spend-period button { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #7a5fb0; color: #4a3a6b; box-shadow: 0 2px 0 #7a5fb055; font-size: .9rem; transition: transform .12s; } 
+  #spend-period button:active { transform: scale(.92); box-shadow: 0 1px 0 #7a5fb055; }
   #spend-period button:disabled { opacity: .35; }
-  #spend-period-label { min-width: 78px; text-align: center; font-size: .7rem; }
-  #today-chip { position: fixed; left: 50%; top: calc(100% - 150px); z-index: 5; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 13px 7px; border-radius: 19px; pointer-events: none; white-space: nowrap; }
+  #spend-period-label { min-width: 92px; text-align: center; font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.05rem; letter-spacing: .02em; color: #4a3a6b; display: flex; align-items: baseline; justify-content: center; gap: 2px; } 
+  #spend-period-label .sp-year { color: #4a3a6b; font-size: 1.0rem; } 
+  #spend-period-label .sp-month { color: #e85d8a; font-size: 1.18rem; } 
+  #spend-period-label.pop { animation: monthPop .28s var(--e-spring); } 
+  @keyframes monthPop { 0% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  #today-chip { position: fixed; left: 14px; top: calc(100% - 150px); z-index: 5; transform: translateX(0); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 13px 7px; border-radius: 19px; border: 2px solid #fff; background: linear-gradient(180deg, #fff6c8, #d9f2ff); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; pointer-events: none; white-space: nowrap; }
   #today-chip[hidden] { display: none; }
-  #today-chip span { font-size: .68rem; color: #5f8599; }
+  #today-chip span { font-size: .68rem; color: #5f8599; } 
+  #today-chip strong { font-size: 1.22rem; }
   #today-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.15rem; line-height: 1.3; color: #478399; }
   #chip .yen { font-size: 1.3rem; color: var(--pink); font-weight: 900; }
   #chip #bal { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 2.5rem; line-height: 1.1; letter-spacing: .02em; color: var(--ink); }
@@ -1309,11 +1315,11 @@ function updateTodayBalls() {
 }
 function updateTodayLabel() {
   if (!isSpendingMode()) return;
-  const anchor = new V3(FX, F_YB - .08, FZ + .6).project(camera);
+  const anchor = new V3(FX - 1.55, F_YB + .2, FZ + .6).project(camera);
   const width = Math.max(116, $('today-chip').offsetWidth || 116), x = (anchor.x + 1) * cv.clientWidth / 2;
-  $('today-chip').style.left = clamp(x, width / 2 + 10, cv.clientWidth - width / 2 - 10) + 'px';
+  $('today-chip').style.left = clamp(x - width / 2 - 8, 10, cv.clientWidth - width - 10) + 'px';
   const maxTop = Math.max(140, Math.min(cv.clientHeight - 146, $('btns').getBoundingClientRect().top - ($('today-chip').offsetHeight || 48) - 14));
-  $('today-chip').style.top = clamp((1 - anchor.y) * cv.clientHeight / 2 + 10, 140, maxTop) + 'px';
+  $('today-chip').style.transform = 'none'; $('today-chip').style.top = clamp((1 - anchor.y) * cv.clientHeight / 2 + 10, 140, maxTop) + 'px';
 }
 
 // ---- 物理: 球どうし + うつわ（球面 + 床 + 縁の円筒）----
@@ -1805,7 +1811,7 @@ function fit() {
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const th = Math.tan(camera.fov * PI / 360), hw = th * camera.aspect;
   const D = Math.max(2.9 / hw, 5.2 / (2 * th), 16);
-  const shiftY = h > 700 ? -.75 : 0;   // 猫と容器を下げ、上段の金額・左右の札と離す
+  const shiftY = h > 700 ? -1.12 : -0.35;   // 猫と容器をさらに下げ、上部を空ける
   camera.position.set(0, LOOK_Y + shiftY + D * Math.sin(ELEV), D * Math.cos(ELEV));
   camera.lookAt(0, LOOK_Y + shiftY - 0.15, 0); camera.updateProjectionMatrix();
   dirty = true;
@@ -3751,7 +3757,7 @@ function refreshModeUI(rebuild = true) {
   $('chip-label').textContent = spending ? '使った分' : '残高';
   $('spend-period').hidden = !spending; refreshTodayDisplay();
   const [year, month] = displayMonth.split('-');
-  $('spend-period-label').textContent = year + '年' + Number(month) + '月';
+  $('spend-period-label').innerHTML = '<span class="sp-year">' + year + '年</span><span class="sp-month">' + Number(month) + '月</span>';
   $('spend-next').disabled = displayMonth >= K.todayStr().slice(0, 7);
   $('b-in').textContent = spending ? '月別ジャンル' : '入れる';
   $('set-cash').hidden = spending;
@@ -3782,7 +3788,7 @@ function shiftDisplayMonth(delta) {
   if (busy() || !isSpendingMode()) return;
   const [y, m] = displayMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1), next = K.todayStr(date).slice(0, 7);
   if (next > K.todayStr().slice(0, 7)) return;
-  displayMonth = next; refreshModeUI();
+  displayMonth = next; refreshModeUI(); const _lbl = $('spend-period-label'); _lbl.classList.remove('pop'); void _lbl.offsetWidth; _lbl.classList.add('pop');
 }
 $('spend-prev').addEventListener('click', () => shiftDisplayMonth(-1));
 $('spend-next').addEventListener('click', () => shiftDisplayMonth(1));
