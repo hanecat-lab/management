@@ -492,7 +492,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed42・札なし</div>
+<div id="ver-badge">fixed43・蓋連動1・3・4・5</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -614,9 +614,8 @@
   <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
   <button id="backup-load" class="sheet-action" type="button">記録を復元する</button>
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
-  <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。ジャンルとアプリ設定は残ります。</p>
+  <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。<br>ジャンルとアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
-  <div class="foot">ころころ財布 v2 · 今日の容器・回転速度調整版54</div>
 </section>
 
 <section id="sh-cats" class="sheet">
@@ -2848,8 +2847,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   rimRing(.09);
   const lid = new THREE.Group(); lid.name = 'cat-ear-lid'; lid.position.set(0, .12, -.84);
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
-  let lidClosed = false, lidManual = false, lidAnim = null;
-  function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed, dur: .45 }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
+  let lidClosed = !!(animated && newValues.length), lidManual = false, lidAnim = null;
+  // 蓋連動 1・3・4・5：猫の1.2秒演出。startはタップ時刻。蓋は0.15秒遅らせて猫の先読みを見せる。自動で開く場合も0.33秒(0.48-0.15)から先読みする。
+  let lidCatAnim = (animated && newValues.length) ? { kind: 'open', start: .33 } : null;
+  let lidSyncEar = 0;
+  function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed + .15, dur: .45 }; lidCatAnim = { kind: lidClosed ? 'close' : 'open', start: elapsed }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
   // フタは不透明な裏地 + 不透明な表で2重にする。我慢した→宝箱ではフタが閉じた状態から開くため、透明1枚だけだと裏側・斜めから見た時に背景が透けて一体化して見えた。裏地があるので角度・流れによらずピンクが残る。
   const domePositions = [], domeIndices = [], segments = 36;
   for (let side = 0; side < 2; side++) for (let i = 0; i <= segments; i++) {
@@ -2984,8 +2986,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   function loop(ts) {
     frame = 0; if (ended || document.hidden) return;
     elapsed += Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
-    if (lidAnim) { const p = Math.min(1, (elapsed - lidAnim.start) / lidAnim.dur), e = 1 - Math.pow(1 - p, 3); lid.rotation.x = lidAnim.from + (lidAnim.to - lidAnim.from) * e; if (p >= 1) lidAnim = null; } else if (fresh.length && !lidManual) lid.rotation.x = openAngle * Math.max(0, Math.min(1, (elapsed - .48) / .55));
-    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidEarGroups.forEach(g => { g.rotation.z = earWiggle; }); }
+    if (lidAnim) { const p = Math.max(0, Math.min(1, (elapsed - lidAnim.start) / lidAnim.dur)), e = 1 - Math.pow(1 - p, 3); lid.rotation.x = lidAnim.from + (lidAnim.to - lidAnim.from) * e; if (p >= 1) lidAnim = null; } else if (fresh.length && !lidManual) { const ap = Math.max(0, Math.min(1, (elapsed - .48) / .55)); lid.rotation.x = openAngle * ap; if (ap >= 1 && lidClosed) lidClosed = false; }
+    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidSyncEar = 0; if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la >= 0 && la <= 1.2) { if (lidCatAnim.kind === 'open') { if (la < .6) lidSyncEar = Math.sin(la / .6 * Math.PI) * .12; } else { if (la < .15) lidSyncEar = -.04 * (la / .15); else if (la < .6) lidSyncEar = -.10 * (la - .15) / .45; else { const u = (la - .6) / .6; lidSyncEar = Math.sin(u * Math.PI * 4) * .14 * (1 - u * .4); } } } } lidEarGroups.forEach(g => { g.rotation.z = earWiggle + lidSyncEar; }); }
     if (replayOld) oldStars.forEach((b, i) => {
       if (replayGrouped && i >= 20) { b.mesh.visible = true; b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return; }
       const p = Math.max(0, Math.min(1, (elapsed - replayStart(i)) / 1.2));
@@ -3047,21 +3049,28 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
         idleBodyZ = Math.sin(patT * 2.6) * .04;
         idleTailAmp = .20; idleBob = Math.sin(patT * 3) * .02; idleEar = 0;
       }
-      cat.root.position.y = rewardCatGround + hop + idleHop + idleBob;
+      // 蓋連動 4：開いている間はのぞきモード、閉じている間は番猫モード
+      if (lidClosed) { idleHeadY *= .6; idleTailAmp *= .7; idleBob *= .7; idleEar += .04; } else { idleHeadY += -.12; idleHeadX += .08; idleTailAmp *= .85; idleHeadZ += .04; }
+      // 蓋連動 1・3：先読み0.15→連動0.45→余韻0.6で合計1.2秒。既存の4パターンに上乗せし、終わったら元の待機に戻る
+      let lidHeadY = 0, lidHeadX = 0, lidLeanX = 0, lidBob = 0, lidSquash = 0, lidArmX = 0, lidEar = 0, lidTailDamp = 0;
+      if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la > 1.2) lidCatAnim = null; else if (la >= 0) { if (lidCatAnim.kind === 'open') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45), after = la < .6 ? 0 : (la - .6) / .6; lidHeadY = -.38 * (.4 * ant + .6 * link) * (1 - .5 * after); lidHeadX = .28 * link * (1 - .4 * after); lidLeanX = -.18 * link * (1 - .3 * after); lidBob = Math.sin(after * Math.PI) * .06; lidArmX = -.45 * link * (1 - .4 * after); lidEar = .12 * (.5 * ant + link) * (1 - .3 * after); lidTailDamp = .6 * link; } else { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45), after = la < .6 ? 0 : (la - .6) / .6; lidHeadY = -.22 * (.5 * ant + .5 * link) * (1 - .6 * after); lidHeadX = .18 * link * (1 - .5 * after); lidLeanX = -.08 * link * (1 - .5 * after); lidSquash = .06 * link * (1 - .5 * after); lidEar = -.10 * link * (1 - .5 * after); lidTailDamp = .5 * link; } } }
+      cat.root.position.y = rewardCatGround + hop + idleHop + idleBob + lidBob;
+      cat.root.position.x = 3.02 + lidLeanX;
       cat.root.rotation.y = -.36 + idleYaw;
-      cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5), rewardCatScale * (1 + stretch + idleSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5));
+      cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5 - lidSquash * .5), rewardCatScale * (1 + stretch + idleSquash + lidSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5 - lidSquash * .5));
       cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : idleBodyZ;
-      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy + idleArmX; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
-      cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : idleHeadY;
-      cat.head.rotation.x = idleHeadX;
+      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy + idleArmX + lidArmX; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
+      cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : idleHeadY + lidHeadY;
+      cat.head.rotation.x = idleHeadX + lidHeadX;
       cat.head.rotation.z = idleHeadZ;
-      // 報酬猫の耳：従来は未制御で静止していたためパターン連動で動かす
+      // 報酬猫の耳：従来は未制御で静止していたためパターン連動で動かす + 蓋連動 5：蓋の耳と同期する分を足す
       cat.ears.forEach((e, i) => {
         const sx = i ? 1 : -1; let earZ = sx * idleEar, earX = idleEar * .6;
         if (pat === 3) { const alt = Math.floor(patT / .7) % 2; if (i === alt) { const a = Math.sin((patT % .7) / .7 * Math.PI) * .30; earZ = sx * a; earX = a * .6; } else { earZ = 0; earX = 0; } }
+        earZ += sx * (lidEar + lidSyncEar); earX += (lidEar + lidSyncEar) * .6;
         e.rotation.z = -sx * .32 + earZ; e.rotation.x = earX;
       });
-      cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy + Math.sin(elapsed * 3 - i * .6) * idleTailAmp; });
+      cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy + Math.sin(elapsed * 3 - i * .6) * idleTailAmp * (1 - lidTailDamp); });
       cat.head.userData.rewardHeadZ = idleHeadZ;
     }
     if (!fresh.length && oldStars.length && elapsed > lastDrop) { const ti = Math.floor(elapsed / 1.5) % oldStars.length; oldStars.forEach((b, i) => { const s = i === ti ? 1 + .12 * Math.sin((elapsed % 1.5) / 1.5 * Math.PI * 2) : 1; b.mesh.scale.setScalar(rewardStarScale * s); }); }
@@ -3971,7 +3980,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed42-no-receipt'; console.log('[koro] fixed42 no-receipt collectSpend');
+window.__KORO_VER = 'fixed43-lid-link-1345'; console.log('[koro] fixed43 lid-link 1-3-4-5');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
