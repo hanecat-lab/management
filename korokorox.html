@@ -475,6 +475,8 @@
     position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; line-height: 1.8;
   }
   #fallback div { padding: 22px 26px; border-radius: 26px; font-size: 1rem; }
+
+  #ver-badge { position: fixed; right: 8px; bottom: 2px; z-index: 100; font: 10px/1.4 ui-monospace, Menlo, monospace; color: #8a7fa3; background: rgba(255,255,255,.65); padding: 2px 6px; border-radius: 999px; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -490,6 +492,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
+<div id="ver-badge">fixed42・札なし</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -1940,23 +1943,15 @@ async function collectSpend(vals, label, amount, arrived, gasMode = false) {
     C.flick = true; C.thetaT = 0; C.spd = 2.4;
     await waitUntil(() => Math.abs(C.theta) < .03, .7);
     if (skipReq) return;
-    const map = canvasTex(512, 192, (g, w, h) => {
-      g.fillStyle = '#fffdf5'; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 28); g.fill();
-      g.strokeStyle = '#8cd9bd'; g.lineWidth = 9; g.stroke();
-      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#65557e';
-      g.font = 'bold 38px sans-serif'; g.fillText(String(label).slice(0, 12), w / 2, 63, w - 42);
-      g.font = 'bold 52px sans-serif'; g.fillText('¥' + fmtN(amount), w / 2, 128, w - 42);
-    });
-    receipt = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }));
-    receipt.scale.set(1.55, .58, 1); receipt.position.set(cat.root.position.x, RIM_H + .77, cat.root.position.z + .48); receipt.renderOrder = 7; scene.add(receipt);
+    // fixed42: 札は出さずセリフのみ：食 ¥200 のようなレシートSpriteを作らない（この関数では receipt を scene.add しない）
     bubble('使った分を記録するにゃ', 1.5); Snd.blip();
     await wait(.25);
     if (skipReq) return;
     await prepareCatTrick(gasMode); if (trick !== 'tail') catSwat(0, .3); await wait(.18);
     if (skipReq) return;
-    receipt.visible = false; Snd.peshi();
+    Snd.peshi();
     startTodaySwirl(amount);
-    burst(receipt.position.x, receipt.position.y, receipt.position.z, '#b9efd9', 9, 1.4);
+    burst(cat.root.position.x, RIM_H + .77, cat.root.position.z + .48, '#b9efd9', 9, 1.4);
     // 既存の山は残し、追加分だけが猫の手元からうつわへ飛び込む。
     wakeAll();
     const batch = Math.max(1, Math.ceil(vals.length / 14)), groups = Math.ceil(vals.length / batch);
@@ -3976,6 +3971,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
+window.__KORO_VER = 'fixed42-no-receipt'; console.log('[koro] fixed42 no-receipt collectSpend');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
