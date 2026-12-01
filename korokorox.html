@@ -492,7 +492,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed43・蓋連動1・3・4・5</div>
+<div id="ver-badge">fixed44・蓋ゆっくり戻り</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -2848,7 +2848,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const lid = new THREE.Group(); lid.name = 'cat-ear-lid'; lid.position.set(0, .12, -.84);
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
   let lidClosed = !!(animated && newValues.length), lidManual = false, lidAnim = null;
-  // 蓋連動 1・3・4・5：猫の1.2秒演出。startはタップ時刻。蓋は0.15秒遅らせて猫の先読みを見せる。自動で開く場合も0.33秒(0.48-0.15)から先読みする。
+  // 蓋連動 1・3・4・5：猫の2.0秒演出。startはタップ時刻。蓋は0.15秒遅らせて猫の先読みを見せる。自動で開く場合も0.33秒(0.48-0.15)から先読みする。戻りは1.4秒かけてゆっくり0へ。
   let lidCatAnim = (animated && newValues.length) ? { kind: 'open', start: .33 } : null;
   let lidSyncEar = 0;
   function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed + .15, dur: .45 }; lidCatAnim = { kind: lidClosed ? 'close' : 'open', start: elapsed }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
@@ -2987,7 +2987,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     frame = 0; if (ended || document.hidden) return;
     elapsed += Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
     if (lidAnim) { const p = Math.max(0, Math.min(1, (elapsed - lidAnim.start) / lidAnim.dur)), e = 1 - Math.pow(1 - p, 3); lid.rotation.x = lidAnim.from + (lidAnim.to - lidAnim.from) * e; if (p >= 1) lidAnim = null; } else if (fresh.length && !lidManual) { const ap = Math.max(0, Math.min(1, (elapsed - .48) / .55)); lid.rotation.x = openAngle * ap; if (ap >= 1 && lidClosed) lidClosed = false; }
-    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidSyncEar = 0; if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la >= 0 && la <= 1.2) { if (lidCatAnim.kind === 'open') { if (la < .6) lidSyncEar = Math.sin(la / .6 * Math.PI) * .12; } else { if (la < .15) lidSyncEar = -.04 * (la / .15); else if (la < .6) lidSyncEar = -.10 * (la - .15) / .45; else { const u = (la - .6) / .6; lidSyncEar = Math.sin(u * Math.PI * 4) * .14 * (1 - u * .4); } } } } lidEarGroups.forEach(g => { g.rotation.z = earWiggle + lidSyncEar; }); }
+    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidSyncEar = 0; if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la >= 0 && la <= 2.0) { if (lidCatAnim.kind === 'open') { if (la < .6) lidSyncEar = Math.sin(la / .6 * Math.PI) * .12; } else { if (la < .15) lidSyncEar = -.04 * (la / .15); else if (la < .6) lidSyncEar = -.10 * (la - .15) / .45; else { const u = (la - .6) / .6; lidSyncEar = Math.sin(u * Math.PI * 4) * .14 * (1 - u * .4); } } } } lidEarGroups.forEach(g => { g.rotation.z = earWiggle + lidSyncEar; }); }
     if (replayOld) oldStars.forEach((b, i) => {
       if (replayGrouped && i >= 20) { b.mesh.visible = true; b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return; }
       const p = Math.max(0, Math.min(1, (elapsed - replayStart(i)) / 1.2));
@@ -3051,9 +3051,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       }
       // 蓋連動 4：開いている間はのぞきモード、閉じている間は番猫モード
       if (lidClosed) { idleHeadY *= .6; idleTailAmp *= .7; idleBob *= .7; idleEar += .04; } else { idleHeadY += -.12; idleHeadX += .08; idleTailAmp *= .85; idleHeadZ += .04; }
-      // 蓋連動 1・3：先読み0.15→連動0.45→余韻0.6で合計1.2秒。既存の4パターンに上乗せし、終わったら元の待機に戻る
+      // 蓋連動 1・3：先読み0.15→連動0.45→ゆっくり戻り1.4で合計2.0秒。戻りは滑らかに0へ減衰させ、最後にパッと戻らないようにする
       let lidHeadY = 0, lidHeadX = 0, lidLeanX = 0, lidBob = 0, lidSquash = 0, lidArmX = 0, lidEar = 0, lidTailDamp = 0;
-      if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la > 1.2) lidCatAnim = null; else if (la >= 0) { if (lidCatAnim.kind === 'open') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45), after = la < .6 ? 0 : (la - .6) / .6; lidHeadY = -.38 * (.4 * ant + .6 * link) * (1 - .5 * after); lidHeadX = .28 * link * (1 - .4 * after); lidLeanX = -.18 * link * (1 - .3 * after); lidBob = Math.sin(after * Math.PI) * .06; lidArmX = -.45 * link * (1 - .4 * after); lidEar = .12 * (.5 * ant + link) * (1 - .3 * after); lidTailDamp = .6 * link; } else { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45), after = la < .6 ? 0 : (la - .6) / .6; lidHeadY = -.22 * (.5 * ant + .5 * link) * (1 - .6 * after); lidHeadX = .18 * link * (1 - .5 * after); lidLeanX = -.08 * link * (1 - .5 * after); lidSquash = .06 * link * (1 - .5 * after); lidEar = -.10 * link * (1 - .5 * after); lidTailDamp = .5 * link; } } }
+      if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la > 2.0) lidCatAnim = null; else if (la >= 0) { const retU = la < .6 ? 0 : Math.min(1, (la - .6) / 1.4), ret = 1 - retU * retU * (3 - 2 * retU), hold = la < .6 ? 1 : ret; if (lidCatAnim.kind === 'open') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); lidHeadY = -.38 * (.4 * ant + .6 * link) * hold; lidHeadX = .28 * link * hold; lidLeanX = -.18 * link * hold; const hopU = la < .6 ? 0 : Math.min(1, (la - .6) / .6); lidBob = hopU > 0 && hopU < 1 ? Math.sin(hopU * Math.PI) * .06 : 0; lidArmX = -.45 * link * hold; lidEar = .12 * (.5 * ant + link) * hold; lidTailDamp = .6 * link * hold; } else { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); lidHeadY = -.22 * (.5 * ant + .5 * link) * hold; lidHeadX = .18 * link * hold; lidLeanX = -.08 * link * hold; lidSquash = .06 * link * hold; lidEar = -.10 * link * hold; lidTailDamp = .5 * link * hold; } } }
       cat.root.position.y = rewardCatGround + hop + idleHop + idleBob + lidBob;
       cat.root.position.x = 3.02 + lidLeanX;
       cat.root.rotation.y = -.36 + idleYaw;
@@ -3980,7 +3980,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed43-lid-link-1345'; console.log('[koro] fixed43 lid-link 1-3-4-5');
+window.__KORO_VER = 'fixed44-lid-slow-return'; console.log('[koro] fixed44 lid slow return');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
