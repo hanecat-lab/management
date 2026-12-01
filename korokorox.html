@@ -2791,11 +2791,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const light = new THREE.DirectionalLight(0xffefca, 2.3); light.position.set(-3, 5, 4); scene.add(light);
   const glow = new THREE.PointLight(0xffd986, 0, 4); glow.position.set(0, .55, .7); scene.add(glow);
   const makeMat = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: .65, ...extra });
-  const red = makeMat('#ffc0ce', { transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
+  const red = makeMat('#ffc0ce', { transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), lidRed = makeMat('#ff9fb0', { transparent: true, opacity: .78, depthWrite: true, side: THREE.DoubleSide, roughness: .12, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
   const gold = makeMat('#e9b853', { metalness: .45 }), pawGold = makeMat('#ffe09a', { metalness: .3 });
   const pink = makeMat('#ed9ca9');
   const lidRimMat = makeMat('#e9b853', { metalness: .45, emissive: '#ffbe3a', emissiveIntensity: 1.1 });
-  const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink, lidRimMat];
+  const ownedGeo = [], ownedMat = [red, lidRed, rimRed, gold, pawGold, pink, lidRimMat];
   const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.5); scene.add(chest);
   const cat = stage?.makeHistoryCat?.();
   // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
@@ -2846,7 +2846,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
   let lidClosed = false, lidManual = false, lidAnim = null;
   function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed, dur: .45 }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
-  // 半楕円の曲面を持つ薄いガラスのふた。平板の内張りは置かない。
+  // 半楕円の曲面を持つ透け感のあるふた。本体より濃く・不透明に近くして背景に溶けないようにする。平板の内張りは置かない。
   const domePositions = [], domeIndices = [], segments = 36;
   for (let side = 0; side < 2; side++) for (let i = 0; i <= segments; i++) {
     const angle = Math.PI * i / segments;
@@ -2857,17 +2857,22 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     domeIndices.push(a, c, b, b, c, d);
   }
   const domeGeo = new THREE.BufferGeometry(); domeGeo.setAttribute('position', new THREE.Float32BufferAttribute(domePositions, 3)); domeGeo.setIndex(domeIndices); domeGeo.computeVertexNormals(); ownedGeo.push(domeGeo);
-  const dome = new THREE.Mesh(domeGeo, red); dome.name = 'reward-glass-dome'; dome.renderOrder = 3; lid.add(dome);
+  const dome = new THREE.Mesh(domeGeo, lidRed); dome.name = 'reward-lid-dome'; dome.renderOrder = 3; lid.add(dome);
   for (const x of [-1.35, 1.35]) {
     const vertices = [x, .05, .84], indices = [];
     for (let i = 0; i <= segments; i++) { const angle = Math.PI * i / segments; vertices.push(x, .05 + .58 * Math.sin(angle), .84 + .9 * Math.cos(angle)); if (i) indices.push(0, i, i + 1); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)); geo.setIndex(indices); geo.computeVertexNormals(); ownedGeo.push(geo);
-    const cap = new THREE.Mesh(geo, red); cap.renderOrder = 3; lid.add(cap);
+    const cap = new THREE.Mesh(geo, lidRed); cap.renderOrder = 3; lid.add(cap);
   }
-  // 曲面に沿う金色の帯で、閉じたときにも丸い輪郭が分かるようにする。
+  // 曲面に沿う金色の帯で輪郭を出す。開いた時も背景に溶けないよう太くする。
   for (const x of [-1.28, 1.28]) {
     const points = Array.from({ length: 37 }, (_, i) => { const angle = Math.PI * i / 36; return new THREE.Vector3(x, .06 + .59 * Math.sin(angle), .84 + .91 * Math.cos(angle)); });
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, .035, 8, false); ownedGeo.push(geo); lid.add(new THREE.Mesh(geo, lidRimMat));
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, .055, 8, false); ownedGeo.push(geo); lid.add(new THREE.Mesh(geo, lidRimMat));
+  }
+  // フタ側面の輪郭に濃いピンクの縁を足して、透けた面と背景の境界をはっきりさせる。
+  for (const x of [-1.35, 1.35]) {
+    const points = Array.from({ length: 37 }, (_, i) => { const angle = Math.PI * i / 36; return new THREE.Vector3(x, .05 + .58 * Math.sin(angle), .84 + .90 * Math.cos(angle)); });
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 36, .045, 8, false); ownedGeo.push(geo); lid.add(new THREE.Mesh(geo, rimRed));
   }
   for (const z of [-.06, 1.74]) roundedBox(2.73, .075, .075, .025, lidRimMat, 0, .05, z, lid);
   const lidEarGroups = [];
