@@ -140,7 +140,9 @@
   .history-reaction .cat-face { font-size: 1.35rem; line-height: 1; }
   #month-open, #reward-open, #undo-last { display: flex; align-items: center; justify-content: center; min-height: 36px; background: rgba(255,255,255,.78); border: 2px solid #fff; border-radius: 999px; padding: 7px 12px; white-space: nowrap; box-shadow: var(--shadow); font-size: .78rem; line-height: 1.4; }
   #undo-last { align-self: flex-end; min-height: 28px; padding: 4px 10px; font-size: .68rem; }
-  .history-cat-lane { position: relative; flex: none; width: min(100%, 600px); height: 86px; margin: 0 auto 2px; background: radial-gradient(ellipse 65% 3px at 50% 76px, #9587b02a, transparent); }
+  #particle-dim { position: fixed; inset: 0; z-index: 2; background: radial-gradient(ellipse at 50% 42%, rgba(22,12,42,.34), rgba(14,8,32,.22) 62%, rgba(10,6,26,.10)); opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+  .history-cat-lane { position: relative; flex: none; width: min(100%, 600px); height: 86px; margin: 0 auto 2px; background: radial-gradient(ellipse 65% 3px at 50% 76px, #9587b02a, transparent); transition: background .35s ease; }
+  .history-cat-lane.particle-dim { background: radial-gradient(ellipse 90% 92% at 50% 50%, rgba(45,30,80,.38), rgba(30,20,60,.22) 62%, rgba(20,15,40,.10)); }
   /* Keep the running cat outside the horizontal scroll area; allow the return jump above the lane. */
   .history-cat-lane { overflow-x: clip; overflow-y: visible; }
   .history-chest { position: absolute; right: 8px; top: 4px; z-index: 2; width: 70px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 3px solid #e9b853; border-radius: 10px 10px 14px 14px; background: linear-gradient(180deg, #ff8fa3, #d84a58); box-shadow: 0 6px 14px #71558c55, 0 0 14px #ffe790aa; color: #ffe790; font-weight: 900; pointer-events: none; }
@@ -271,7 +273,9 @@
   .reward-entry { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; font-size: .78rem; color: #7c7297; }
   .reward-entry span { overflow-wrap: anywhere; }
   .reward-entry strong { flex: none; }
-  .reward-vessel { position: relative; width: min(100%, 340px); height: 286px; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; }
+  .reward-vessel { position: relative; width: min(100%, 340px); height: 286px; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; transition: background .35s ease; }
+  .reward-vessel.particle-dim { background: radial-gradient(ellipse at center, rgba(45,28,75,.55), rgba(30,18,55,.28) 70%); }
+  .reward-vessel.particle-dim-soft { background: radial-gradient(ellipse at center, rgba(45,28,75,.28), rgba(30,18,55,.12) 70%); }
   .reward-vessel.compact { height: 154px; margin-bottom: 10px; }
   .reward-vessel canvas { display: block; width: 100%; height: 100%; }
   .reward-vessel.fallback canvas { display: none; }
@@ -446,7 +450,7 @@
 </head>
 <body>
 
-<canvas id="cv"></canvas>
+<canvas id="cv"></canvas><div id="particle-dim" aria-hidden="true"></div>
 <button id="motion-skip" type="button" hidden>演出をスキップ</button>
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
@@ -1100,13 +1104,17 @@ function clearRestraintEffect() {
   if (!restraintEffect) return;
   scene.remove(restraintEffect.coin); scene.remove(restraintEffect.star); restraintEffect = null;
   cat.arms.forEach(a => a.scale.setScalar(1));
+  const _dim = document.getElementById('particle-dim'); if (_dim) _dim.style.opacity = '0';
 }
 function updateRestraintEffect() {
   const effect = restraintEffect; if (!effect) return;
   const t = simT - effect.t0;
+  const _dimEl = document.getElementById('particle-dim');
   if (effect.phase === 'coin') {
+    if (_dimEl) _dimEl.style.opacity = '0.10';
     effect.coin.scale.setScalar(effect.radius * Math.min(1, t / .2));
   } else if (effect.phase === 'convert') {
+    if (_dimEl) _dimEl.style.opacity = '0.18';
     const u = Math.min(1, t / .34), e = 1 - Math.pow(1 - u, 3);
     effect.coin.scale.setScalar(Math.max(.001, effect.radius * (1 - u)));
     effect.star.visible = true; effect.star.scale.setScalar(Math.max(.001, 1.45 * e));
@@ -1116,9 +1124,11 @@ function updateRestraintEffect() {
     const u = Math.min(1, t / rimDur), e = u * u * (3 - 2 * u), angle = -PI / 2 + rimSpan * e;
     effect.star.position.set(Math.cos(angle) * RIM_R, RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * RIM_R + .46 * (1 - e));
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
+    if (_dimEl) _dimEl.style.opacity = '0.28';
     rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 6, 0.7, 0.35, 0.55); }
     const starTheta = angle + Math.PI / 2; if (starTheta >= 0 && starTheta <= 1.45) C.thetaT = starTheta;
   } else if (effect.phase === 'catch') {
+    if (_dimEl) _dimEl.style.opacity = '0.15';
     const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
     const rimEndX = Math.cos(angle) * RIM_R, rimEndY = RIM_H + .34, rimEndZ = Math.sin(angle) * RIM_R;
     const u = Math.min(1, t / .28);
@@ -2277,17 +2287,17 @@ function initHistoryCatStage() {
   }
   const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
   carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
-  const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,210,0,1)'); grad.addColorStop(.35, 'rgba(255,196,0,.92)'); grad.addColorStop(.7, 'rgba(255,205,20,.6)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const behindTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'); const gx = g.createLinearGradient(0, 0, 128, 0); gx.addColorStop(0, 'rgba(255,210,0,0)'); gx.addColorStop(.25, 'rgba(255,220,80,.95)'); gx.addColorStop(.55, 'rgba(255,205,0,1)'); gx.addColorStop(.85, 'rgba(255,190,0,.55)'); gx.addColorStop(1, 'rgba(255,190,0,0)'); g.fillStyle = gx; g.fillRect(0, 0, 128, 32); g.globalCompositeOperation = 'destination-in'; const gy = g.createLinearGradient(0, 0, 0, 32); gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(.35, 'rgba(0,0,0,1)'); gy.addColorStop(.65, 'rgba(0,0,0,1)'); gy.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gy; g.fillRect(0, 0, 128, 32); return new THREE.CanvasTexture(c); })();
   const behindPool = Array.from({ length: 48 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let behindLast = 0, behindAcc = 0;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .016) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .55 + Math.random() * .3; q.life = q.max; q.vx = -.9 - Math.random() * .5; q.vy = (Math.random() - .5) * .35; q.len = .34 + Math.random() * .18; q.thick = .13 + Math.random() * .05; q.sprite.position.set(-.34 - Math.random() * .16, .18 + Math.random() * .3, 0); q.sprite.visible = true; q.sprite.scale.set(q.len, q.thick, 1); q.sprite.material.opacity = .95; }
-  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.set((q.len || .3) * (1 + .6 * (1 - u)), q.thick || .08, 1); q.sprite.material.opacity = .95 * (u < .3 ? u / .3 : 1); } }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .028) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .35 + Math.random() * .25; q.life = q.max; q.vx = -1.1 - Math.random() * 1.0; q.vy = (Math.random() - .5) * .9; q.len = .45 + Math.random() * .30; q.thick = .03 + Math.random() * .03; q.baseOp = .65 + Math.random() * .25; q.rot = (Math.random() - .5) * .6; q.sprite.position.set(-.30 - Math.random() * .30, .05 + Math.random() * .50, 0); q.sprite.visible = true; q.sprite.scale.set(q.len, q.thick, 1); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = q.rot; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; q.sprite.material.rotation = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.set((q.len || .45) * (1 + .30 * (1 - u)), Math.max(.015, (q.thick || .04) * (1 - .40 * (1 - u))), 1); q.sprite.material.opacity = (q.baseOp || .8) * (u < .4 ? u / .4 : 1) * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
   function draw(ts) {
     frameId = 0;
-    if (!historyEl.classList.contains('open') || document.hidden) return;
+    if (!historyEl.classList.contains('open') || document.hidden) { lane.classList.remove('particle-dim'); return; }
     const behindDt = Math.min(.05, (ts - (behindLast || ts)) / 1000 || .016); behindLast = ts; updateBehind(behindDt);
     const moving = state.settings.anim;
     const t = ts * .001, phase = t * .45;
@@ -2303,6 +2313,7 @@ function initHistoryCatStage() {
       frameId = requestAnimationFrame(draw); return;
     }
     if (delivering) {
+      lane.classList.add('particle-dim');
       const run = Math.min(1, (ts - delivering.started) / delivering.duration);
       currentX = delivering.from + (delivering.end - delivering.from) * run;
       button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
@@ -2316,7 +2327,7 @@ function initHistoryCatStage() {
       spawnBehind(behindDt);
       if (delivering.onProgress) delivering.onProgress(run);
       renderer.render(scene, camera);
-      if (run >= 1) { const resolve = delivering.resolve; delivering = null; resolve(true); return; }
+      if (run >= 1) { lane.classList.remove('particle-dim'); const resolve = delivering.resolve; delivering = null; resolve(true); return; }
       frameId = requestAnimationFrame(draw); return;
     }
     if (returning) {
@@ -2384,6 +2395,7 @@ function initHistoryCatStage() {
       });
     },
     pause() {
+      lane.classList.remove('particle-dim');
       if (frameId) cancelAnimationFrame(frameId); frameId = 0; returning = null;
       if (approaching) { approaching.resolve(false); approaching = null; }
       if (delivering) { delivering.resolve(false); delivering = null; }
@@ -2710,6 +2722,7 @@ function makeRewardStarGeometry() {
 }
 // ごほうび専用の宝箱。既存分は最初から収まり、今回の分だけ猫の手元から飛び込む。
 function initRewardStage(canvas, oldValues, newValues, animated) {
+  const rewardVessel = canvas.parentElement;
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, .1, 20);
@@ -2859,9 +2872,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const afterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,210,0,.85)'); grad.addColorStop(.35, 'rgba(255,196,0,.55)'); grad.addColorStop(.7, 'rgba(255,205,20,.3)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const afterPool = Array.from({ length: 18 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: afterTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let afterAcc = 0, afterPrev = 0, afterGentleAcc = 0;
-  function spawnAfterGentle(dt) { afterGentleAcc += dt; if (afterGentleAcc < .25) return; afterGentleAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.6 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .30 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.16); q.sprite.material.opacity = .40; }
-  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .12) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.4 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .38 + Math.random() * .2; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.2); q.sprite.material.opacity = .55; }
-  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vy += dt * .18; q.sprite.position.x += q.vx * dt + Math.sin((1 - u) * 6 + q.max) * .02 * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.2 + .12 * (1 - u)); q.sprite.material.opacity = .55 * (u < .25 ? u / .25 : 1); } }
+  function spawnAfterGentle(dt) { afterGentleAcc += dt; if (afterGentleAcc < .25) return; afterGentleAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.6 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .30 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.20); q.sprite.material.opacity = .50; }
+  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .12) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.4 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .38 + Math.random() * .2; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.24); q.sprite.material.opacity = .65; }
+  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vy += dt * .18; q.sprite.position.x += q.vx * dt + Math.sin((1 - u) * 6 + q.max) * .02 * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.2 + .12 * (1 - u)); q.sprite.material.opacity = .65 * (u < .25 ? u / .25 : 1); } }
   let nextLanding = 0, joyStarted = -10, petStarted = -10;
   const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
   canvas.style.touchAction = 'pan-y';
@@ -2946,6 +2959,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     else if (hasAfter && afterAge >= 10.5) glow.intensity = .35 + .1 * Math.sin(elapsed * 2);
     else if (!hasAfter) glow.intensity = .35 + .1 * Math.sin(elapsed * 2);
     else glow.intensity = shine * 2.3;
+    if (rewardVessel) { if (denseAfter) { rewardVessel.classList.add('particle-dim'); rewardVessel.classList.remove('particle-dim-soft'); } else { rewardVessel.classList.add('particle-dim-soft'); rewardVessel.classList.remove('particle-dim'); } }
     const afterDt = Math.min(.05, elapsed - (afterPrev || elapsed) || .016); afterPrev = elapsed;
     if (denseAfter) spawnAfter(afterDt); else spawnAfterGentle(afterDt);
     updateAfter(afterDt);
@@ -2957,7 +2971,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
   if (animated) frame = requestAnimationFrame(loop);
   return { dispose() {
-    ended = true; cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
+    ended = true; if (rewardVessel) rewardVessel.classList.remove('particle-dim', 'particle-dim-soft'); cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
     stopPet(); canvas.removeEventListener('pointerdown', selectStar);
     ownedGeo.forEach(g => g.dispose()); ownedMat.forEach(m => m.dispose());
     if (cat) cat.root.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); });
