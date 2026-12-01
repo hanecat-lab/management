@@ -131,6 +131,10 @@
   #chip.compact7 #bal { font-size: 1.65rem; }
   #chip.bump { animation: bump .28s var(--e-spring); }
   @keyframes bump { 0% { transform: translateX(-50%) scale(1); } 40% { transform: translateX(-50%) scale(1.09); } 100% { transform: translateX(-50%) scale(1); } }
+  #chip.gold-blink { animation: chipGoldBlink .55s ease-out; }
+  @keyframes chipGoldBlink { 0% { transform: translateX(-50%) scale(1); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; } 25% { transform: translateX(-50%) scale(1.09); box-shadow: 0 0 18px rgba(255,190,58,.85), 0 0 32px rgba(255,223,117,.6), 0 4px 0 #bfa9c34d; } 100% { transform: translateX(-50%) scale(1); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; } }
+  #today-chip.gold-blink { animation: todayGoldBlink .55s ease-out; }
+  @keyframes todayGoldBlink { 0% { box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; } 25% { box-shadow: 0 0 18px rgba(255,190,58,.85), 0 0 28px rgba(255,223,117,.6); } 100% { box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; } }
   #gear {
     position: fixed; right: 14px; top: calc(26px + env(safe-area-inset-top)); z-index: 5;
     height: 34px; padding: 0 12px; border-radius: 999px; font-size: .78rem; color: var(--ink2);
@@ -802,8 +806,7 @@ function spentToday(date = K.todayStr()) {
   return state.entries.reduce((sum, e) => e.kind === 'spend' && e.amount > 0 && e.date === date ? sum + e.amount : sum, 0);
 }
 function refreshTodayDisplay(amount = spentToday()) {
-  $('today-chip').hidden = !isSpendingMode();
-  $('today-amount').textContent = '¥' + fmtN(amount);
+  const chip = $('today-chip'); const prev = $('today-amount').textContent; chip.hidden = !isSpendingMode(); const next = '¥' + fmtN(amount); $('today-amount').textContent = next; if (!chip.hidden && state.settings.anim && prev !== next) { chip.classList.remove('gold-blink'); void chip.offsetWidth; chip.classList.add('gold-blink'); clearTimeout(chip._goldTimer); chip._goldTimer = setTimeout(() => chip.classList.remove('gold-blink'), 600); }
 }
 const displayAmount = () => isSpendingMode() ? spentInMonth(displayMonth) : state.balance;
 
@@ -887,11 +890,14 @@ let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
 balEl.textContent = fmtN(chipShown);
 function updateChipSize(n) { const d = String(Math.floor(Math.abs(Number(n) || 0))).length; chipEl.classList.toggle('compact5', d === 5); chipEl.classList.toggle('compact6', d === 6); chipEl.classList.toggle('compact7', d >= 7); }
 function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); updateChipSize(n); }
+let chipGoldTimer = 0; function flashChipGold() {
+  if (!state.settings.anim) return; chipEl.classList.remove('gold-blink'); void chipEl.offsetWidth; chipEl.classList.add('gold-blink'); clearTimeout(chipGoldTimer); chipGoldTimer = setTimeout(() => chipEl.classList.remove('gold-blink'), 600);
+}
 function chipTo(n, dur) {
   if (!(dur > 0)) return chipSet(n);
   chipTw = { from: chipShown, to: n, t0: performance.now(), dur: dur * 1000 };
   if (!chipRaf) chipRaf = requestAnimationFrame(chipLoop);
-  chipEl.classList.remove('bump'); void chipEl.offsetWidth; chipEl.classList.add('bump');
+  chipEl.classList.remove('bump'); void chipEl.offsetWidth; chipEl.classList.add('bump'); flashChipGold();
 }
 function chipLoop(ts) {
   chipRaf = 0; if (!chipTw) return;
@@ -1622,12 +1628,13 @@ function catUpdate(t, dt, mo) {
   if (restraintEffect && restraintEffect.phase === 'rim') { const sx = restraintEffect.star.position.x - cat.root.position.x, sz = restraintEffect.star.position.z - cat.root.position.z; const want = Math.atan2(sx, sz) - C.yaw; cat.head.rotation.y += Math.max(-0.6, Math.min(0.6, want)) * 0.3; }
   const ph = t % 3.7, bl = ph > 3.5 ? 1 - Math.sin((ph - 3.5) / 0.2 * PI) * 0.92 : 1;   // まばたき
   const pet = mo ? clamp((petUntil - simT) / .45, 0, 1) : 0;
-  cat.head.rotation.z = pet * petLean;
+  cat.head.rotation.z = pet * petLean + pet * Math.sin(t * 4) * .12;   // 宝箱猫と同じなで揺れ
   const closed = Math.max(C.sleep, yawn * 0.8, pet * .9), ey = bl * (1 - closed * 0.93) * (1 + 0.4 * sur + 0.25 * C.peek);
   cat.eyes.forEach(e => e.scale.set(1 + 0.4 * sur, ey, 1)); cat.pupils.forEach(p => p.scale.set(0.017 * (1 - 0.5 * sur), 0.038 * (1 - 0.5 * sur), 0.012));
   cat.mouthIn.visible = sur > 0.3 || yawn > 0.25; if (yawn > 0.25) cat.mouthIn.scale.set(0.034, 0.03 + 0.04 * yawn, 0.02);
   const tw = t % 5.3 > 5.1 ? Math.sin((t % 5.3 - 5.1) / 0.2 * PI) * 0.25 : 0;   // 耳ぴくっ
-  cat.ears.forEach((e, i) => { const sx = i ? 1 : -1; e.rotation.z = -sx * 0.32 + sx * 0.28 * sur + sx * 0.55 * C.peek + sx * 0.3 * C.sleep + (i ? -tw : 0); });
+  const earCycle = t % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0;   // 宝箱フタと同じぷるぷる
+  cat.ears.forEach((e, i) => { const sx = i ? 1 : -1; e.rotation.z = -sx * 0.32 + sx * 0.28 * sur + sx * 0.55 * C.peek + sx * 0.3 * C.sleep + (i ? -tw : 0) + earWiggle; });
   const bob = Math.sin(t * 2.2) * 0.04 * (mo ? 1 : 0);
   cat.tails.forEach((g, i) => {   // 関節ごとに位相が遅れる
     const lag = Math.sin(t * 2.2 - i * 0.8) * (i ? 0.16 : 0.1) * (mo ? 1 : 0) - bob * (i + 1) * 0.12;
@@ -2311,7 +2318,7 @@ function initHistoryCatStage() {
   camera.position.set(0, .48, 1.65); camera.lookAt(0, .43, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xbcc4ed, 2));
   const light = new THREE.DirectionalLight(0xffffff, 1.8); light.position.set(-2, 4, 5); scene.add(light);
-  const cat = stage.makeHistoryCat(); scene.add(cat.root);
+  const cat = stage.makeHistoryCat(); scene.add(cat.root);   let histPetUntil = -1, histPetLean = 0;
   const wallet = new THREE.Group(); cat.body.add(wallet);
   wallet.position.set(0, .16, .34);
   wallet.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .065), new THREE.MeshStandardMaterial({ color: '#f3a1c7', roughness: .38 })));
@@ -2339,7 +2346,7 @@ function initHistoryCatStage() {
     if (!historyEl.classList.contains('open') || document.hidden) { lane.classList.remove('particle-dim'); return; }
     const behindDt = Math.min(.05, (ts - (behindLast || ts)) / 1000 || .016); behindLast = ts; updateBehind(behindDt);
     const moving = state.settings.anim;
-    const t = ts * .001, phase = t * .45;
+    const t = ts * .001, phase = t * .45;     { const histPet = Math.max(0, Math.min(1, (histPetUntil - t) / .45)); if (histPet > 0) { cat.head.rotation.z = histPet * histPetLean + histPet * Math.sin(t * 4) * .12; const histClosed = histPet * .9; cat.eyes.forEach(e => e.scale.set(1, Math.max(.07, 1 - histClosed * .93), 1)); } else { cat.head.rotation.z = 0; cat.eyes.forEach(e => e.scale.set(1, 1, 1)); } }
     if (approaching) {
       const p = Math.min(1, (ts - approaching.started) / 350), ease = p * p * (3 - 2 * p);
       currentX = approaching.from + (approaching.target - approaching.from) * ease;
@@ -2404,6 +2411,7 @@ function initHistoryCatStage() {
     renderer.render(scene, camera);
     if (moving) frameId = requestAnimationFrame(draw);
   }
+  bindPlayDrag(button, delta => { if (!state.settings.anim) return; histPetUntil = performance.now() / 1000 + 1.6; histPetLean = Math.max(-.16, Math.min(.16, delta * .012)); if (!frameId) frameId = requestAnimationFrame(draw); });
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault(); cancelAnimationFrame(frameId); frameId = 0;
   });
@@ -2791,11 +2799,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const light = new THREE.DirectionalLight(0xffefca, 2.3); light.position.set(-3, 5, 4); scene.add(light);
   const glow = new THREE.PointLight(0xffd986, 0, 4); glow.position.set(0, .55, .7); scene.add(glow);
   const makeMat = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: .65, ...extra });
-  const red = makeMat('#ffc0ce', { transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), lidRed = makeMat('#ff9fb0', { transparent: true, opacity: .78, depthWrite: true, side: THREE.DoubleSide, roughness: .12, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
+  const red = makeMat('#ffc0ce', { transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), lidRed = makeMat('#ff9fb0', { transparent: false, opacity: 1, depthWrite: true, side: THREE.DoubleSide, roughness: .22, metalness: 0, clearcoat: 1, ior: 1.45, emissive: '#ff7f9e', emissiveIntensity: .14 }), lidBack = makeMat('#f7839a', { transparent: false, opacity: 1, depthWrite: true, side: THREE.DoubleSide, roughness: .35, metalness: 0, clearcoat: .4 }), rimRed = makeMat('#d87587');
   const gold = makeMat('#e9b853', { metalness: .45 }), pawGold = makeMat('#ffe09a', { metalness: .3 });
   const pink = makeMat('#ed9ca9');
   const lidRimMat = makeMat('#e9b853', { metalness: .45, emissive: '#ffbe3a', emissiveIntensity: 1.1 });
-  const ownedGeo = [], ownedMat = [red, lidRed, rimRed, gold, pawGold, pink, lidRimMat];
+  const ownedGeo = [], ownedMat = [red, lidRed, lidBack, rimRed, gold, pawGold, pink, lidRimMat];
   const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.5); scene.add(chest);
   const cat = stage?.makeHistoryCat?.();
   // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
@@ -2846,7 +2854,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
   let lidClosed = false, lidManual = false, lidAnim = null;
   function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed, dur: .45 }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
-  // 半楕円の曲面を持つ透け感のあるふた。本体より濃く・不透明に近くして背景に溶けないようにする。平板の内張りは置かない。
+  // フタは不透明な裏地 + 不透明な表で2重にする。我慢した→宝箱ではフタが閉じた状態から開くため、透明1枚だけだと裏側・斜めから見た時に背景が透けて一体化して見えた。裏地があるので角度・流れによらずピンクが残る。
   const domePositions = [], domeIndices = [], segments = 36;
   for (let side = 0; side < 2; side++) for (let i = 0; i <= segments; i++) {
     const angle = Math.PI * i / segments;
@@ -2857,11 +2865,13 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     domeIndices.push(a, c, b, b, c, d);
   }
   const domeGeo = new THREE.BufferGeometry(); domeGeo.setAttribute('position', new THREE.Float32BufferAttribute(domePositions, 3)); domeGeo.setIndex(domeIndices); domeGeo.computeVertexNormals(); ownedGeo.push(domeGeo);
+  const domeBack = new THREE.Mesh(domeGeo, lidBack); domeBack.name = 'reward-lid-dome-back'; domeBack.renderOrder = 2; domeBack.position.z = -.025; domeBack.scale.set(.995, .995, .995); lid.add(domeBack);
   const dome = new THREE.Mesh(domeGeo, lidRed); dome.name = 'reward-lid-dome'; dome.renderOrder = 3; lid.add(dome);
   for (const x of [-1.35, 1.35]) {
     const vertices = [x, .05, .84], indices = [];
     for (let i = 0; i <= segments; i++) { const angle = Math.PI * i / segments; vertices.push(x, .05 + .58 * Math.sin(angle), .84 + .9 * Math.cos(angle)); if (i) indices.push(0, i, i + 1); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3)); geo.setIndex(indices); geo.computeVertexNormals(); ownedGeo.push(geo);
+    const capBack = new THREE.Mesh(geo, lidBack); capBack.renderOrder = 2; capBack.position.x = x > 0 ? -.025 : .025; lid.add(capBack);
     const cap = new THREE.Mesh(geo, lidRed); cap.renderOrder = 3; lid.add(cap);
   }
   // 曲面に沿う金色の帯で輪郭を出す。開いた時も背景に溶けないよう太くする。
