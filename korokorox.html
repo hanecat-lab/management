@@ -1127,7 +1127,7 @@ function updateRestraintEffect() {
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
     if (_dimEl) _dimEl.style.opacity = '0.28';
     rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 12, 0.7, 0.35, 0.55); }
-    const starTheta = angle + Math.PI / 2, starCap = effect.big ? 1.45 : 1.60; if (starTheta >= 0 && starTheta <= starCap) { C.thetaT = Math.max(0, starTheta - 0.35); const gap = starTheta - C.theta; C.spd = gap < 0.45 ? 1.0 : (effect.big ? 2.2 : 3.2); }
+    const starTheta = angle + Math.PI / 2, starCap = effect.big ? (effect.rimSpan || 8.01) : 1.60; if (starTheta >= 0 && starTheta <= starCap) { C.thetaT = Math.max(0, starTheta - 0.35); const gap = starTheta - C.theta; C.spd = gap < 0.45 ? 1.0 : (effect.big ? 6.0 : 3.2); }
   } else if (effect.phase === 'catch') {
     if (_dimEl) _dimEl.style.opacity = '0.15';
     const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
@@ -2047,7 +2047,7 @@ async function restraintBigStarAnim(totalAmount) {
     burst(coin.position.x, coin.position.y, coin.position.z, '#ffe49c', 12, 1.5); Snd.chime();
     await wait(.36); if (skipReq) return null;
     coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
-    C.thetaT = 1.45; C.spd = 2.2;
+    C.thetaT = 1.45; C.spd = 6.0;
     await wait(1.45); if (skipReq) return null;
     restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; C.faceOverride = 0; catSwat(1, .35);
     await wait(.28); if (skipReq) return null;
@@ -2291,7 +2291,7 @@ function initHistoryCatStage() {
   const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const grad = g.createRadialGradient(16, 16, 1, 16, 16, 15); grad.addColorStop(0, 'rgba(255,240,170,1)'); grad.addColorStop(.35, 'rgba(255,220,90,.95)'); grad.addColorStop(.70, 'rgba(255,205,20,.55)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
   const behindPool = Array.from({ length: 192 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
   let behindLast = 0, behindAcc = 0, behindDir = -1;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .012) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (1.4 + Math.random() * 1.2); q.vy = (Math.random() - .5) * .80; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.30 - Math.random() * 1.10 : .30 + Math.random() * 1.10; q.sprite.position.set(bx, .05 + Math.random() * .55, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .012) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (0.70 + Math.random() * 0.60); q.vy = (Math.random() - .5) * .80; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.30 - Math.random() * .40 : .30 + Math.random() * .40; q.sprite.position.set(bx, .05 + Math.random() * .55, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
   function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .25 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u))); q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
@@ -3543,7 +3543,7 @@ $('paw-filter').addEventListener('click', () => { pawOnly = !pawOnly; $('paw-fil
 let resistBuf = '';
 mkPad($('resist-pad'), k => { resistBuf = typeInto(resistBuf, k); $('resist-amt').textContent = fmtN(Number(resistBuf || 0)); });
 $('b-resist').addEventListener('click', () => { if (busy()) return; const bResistBtn = $('b-resist'); if (bResistBtn.disabled) return; bResistBtn.disabled = true; setTimeout(() => { bResistBtn.disabled = false; }, 300); pendingWish = null; resistBuf = ''; $('resist-name').value = ''; $('resist-amt').textContent = '0'; openSheet('sh-resist'); });
-$('resist-ok').addEventListener('click', () => { const X = Number(resistBuf || 0); if (!(X > 0)) return; const name = $('resist-name').value; resistBuf = ''; $('resist-amt').textContent = '0'; closeSheets(); setTimeout(() => recordRestraint(X, name), 180); });
+$('resist-ok').addEventListener('click', () => { const X = Number(resistBuf || 0); if (!(X > 0)) return; const name = $('resist-name').value; resistBuf = ''; $('resist-amt').textContent = '0'; closeSheets(); setTimeout(() => recordRestraint(X, name), 350); });
 // 残高を合わせる: 設定内だけに置き、入力値を合計額として扱う
 let cashBuf = '';
 function refreshCash() {
