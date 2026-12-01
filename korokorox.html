@@ -1632,9 +1632,10 @@ function catUpdate(t, dt, mo) {
   const closed = Math.max(C.sleep, yawn * 0.8, pet * .9), ey = bl * (1 - closed * 0.93) * (1 + 0.4 * sur + 0.25 * C.peek);
   cat.eyes.forEach(e => e.scale.set(1 + 0.4 * sur, ey, 1)); cat.pupils.forEach(p => p.scale.set(0.017 * (1 - 0.5 * sur), 0.038 * (1 - 0.5 * sur), 0.012));
   cat.mouthIn.visible = sur > 0.3 || yawn > 0.25; if (yawn > 0.25) cat.mouthIn.scale.set(0.034, 0.03 + 0.04 * yawn, 0.02);
-  const tw = t % 5.3 > 5.1 ? Math.sin((t % 5.3 - 5.1) / 0.2 * PI) * 0.25 : 0;   // 耳ぴくっ
-  const earCycle = t % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0;   // 宝箱フタと同じぷるぷる
-  cat.ears.forEach((e, i) => { const sx = i ? 1 : -1; e.rotation.z = -sx * 0.32 + sx * 0.28 * sur + sx * 0.55 * C.peek + sx * 0.3 * C.sleep + (i ? -tw : 0) + earWiggle; });
+  const tw = t % 5.3 > 5.1 ? Math.sin((t % 5.3 - 5.1) / 0.2 * PI) * 0.38 : 0;   // 耳ぴくっ（片耳だけ・強め）
+  // メイン猫の耳ぷるぷる：旧0.10→0.34に3.4倍、2回往復・減衰、左右対称に外向きへ開く＋前後にも倒す
+  const earCycle = t % 4.6, earU = earCycle / 1.15, earWiggle = earCycle < 1.15 ? Math.sin(earU * Math.PI * 2) * (1 - earU * 0.45) * 0.34 : 0;
+  cat.ears.forEach((e, i) => { const sx = i ? 1 : -1; e.rotation.z = -sx * 0.32 + sx * 0.28 * sur + sx * 0.55 * C.peek + sx * 0.3 * C.sleep + (i ? -tw : 0) + sx * earWiggle; e.rotation.x = earWiggle * 0.65; });
   const bob = Math.sin(t * 2.2) * 0.04 * (mo ? 1 : 0);
   cat.tails.forEach((g, i) => {   // 関節ごとに位相が遅れる
     const lag = Math.sin(t * 2.2 - i * 0.8) * (i ? 0.16 : 0.1) * (mo ? 1 : 0) - bob * (i + 1) * 0.12;
@@ -3027,17 +3028,50 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       const u = active ? age / .52 : 0, joy = active ? Math.sin(Math.PI * u) : 0;
       const hop = active ? Math.sin(u * Math.PI) * .5 : 0;
       const stretch = active ? Math.sin(u * Math.PI * 4) * .1 : 0;
-      const idleCycle = elapsed % 2.0, idleHop = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .25 : 0; const idleSquash = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .08 : 0; const idleBob = Math.sin(elapsed * 2) * .08;
+      // 宝箱横の猫：4パターン循環 2.8s×4=11.2s（ジャンプだけ→4種に）
+      const PAT_DUR = 2.8, pat = Math.floor(elapsed / PAT_DUR) % 4, patT = elapsed % PAT_DUR, patU = patT / PAT_DUR;
+      let idleHop = 0, idleSquash = 0, idleBob = 0, idleBodyZ = 0, idleHeadY = 0, idleHeadZ = 0, idleHeadX = 0, idleArmX = 0, idleYaw = 0, idleTailAmp = 0, idleEar = 0;
+      if (pat === 0) { // 0 おすわり・しっぽゆらゆら（ジャンプなし）
+        idleBob = Math.sin(patT * 2.4) * .035;
+        idleBodyZ = Math.sin(patT * 2.4) * .02;
+        idleHeadY = Math.sin(patT * 1.7) * .14;
+        idleHeadZ = Math.sin(patT * 2.4) * .05;
+        idleTailAmp = .22; idleEar = Math.sin(patT * 2.4) * .06;
+      } else if (pat === 1) { // 1 ジャンプ（従来のジャンプはここだけ）
+        const jc = patT < .42 ? Math.sin(patT / .42 * Math.PI) : 0;
+        idleHop = jc * .30; idleSquash = jc * .09; idleBob = Math.sin(elapsed * 2) * .03;
+        idleTailAmp = .12; idleHeadY = Math.sin(patT * 4) * .08; idleEar = jc * .12;
+      } else if (pat === 2) { // 2 のび〜・耳ぷるぷる
+        const su = Math.sin(patU * Math.PI);
+        idleBob = su * .08; idleSquash = su * .10;
+        idleHeadX = -su * .22; idleArmX = -su * .85;
+        idleEar = su * Math.sin(patT * 9) * .28; idleTailAmp = .08;
+      } else { // 3 きょろきょろ・くるりん
+        idleHeadY = Math.sin(patT * 2.6) * .48;
+        idleYaw = Math.sin(patT * 2.6) * .10;
+        idleBodyZ = Math.sin(patT * 2.6) * .04;
+        idleTailAmp = .20; idleBob = Math.sin(patT * 3) * .02; idleEar = 0;
+      }
       cat.root.position.y = rewardCatGround + hop + idleHop + idleBob;
+      cat.root.rotation.y = -.36 + idleYaw;
       cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5), rewardCatScale * (1 + stretch + idleSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5));
-      cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : 0;
-      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
-      cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : 0;
-      cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy; });
+      cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : idleBodyZ;
+      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy + idleArmX; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
+      cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : idleHeadY;
+      cat.head.rotation.x = idleHeadX;
+      cat.head.rotation.z = idleHeadZ;
+      // 報酬猫の耳：従来は未制御で静止していたためパターン連動で動かす
+      cat.ears.forEach((e, i) => {
+        const sx = i ? 1 : -1; let earZ = sx * idleEar, earX = idleEar * .6;
+        if (pat === 3) { const alt = Math.floor(patT / .7) % 2; if (i === alt) { const a = Math.sin((patT % .7) / .7 * Math.PI) * .30; earZ = sx * a; earX = a * .6; } else { earZ = 0; earX = 0; } }
+        e.rotation.z = -sx * .32 + earZ; e.rotation.x = earX;
+      });
+      cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy + Math.sin(elapsed * 3 - i * .6) * idleTailAmp; });
+      cat.head.userData.rewardHeadZ = idleHeadZ;
     }
     if (!fresh.length && oldStars.length && elapsed > lastDrop) { const ti = Math.floor(elapsed / 1.5) % oldStars.length; oldStars.forEach((b, i) => { const s = i === ti ? 1 + .12 * Math.sin((elapsed % 1.5) / 1.5 * Math.PI * 2) : 1; b.mesh.scale.setScalar(rewardStarScale * s); }); }
     const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
-    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const idleEar = (elapsed % 2.0) < .35 ? .20 * Math.sin((elapsed % 2.0) / .35 * Math.PI) : 0; cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12 + idleEar; }
+    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const baseHeadZ = cat.head.userData.rewardHeadZ || 0; cat.head.rotation.z = baseHeadZ + pet * Math.sin(elapsed * 4) * .12; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     const afterAge = elapsed - lastDrop, hasAfter = (fresh.length || replayOld) && lastDrop > 0;
     const denseAfter = hasAfter && afterAge >= 0 && afterAge < 10;
