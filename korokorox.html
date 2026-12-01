@@ -256,7 +256,7 @@
   .month-mini-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px #65588944); }
   .month-empty { text-align: center; color: var(--ink2); padding: 22px 0; font-size: .83rem; }
   .month-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #fff; font-size: 1.05rem; }
-  .reward-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487088; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .reward-overlay { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 16px; background: #554870; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .reward-overlay[hidden] { display: none; }
   .reward-overlay.auto-delivery .reward-card { animation: rewardEnter .45s cubic-bezier(.2,.75,.2,1) both; }
   @keyframes rewardEnter { from { opacity: .45; transform: translateX(85px) scale(.95); } to { opacity: 1; transform: none; } }
@@ -360,8 +360,8 @@
   .sheet {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; transform: translateY(105%); transition: transform .32s var(--e-spring);
     padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0; max-width: 520px; margin: 0 auto;
-    background: rgba(255,255,255,.78); border: 2px solid var(--glass-b); border-bottom: 0; box-shadow: 0 -10px 30px rgba(120,90,160,.2);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    background: #fff; border: 2px solid var(--glass-b); border-bottom: 0; box-shadow: 0 -10px 30px rgba(120,90,160,.2);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .sheet.open { transform: translateY(0); }
   #sh-out, #sh-set { max-height: calc(100dvh - 12px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; }
@@ -1124,10 +1124,10 @@ function updateRestraintEffect() {
     const rimDur = effect.rimDuration || .95, rimSpan = effect.rimSpan || (PI / 2 + .16);
     const u = Math.min(1, t / rimDur), e = u * u * (3 - 2 * u), angle = -PI / 2 + rimSpan * e;
     effect.star.position.set(Math.cos(angle) * (RIM_R + 0.25), RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * (RIM_R + 0.25) + .46 * (1 - e));
-    effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
+    effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7); effect.star.scale.setScalar(effect.big ? 1.15 : 1.45);
     if (_dimEl) _dimEl.style.opacity = '0.28';
-    rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 12, 0.7, 0.35, 0.55); }
-    const starTheta = angle + Math.PI / 2, starCap = effect.big ? (effect.rimSpan || 8.01) : 1.60; if (starTheta >= 0 && starTheta <= starCap) { C.thetaT = Math.max(0, starTheta - 0.35); const gap = starTheta - C.theta; C.spd = gap < 0.45 ? 1.0 : (effect.big ? 6.0 : 3.2); }
+    rimGlow = 1; if (simT - (effect.lastSpark || 0) > .03) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffcc00', 18, 0.7, 0.35, 0.55, true); }
+    const starTheta = angle + Math.PI / 2, starCap = effect.big ? (effect.rimSpan || 8.01) : 1.60; if (starTheta >= 0 && starTheta <= starCap) { C.thetaT = Math.max(0, starTheta - (effect.big ? 0.55 : 0.35)); const gap = starTheta - C.theta; C.spd = gap < 0.45 ? 1.0 : (effect.big ? 6.0 : 3.2); }
   } else if (effect.phase === 'catch') {
     if (_dimEl) _dimEl.style.opacity = '0.15';
     const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
@@ -1405,12 +1405,12 @@ const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE
 const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.22, map: radialTex([[0, 'rgba(255,255,255,0.85)'], [0.4, 'rgba(255,255,255,0.55)'], [1, 'rgba(255,255,255,0)']]), vertexColors: true, transparent: true, opacity: 0.60, depthWrite: false, blending: THREE.NormalBlending }));
 pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
 for (let i = 0; i < PN; i++) pPos[i * 3 + 1] = -50;
-function burst(x, y, z, color, n, speed, lifeMin, lifeMax) {
+function burst(x, y, z, color, n, speed, lifeMin, lifeMax, flat) {
   const c = color instanceof THREE.Color ? color : new THREE.Color(color);
   for (let i = 0; i < n; i++) {
     const k = pHead; pHead = (pHead + 1) % PN; const a = rnd(0, TAU), e = rnd(-0.3, 1), sp = rnd(0.4, 1) * speed;
     pPos[k * 3] = x; pPos[k * 3 + 1] = y; pPos[k * 3 + 2] = z;
-    pVel[k * 3] = Math.cos(a) * sp * (1 - Math.abs(e) * 0.3); pVel[k * 3 + 1] = e * sp + speed * 0.4; pVel[k * 3 + 2] = Math.sin(a) * sp * (1 - Math.abs(e) * 0.3);
+    pVel[k * 3] = Math.cos(a) * sp * (1 - Math.abs(e) * 0.3) * (flat ? 1.3 : 1); pVel[k * 3 + 1] = e * sp * (flat ? 0.4 : 1) + speed * (flat ? 0.15 : 0.4); pVel[k * 3 + 2] = Math.sin(a) * sp * (1 - Math.abs(e) * 0.3) * (flat ? 1.3 : 1);
     pBase[k * 3] = Math.min(1, c.r * 1.3 + 0.15); pBase[k * 3 + 1] = Math.min(1, c.g * 1.3 + 0.15); pBase[k * 3 + 2] = Math.min(1, c.b * 1.3 + 0.15);
     pLife[k] = rnd(lifeMin !== undefined ? lifeMin : 0.65, lifeMax !== undefined ? lifeMax : 1.15);
   }
@@ -2291,8 +2291,8 @@ function initHistoryCatStage() {
   const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const grad = g.createRadialGradient(16, 16, 1, 16, 16, 15); grad.addColorStop(0, 'rgba(255,240,170,1)'); grad.addColorStop(.35, 'rgba(255,220,90,.95)'); grad.addColorStop(.70, 'rgba(255,205,20,.55)'); grad.addColorStop(1, 'rgba(255,205,20,0)'); g.fillStyle = grad; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
   const behindPool = Array.from({ length: 192 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; m.renderOrder = 5; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0, baseScale: .08, baseOp: .8 }; });
   let behindLast = 0, behindAcc = 0, behindDir = -1;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .012) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (0.70 + Math.random() * 0.60); q.vy = (Math.random() - .5) * .80; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.30 - Math.random() * .40 : .30 + Math.random() * .40; q.sprite.position.set(bx, .05 + Math.random() * .55, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
-  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .25 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u))); q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .006) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .56 + Math.random() * .34; q.life = q.max; q.vx = behindDir * (0.70 + Math.random() * 0.60); q.vy = (Math.random() - .5) * .40; q.baseScale = .05 + Math.random() * .06; q.baseOp = .70 + Math.random() * .25; const bx = behindDir < 0 ? -.20 - Math.random() * .60 : .20 + Math.random() * .60; q.sprite.position.set(bx, .15 + Math.random() * .30, (Math.random() - .5) * .20); q.sprite.visible = true; q.sprite.scale.setScalar(q.baseScale); q.sprite.material.opacity = q.baseOp; q.sprite.material.rotation = 0; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vx *= (1 - .25 * dt); q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; const behindS = Math.max(.02, (q.baseScale || .08) * (.70 + .30 * u)); q.sprite.scale.setScalar(behindS); q.sprite.material.rotation = 0; q.sprite.material.opacity = (q.baseOp || .8) * (u < .20 ? u / .20 : 1) * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
@@ -2391,7 +2391,7 @@ function initHistoryCatStage() {
       button.blur(); historyEl.scrollLeft = 0;
       wallet.visible = false; carriedStar.visible = true;
       return new Promise(resolve => {
-        const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth / 2;
+        const end = window.innerWidth - lane.getBoundingClientRect().left - button.offsetWidth - 8;
         delivering = { started: performance.now(), from: currentX, end, duration: Math.max(900, (end - currentX) / .28), yaw: cat.root.rotation.y, resolve, onProgress, burstDone: false };
         if (!frameId) frameId = requestAnimationFrame(draw);
       });
@@ -2943,7 +2943,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       const u = active ? age / .52 : 0, joy = active ? Math.sin(Math.PI * u) : 0;
       const hop = active ? Math.sin(u * Math.PI) * .5 : 0;
       const stretch = active ? Math.sin(u * Math.PI * 4) * .1 : 0;
-      const idleCycle = elapsed % 2.0, idleHop = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .25 : 0; const idleSquash = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .08 : 0; const idleBob = Math.sin(elapsed * 2) * .03;
+      const idleCycle = elapsed % 2.0, idleHop = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .25 : 0; const idleSquash = idleCycle < .35 ? Math.sin(idleCycle / .35 * Math.PI) * .08 : 0; const idleBob = Math.sin(elapsed * 2) * .08;
       cat.root.position.y = rewardCatGround + hop + idleHop + idleBob;
       cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5), rewardCatScale * (1 + stretch + idleSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5));
       cat.body.rotation.z = active ? Math.sin(age * 15) * .07 * joy : 0;
@@ -2953,7 +2953,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     }
     if (!fresh.length && oldStars.length && elapsed > lastDrop) { const ti = Math.floor(elapsed / 1.5) % oldStars.length; oldStars.forEach((b, i) => { const s = i === ti ? 1 + .12 * Math.sin((elapsed % 1.5) / 1.5 * Math.PI * 2) : 1; b.mesh.scale.setScalar(rewardStarScale * s); }); }
     const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
-    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const idleEar = (elapsed % 2.0) < .35 ? .16 * Math.sin((elapsed % 2.0) / .35 * Math.PI) : 0; cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12 + idleEar; }
+    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const idleEar = (elapsed % 2.0) < .35 ? .20 * Math.sin((elapsed % 2.0) / .35 * Math.PI) : 0; cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12 + idleEar; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     const afterAge = elapsed - lastDrop, hasAfter = (fresh.length || replayOld) && lastDrop > 0;
     const denseAfter = hasAfter && afterAge >= 0 && afterAge < 10;
