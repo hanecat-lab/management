@@ -102,16 +102,17 @@
     display: flex; align-items: baseline; gap: 4px; padding: 6px 26px 8px; border-radius: 999px; z-index: 5;
     pointer-events: none; white-space: nowrap;
   }
-  #chip-label { position: fixed; top: calc(78px + env(safe-area-inset-top)); right: 14px; z-index: 5; min-width: 86px; padding: 7px 15px; border: 2px solid #fff8e9; border-radius: 8px; background: linear-gradient(180deg, #fff6e4, #ecddc6); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; pointer-events: none; }
+  #chip-label { position: fixed; top: calc(86px + env(safe-area-inset-top)); right: 14px; z-index: 5; min-width: 86px; padding: 7px 15px; border: 2px solid #fff8e9; border-radius: 8px; background: linear-gradient(180deg, #fff6e4, #ecddc6); box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; text-align: center; font-size: .74rem; color: var(--ink); white-space: nowrap; pointer-events: none; }
   #chip-label::before, #chip-label::after { content: ''; position: absolute; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #b79bb3; transform: translateY(-50%); }
   #chip-label::before { left: 5px; } #chip-label::after { right: 5px; }
-  #spend-period { position: fixed; top: calc(78px + env(safe-area-inset-top)); left: 14px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; white-space: nowrap; font-size: .78rem; background: linear-gradient(180deg, #fff6c8, #ffd6e8 55%, #d9c8ff); border: 2px solid #fff; box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; }
+  #spend-period { position: fixed; top: calc(86px + env(safe-area-inset-top)); left: 14px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; white-space: nowrap; font-size: .78rem; background: linear-gradient(180deg, #fff6c8, #ffd6e8 55%, #d9c8ff); border: 2px solid #fff; box-shadow: 0 4px 0 #bfa9c34d, 0 7px 16px #8f749426; }
   #spend-period[hidden], #set-cash[hidden] { display: none; }
   #spend-period button { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 2px solid #7a5fb0; color: #4a3a6b; box-shadow: 0 2px 0 #7a5fb055; font-size: .9rem; transition: transform .12s; } 
   #spend-period button:active { transform: scale(.92); box-shadow: 0 1px 0 #7a5fb055; }
   #spend-period button:disabled { opacity: .35; }
   #spend-period-label { min-width: 92px; text-align: center; font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.05rem; letter-spacing: .02em; color: #4a3a6b; display: flex; align-items: baseline; justify-content: center; gap: 2px; } 
-  #spend-period-label .sp-year { color: #4a3a6b; font-size: 1.0rem; } 
+  #spend-period-label .sp-year { color: #4a3a6b; font-size: 1.0rem; }
+  #spend-period-label .sp-caption { font-size: .62rem; color: #7a5fb0; background: #fff; border: 1px solid #c9b8e8; padding: 1px 6px; border-radius: 999px; margin-right: 2px; letter-spacing: .05em; } 
   #spend-period-label .sp-month { color: #e85d8a; font-size: 1.18rem; } 
   #spend-period-label.pop { animation: monthPop .28s var(--e-spring); } 
   @keyframes monthPop { 0% { transform: scale(1.15); } 100% { transform: scale(1); } }
@@ -122,6 +123,12 @@
   #today-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 1.15rem; line-height: 1.3; color: #478399; }
   #chip .yen { font-size: 1.3rem; color: var(--pink); font-weight: 900; }
   #chip #bal { font-family: "DotGothic16", "Zen Maru Gothic", monospace; font-size: 2.5rem; line-height: 1.1; letter-spacing: .02em; color: var(--ink); }
+  #chip.compact5 { padding: 6px 18px 8px; }
+  #chip.compact5 #bal { font-size: 2.2rem; }
+  #chip.compact6 { padding: 6px 16px 8px; }
+  #chip.compact6 #bal { font-size: 1.9rem; }
+  #chip.compact7 { padding: 6px 14px 8px; }
+  #chip.compact7 #bal { font-size: 1.65rem; }
   #chip.bump { animation: bump .28s var(--e-spring); }
   @keyframes bump { 0% { transform: translateX(-50%) scale(1); } 40% { transform: translateX(-50%) scale(1.09); } 100% { transform: translateX(-50%) scale(1); } }
   #gear {
@@ -338,11 +345,11 @@
     position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .2s;
     padding: 6px 14px; border-radius: 16px; font-size: 1rem; color: var(--ink); white-space: nowrap;
     background: #fff; border: 2px solid var(--pink2); box-shadow: 0 4px 12px rgba(120,90,160,.2);
-    transform: translate(-50%, -100%);
+    transform: none;
   }
   #bubble.on { opacity: 1; }
   #bubble::after {
-    content: ''; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; background: #fff;
+    content: ''; position: absolute; left: var(--tail-x, 50%); bottom: -8px; width: 12px; height: 12px; background: #fff;
     border-right: 2px solid var(--pink2); border-bottom: 2px solid var(--pink2); transform: translateX(-50%) rotate(45deg);
   }
   #toast {
@@ -878,7 +885,8 @@ function nextDailyCatLine() {
 
 let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
 balEl.textContent = fmtN(chipShown);
-function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); }
+function updateChipSize(n) { const d = String(Math.floor(Math.abs(Number(n) || 0))).length; chipEl.classList.toggle('compact5', d === 5); chipEl.classList.toggle('compact6', d === 6); chipEl.classList.toggle('compact7', d >= 7); }
+function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); updateChipSize(n); }
 function chipTo(n, dur) {
   if (!(dur > 0)) return chipSet(n);
   chipTw = { from: chipShown, to: n, t0: performance.now(), dur: dur * 1000 };
@@ -888,7 +896,7 @@ function chipTo(n, dur) {
 function chipLoop(ts) {
   chipRaf = 0; if (!chipTw) return;
   const u = Math.min(1, (performance.now() - chipTw.t0) / chipTw.dur), e = 1 - Math.pow(1 - u, 3);
-  chipShown = chipTw.from + (chipTw.to - chipTw.from) * e; balEl.textContent = fmtN(chipShown);
+  chipShown = chipTw.from + (chipTw.to - chipTw.from) * e; balEl.textContent = fmtN(chipShown); updateChipSize(chipShown);
   if (u < 1) chipRaf = requestAnimationFrame(chipLoop); else chipSet(chipTw.to);
 }
 
@@ -1644,7 +1652,16 @@ const _p = new V3();
 function updBubble() {
   const now = performance.now(), txt = now < bubbleUntil ? bubbleTxt : (C.sleep > 0.8 && flows === 0 ? 'z z z' : '');
   if (!txt) { bubbleEl.classList.remove('on'); return; }
-  bubbleEl.textContent = txt; const bubbleW = bubbleEl.offsetWidth || 160, bubbleLeft = Math.min(Math.max(8, cv.clientWidth / 2 - bubbleW / 2), Math.max(8, cv.clientWidth - bubbleW - 8)); bubbleEl.style.left = bubbleLeft + 'px'; bubbleEl.style.top = (cv.clientHeight * 0.28) + 'px'; bubbleEl.classList.add('on');
+  bubbleEl.textContent = txt;
+  // 猫の頭の上に重ねる。画面外にはみ出さないようクランプし、しっぽは猫の方向へ
+  _p.copy(catHeadPos).project(camera);
+  const cx = (_p.x + 1) * cv.clientWidth / 2, cy = (1 - _p.y) * cv.clientHeight / 2;
+  const bubbleW = bubbleEl.offsetWidth || 160, bubbleH = bubbleEl.offsetHeight || 36;
+  const bubbleLeft = clamp(cx - bubbleW / 2, 8, Math.max(8, cv.clientWidth - bubbleW - 8));
+  const bubbleTop = clamp(cy - bubbleH - 16, 120, Math.max(120, cv.clientHeight - 200));
+  bubbleEl.style.left = bubbleLeft + 'px'; bubbleEl.style.top = bubbleTop + 'px';
+  bubbleEl.style.setProperty('--tail-x', clamp(cx - bubbleLeft, 18, Math.max(18, bubbleW - 18)) + 'px');
+  bubbleEl.classList.add('on');
 }
 
 // ---- 演出の時計・待ち ----
@@ -3760,9 +3777,9 @@ $('out-ok').addEventListener('click', async () => {
 function refreshModeUI(rebuild = true) {
   const spending = isSpendingMode();
   $('chip-label').textContent = spending ? '使った分' : '残高';
-  $('spend-period').hidden = !spending; refreshTodayDisplay();
+  $('spend-period').hidden = false; $('spend-period').setAttribute('aria-label', spending ? '使った分の表示月' : '表示する月'); refreshTodayDisplay();
   const [year, month] = displayMonth.split('-');
-  $('spend-period-label').innerHTML = '<span class="sp-year">' + year + '年</span><span class="sp-month">' + Number(month) + '月</span>';
+  $('spend-period-label').innerHTML = (spending ? '' : '<span class="sp-caption">表示月</span>') + '<span class="sp-year">' + year + '年</span><span class="sp-month">' + Number(month) + '月</span>';
   $('spend-next').disabled = displayMonth >= K.todayStr().slice(0, 7);
   $('b-in').textContent = spending ? '月別ジャンル' : '入れる';
   $('set-cash').hidden = spending;
@@ -3790,10 +3807,10 @@ function syncCalendar(forceCurrent = false) {
   if (dayChanged) { refreshTodayDisplay(); if (stage) { stage.rebuildToday(); stage.setDirty(); } }
 }
 function shiftDisplayMonth(delta) {
-  if (busy() || !isSpendingMode()) return;
+  if (busy()) return;
   const [y, m] = displayMonth.split('-').map(Number), date = new Date(y, m - 1 + delta, 1), next = K.todayStr(date).slice(0, 7);
   if (next > K.todayStr().slice(0, 7)) return;
-  displayMonth = next; refreshModeUI(); const _lbl = $('spend-period-label'); _lbl.classList.remove('pop'); void _lbl.offsetWidth; _lbl.classList.add('pop');
+  displayMonth = next; refreshModeUI(isSpendingMode()); const _lbl = $('spend-period-label'); _lbl.classList.remove('pop'); void _lbl.offsetWidth; _lbl.classList.add('pop');
 }
 $('spend-prev').addEventListener('click', () => shiftDisplayMonth(-1));
 $('spend-next').addEventListener('click', () => shiftDisplayMonth(1));
