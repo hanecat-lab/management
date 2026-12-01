@@ -143,6 +143,12 @@
   .history-cat-lane { position: relative; flex: none; width: min(100%, 600px); height: 86px; margin: 0 auto 2px; background: radial-gradient(ellipse 65% 3px at 50% 76px, #9587b02a, transparent); }
   /* Keep the running cat outside the horizontal scroll area; allow the return jump above the lane. */
   .history-cat-lane { overflow-x: clip; overflow-y: visible; }
+  .history-chest { position: absolute; right: 8px; top: 4px; z-index: 2; width: 70px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 3px solid #e9b853; border-radius: 10px 10px 14px 14px; background: linear-gradient(180deg, #ff8fa3, #d84a58); box-shadow: 0 6px 14px #71558c55, 0 0 14px #ffe790aa; color: #ffe790; font-weight: 900; pointer-events: none; }
+  .history-chest[hidden] { display: none; }
+  .history-chest .chest-star { font-size: 22px; line-height: 1; text-shadow: 0 0 8px #fff6b9; }
+  .history-chest .chest-label { font-size: .62rem; color: #fff; letter-spacing: .12em; line-height: 1; }
+  .history-chest.glow { animation: chestGlow 1s ease-in-out infinite alternate; }
+  @keyframes chestGlow { from { box-shadow: 0 6px 14px #71558c55, 0 0 10px #ffe79088; } to { box-shadow: 0 6px 14px #71558c55, 0 0 24px #ffe790cc; } }
   #history-close { position: absolute; left: 0; top: 0; width: 96px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
   #history-close:focus-visible { outline: 3px solid #8171cc; outline-offset: 2px; }
   #history-close canvas { display: block; width: 88px; height: 65px; pointer-events: none; }
@@ -455,7 +461,7 @@
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
   <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="reward-open" type="button">✦ 我慢のごほうび</button><button id="undo-last" type="button">直前を取り消す</button><button id="paw-filter" type="button" aria-pressed="false">🐾 肉球付きだけ</button></div></header>
-  <div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button></div>
+  <div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button><div id="history-chest" class="history-chest" hidden aria-hidden="true"><span class="chest-star">★</span><span class="chest-label">宝箱</span></div></div>
   <div id="history-reaction" class="history-reaction" role="status" hidden><span class="cat-face" aria-hidden="true">🐈‍⬛</span><span id="history-reaction-text"></span></div>
   <div id="history-list"></div>
   <div id="day-overlay" class="day-overlay" hidden>
@@ -1491,7 +1497,7 @@ const cat = makeCat(); cat.root.name = 'main-pet-cat'; scene.add(cat.root);
 const CAT_S = 1.15, RIM_R = (RIM_IN + RIM_OUT) / 2;
 // ねこの状態: theta = 奥のうつわの縁での位置(0=真後ろ・±で左右)
 const C = {
-  theta: 0, thetaT: 0, spd: 0.32, yaw: 0, walk: 0, nextBeh: 2.5, flick: false, lean: 0, look: 0, rainWatch: false,
+  theta: 0, thetaT: 0, spd: 0.32, yaw: 0, walk: 0, nextBeh: 2.5, flick: false, lean: 0, look: 0, rainWatch: false, faceOverride: null,
   tap: null, yawnT: -9, take: -9, cheerT: -9, sw: [{ t0: -9, dur: 0.25 }, { t0: -9, dur: 0.25 }], whipT: -9, sleep: 0, peek: 0, stillT: false
 };
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return d; };
@@ -1526,10 +1532,11 @@ function catUpdate(t, dt, mo) {
   const dth = C.thetaT - C.theta, mv = Math.abs(dth) > 0.02;
   C.theta += Math.sign(dth) * Math.min(Math.abs(dth), C.spd * dt);
   C.walk += ((mv && mo ? 1 : 0) - C.walk) * Math.min(1, dt * 8);
-  // 向き: 歩くときは進行方向、止まるとうつわの中心（=手前のカメラ側）を向く。しっぽで押すときは後ろ向き
   const whip = clamp((t - C.whipT) / 0.9, 0, 1), whipA = whip > 0 && whip < 1 ? Math.sin(whip * PI) : 0;
-  const ty = (mv && mo ? (dth > 0 ? PI / 2 : -PI / 2) : -C.theta) + whipA * 2.6;
-  C.yaw += angDiff(C.yaw, ty) * (mo ? Math.min(1, dt * 7) : 1);
+  // 向き: 歩くときは縁の接線方向、止まると中心を向く。サイドキャッチ/投げ中は faceOverride が優先（星=正面・投げ=右）。
+  const moveYaw = dth > 0 ? Math.atan2(Math.cos(C.theta), Math.sin(C.theta)) : Math.atan2(-Math.cos(C.theta), -Math.sin(C.theta));
+  const ty = (C.faceOverride != null ? C.faceOverride : (mv && mo ? moveYaw : -C.theta)) + whipA * 2.6;
+  C.yaw += angDiff(C.yaw, ty) * (mo ? Math.min(1, dt * (C.faceOverride != null ? 12 : 7)) : 1);
   const x = Math.sin(C.theta) * RIM_R, z = -Math.cos(C.theta) * RIM_R;
   // タップ（ボールをちょんと触る）
   let tapA = 0;
@@ -2025,15 +2032,16 @@ async function restraintBigStarAnim(totalAmount) {
     coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
     C.thetaT = 1.45; C.spd = 1.6;
     await wait(1.35); if (skipReq) return null;
-    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; catSwat(1, .35);
+    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; C.faceOverride = 0; catSwat(1, .35);
     await wait(.28); if (skipReq) return null;
+    C.faceOverride = Math.PI / 2;
     const pos = star.position.clone().project(camera);
     star.visible = false; rimGlow = 1;
     const transfer = await flyRestraintStar({ x: (pos.x + 1) * cv.clientWidth / 2, y: (1 - pos.y) * cv.clientHeight / 2 });
-    C.thetaT = 0; C.spd = .32;
+    C.faceOverride = null; C.thetaT = 0; C.spd = .32;
     return skipReq ? null : transfer;
   } finally {
-    clearRestraintEffect(); C.flick = false; C.spd = .32; C.thetaT = 0; rimGlow = 0; if (rimMat) rimMat.emissiveIntensity = 0;
+    clearRestraintEffect(); C.flick = false; C.spd = .32; C.thetaT = 0; C.faceOverride = null; rimGlow = 0; if (rimMat) rimMat.emissiveIntensity = 0;
   }
 }
 async function restraintSingleStarAnim(values) {
@@ -2057,16 +2065,17 @@ async function restraintSingleStarAnim(values) {
     coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
     C.thetaT = 1.45; C.spd = 2.4;
     await wait(.68); if (skipReq) return null;
-    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; catSwat(1, .35);
+    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; C.faceOverride = 0; catSwat(1, .35);
     await wait(.28); if (skipReq) return null;
-    // 手で受け取った星を画面座標へ引き継ぎ、右へ投げる。
+    // 手で受け取った星を画面座標へ引き継ぎ、右へ投げる。投げるときだけ右を向く。
+    C.faceOverride = Math.PI / 2;
     const pos = star.position.clone().project(camera);
     star.visible = false;
     const transfer = await flyRestraintStar({ x: (pos.x + 1) * cv.clientWidth / 2, y: (1 - pos.y) * cv.clientHeight / 2 });
-    C.thetaT = 0; C.spd = .32;
+    C.faceOverride = null; C.thetaT = 0; C.spd = .32;
     return skipReq ? null : transfer;
   } finally {
-    clearRestraintEffect(); C.flick = false; C.spd = .32; C.thetaT = 0;
+    clearRestraintEffect(); C.flick = false; C.spd = .32; C.thetaT = 0; C.faceOverride = null;
   }
 }
 
@@ -2265,8 +2274,8 @@ function initHistoryCatStage() {
   const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,244,190,1)'); grad.addColorStop(.4, 'rgba(255,223,134,.85)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const behindPool = Array.from({ length: 16 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let behindLast = 0, behindAcc = 0;
-  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .05) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .4 + Math.random() * .2; q.life = q.max; q.vx = -1 - Math.random() * .6; q.vy = (Math.random() - .5) * .35; q.sprite.position.set(-.28 - Math.random() * .18, .18 + Math.random() * .3, .05 + Math.random() * .1); q.sprite.visible = true; }
-  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.06 + .08 * (1 - u)); q.sprite.material.opacity = .9 * u; } }
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .05) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .4 + Math.random() * .2; q.life = q.max; q.vx = -1 - Math.random() * .6; q.vy = (Math.random() - .5) * .35; q.sprite.position.set(-.32 - Math.random() * .18, .18 + Math.random() * .3, 0); q.sprite.visible = true; q.sprite.material.opacity = .95; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.1 + .14 * (1 - u)); q.sprite.material.opacity = .95 * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
@@ -2291,7 +2300,7 @@ function initHistoryCatStage() {
       const run = Math.min(1, (ts - delivering.started) / delivering.duration);
       currentX = delivering.from + (delivering.end - delivering.from) * run;
       button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
-      cat.root.rotation.y = delivering.yaw + (Math.PI / 2 - delivering.yaw) * Math.min(1, run * 4);
+      cat.root.rotation.y = delivering.yaw + (Math.PI / 2 - delivering.yaw) * Math.min(1, run * 6);
       cat.body.position.y = Math.abs(Math.sin(t * 11)) * .045;
       cat.body.rotation.z = Math.sin(t * 11) * .065;
       cat.arms.forEach((arm, i) => { arm.rotation.x = Math.sin(t * 11 + i * Math.PI) * .22; });
@@ -2843,8 +2852,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const afterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,246,192,1)'); grad.addColorStop(.45, 'rgba(255,223,134,.8)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const afterPool = Array.from({ length: 12 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: afterTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
   let afterAcc = 0, afterPrev = 0;
-  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .08) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.2 + Math.random() * .8; q.life = q.max; q.vx = (Math.random() - .5) * .2; q.vy = .15 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 1.1, .55 + Math.random() * .2, .7 + (Math.random() - .5) * .4); q.sprite.visible = true; }
-  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.07 + .07 * (1 - u)); q.sprite.material.opacity = .85 * Math.sin(PI * (1 - u)) * u; } }
+  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .08) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.2 + Math.random() * .8; q.life = q.max; q.vx = (Math.random() - .5) * .2; q.vy = .15 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 2.2, 1.05 + Math.random() * .4, .6 + Math.random() * .6); q.sprite.visible = true; }
+  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.12 + .12 * (1 - u)); q.sprite.material.opacity = .95 * Math.sin(PI * (1 - u)); } }
   let nextLanding = 0, joyStarted = -10, petStarted = -10;
   const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
   canvas.style.touchAction = 'pan-y';
@@ -3134,6 +3143,8 @@ function historyBallStyle(v, el, gas = false) {
   if (tier === 5) { el.textContent = '¥'; el.style.textAlign = 'center'; el.style.lineHeight = size + 'px'; el.style.color = '#fff'; }
   return size;
 }
+function showHistoryChest() { const el = $('history-chest'); if (el) { el.hidden = false; el.classList.add('glow'); } }
+function hideHistoryChest() { const el = $('history-chest'); if (el) { el.hidden = true; el.classList.remove('glow'); } }
 async function playRestraintDelivery(item, session) {
   // メイン画面の右端へ飛んだ星を、履歴の左端から受け取って運ぶ。
   const button = $('history-close');
@@ -3164,12 +3175,13 @@ async function playRestraintDelivery(item, session) {
   if (historyCatStage) historyCatStage.receiveStar();
   if (restraintTransfer === bridge) restraintTransfer = null;
   star.remove(); historyDeliveryAnimation = null;
+  showHistoryChest();
   item.style.clipPath = 'inset(0 100% 0 0)';
   item.classList.remove('waiting'); item.classList.add('revealing');
   if (historyCatStage) {
     if (!(await historyCatStage.deliverStar(progress => {
       item.style.clipPath = 'inset(0 ' + ((1 - progress) * 100).toFixed(2) + '% 0 0)';
-    }))) return;
+    }))) { hideHistoryChest(); return; }
   } else {
     const end = window.innerWidth - button.getBoundingClientRect().width / 2;
     const duration = Math.max(780, (end - 7) / .34);
@@ -3184,12 +3196,13 @@ async function playRestraintDelivery(item, session) {
     }, 70);
     historyDeliveryAnimation = button.animate([{ transform: 'translateX(7px)' }, { transform: 'translateX(' + end + 'px)' }], { duration, easing: 'linear', fill: 'forwards' });
     historyPlaqueAnimation = item.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration, easing: 'linear', fill: 'forwards' });
-    try { await Promise.all([historyDeliveryAnimation.finished, historyPlaqueAnimation.finished]); } catch (error) { clearInterval(behindTimer); return; }
+    try { await Promise.all([historyDeliveryAnimation.finished, historyPlaqueAnimation.finished]); } catch (error) { clearInterval(behindTimer); hideHistoryChest(); return; }
     clearInterval(behindTimer);
     historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null;
     historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null;
   }
   item.style.clipPath = ''; item.classList.remove('revealing'); item.classList.add('revealed');
+  hideHistoryChest();
   if (session !== historySession || !historyEl.classList.contains('open')) return;
   if (historyCatStage) historyCatStage.pause();
   const fresh = state.entries.find(e => e.id === rewardFreshId);
@@ -3373,6 +3386,7 @@ function showHistory(freshId) {
   if (skipChain && freshEntry?.kind === 'restraint') { rewardMonth = freshEntry.date.slice(0, 7); rewardAutoChest = true; rewardOverlay.hidden = false; renderReward(); }
 }
 function closeHistory() {
+  hideHistoryChest();
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
   if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
   if (historyPlaqueAnimation) { historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null; }
