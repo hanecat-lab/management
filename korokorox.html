@@ -36,9 +36,9 @@
     --e-spring: cubic-bezier(.34,1.56,.64,1);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html { height: 100%; height: 100dvh; background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); }
+  html { height: 100%; height: 100dvh; background: #c9f2e1; background-color: #c9f2e1; }
   html, body { overflow: hidden; overscroll-behavior: none; }
-  body { min-height: 100%; min-height: 100dvh; }
+  body { min-height: 100%; min-height: 100dvh; min-height: calc(100dvh + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background-color: #c9f2e1; }
   body {
     font-family: "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
     color: var(--ink); font-weight: 700;
@@ -228,9 +228,9 @@
   .history-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; white-space: nowrap; font-size: clamp(1.12rem, 5vw, 1.5rem); }
   .day-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487077; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
   .day-overlay[hidden] { display: none; }
-  .month-overlay { position: fixed; inset: 0; z-index: 4; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .month-overlay { position: fixed; inset: 0; z-index: 4; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(0px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); background-color: #c9f2e1; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
   .month-overlay[hidden] { display: none; }
-  .month-card { position: relative; width: min(100%, 420px); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 17px 24px; border-radius: 28px; border: 2px solid #fff; background: linear-gradient(165deg, #fcfffe, #f0eaff); box-shadow: 0 17px 40px #493b6488; }
+  .month-card { position: relative; width: min(100%, 420px); flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; padding: 20px 17px 24px; border-radius: 28px; border: 2px solid #fff; background: linear-gradient(165deg, #fcfffe, #f0eaff); box-shadow: 0 17px 40px #493b6488; }
   .month-card h2 { font-size: 1.12rem; }
   .month-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0 8px; }
   .month-nav button { padding: 7px 13px; border-radius: 999px; background: #ffffff; box-shadow: 0 2px 8px #8677aa33; }
@@ -260,11 +260,11 @@
   .month-mini-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px #65588944); }
   .month-empty { text-align: center; color: var(--ink2); padding: 22px 0; font-size: .83rem; }
   .month-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #fff; font-size: 1.05rem; }
-  .reward-overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .reward-overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(0px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); background-color: #c9f2e1; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .reward-overlay[hidden] { display: none; }
   .reward-overlay.auto-delivery .reward-card { animation: rewardEnter .45s cubic-bezier(.2,.75,.2,1) both; }
   @keyframes rewardEnter { from { opacity: .45; transform: translateX(85px) scale(.95); } to { opacity: 1; transform: none; } }
-  .reward-card { position: relative; width: min(100%, 420px); height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; display: flex; flex-direction: column; padding: 14px 15px 12px; border-radius: 28px; border: 2px solid #fff9db; background: radial-gradient(circle at 87% 8%, #fff2b9, transparent 40%), linear-gradient(155deg, #fffaf9, #ece5ff); box-shadow: 0 17px 40px #493b6488, inset 0 0 26px #fff6d2; }
+  .reward-card { position: relative; width: min(100%, 420px); flex: 1 1 auto; height: auto; min-height: 0; max-height: none; overflow: auto; display: flex; flex-direction: column; padding: 14px 15px 12px; border-radius: 28px; border: 2px solid #fff9db; background: radial-gradient(circle at 87% 8%, #fff2b9, transparent 40%), linear-gradient(155deg, #fffaf9, #ece5ff); box-shadow: 0 17px 40px #493b6488, inset 0 0 26px #fff6d2; }
   .reward-card h2 { font-size: 1.12rem; padding-right: 32px; }
   .reward-card .month-nav { margin-top: 14px; }
   #reward-label { font-weight: 900; }
@@ -278,10 +278,10 @@
   .reward-entry { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; font-size: .78rem; color: #7c7297; }
   .reward-entry span { overflow-wrap: anywhere; }
   .reward-entry strong { flex: none; }
-  .reward-vessel { position: relative; width: min(100%, 380px); height: min(62dvh, 560px); flex: none; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; transition: background .35s ease; }
+  .reward-vessel { position: relative; width: min(100%, 380px); height: auto; flex: 1 1 auto; min-height: 340px; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff0c8d9, #d9c8ff66 68%, transparent 78%); overflow: hidden; transition: background .35s ease; }
   .reward-vessel.particle-dim { background: radial-gradient(ellipse at center, rgba(45,28,75,.38), rgba(30,18,55,.20) 70%); }
   .reward-vessel.particle-dim-soft { background: radial-gradient(ellipse at center, rgba(45,28,75,.18), rgba(30,18,55,.08) 70%); }
-  .reward-vessel.compact { height: min(52dvh, 460px); margin-bottom: 8px; }
+  .reward-vessel.compact { height: auto; flex: 1 1 auto; min-height: 340px; margin-bottom: 8px; }
   .reward-vessel canvas { display: block; width: 100%; height: 100%; }
   .reward-vessel.fallback canvas { display: none; }
   .reward-fallback { display: none; position: absolute; inset: 30px 22px 14px; padding: 48px 14px 14px; border: 8px ridge #f6cf74; border-radius: 20px 20px 36px 36px; background: linear-gradient(115deg, #a92b40, #d84a58, #a22b40); box-shadow: 0 12px 20px #71558c55; overflow: hidden; }
@@ -2763,12 +2763,12 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const light = new THREE.DirectionalLight(0xffefca, 2.3); light.position.set(-3, 5, 4); scene.add(light);
   const glow = new THREE.PointLight(0xffd986, 0, 4); glow.position.set(0, .55, .7); scene.add(glow);
   const makeMat = (color, extra = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .32, clearcoat: .65, ...extra });
-  const red = makeMat('#ffc0ce', { transparent: true, opacity: .23, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
+  const red = makeMat('#ffc0ce', { transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, roughness: .08, metalness: 0, clearcoat: 1, ior: 1.45 }), rimRed = makeMat('#d87587');
   const gold = makeMat('#e9b853', { metalness: .45 }), pawGold = makeMat('#ffe09a', { metalness: .3 });
   const pink = makeMat('#ed9ca9');
   const lidRimMat = makeMat('#e9b853', { metalness: .45, emissive: '#ffbe3a', emissiveIntensity: 1.1 });
   const ownedGeo = [], ownedMat = [red, rimRed, gold, pawGold, pink, lidRimMat];
-  const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.72); scene.add(chest);
+  const chest = new THREE.Group(); chest.name = 'red-cat-ear-chest'; chest.scale.setScalar(1.5); scene.add(chest);
   const cat = stage?.makeHistoryCat?.();
   // 拡大前の猫の実寸を測り、その高さだけ箱の底を下げる。
   const extraDepth = cat ? new THREE.Box3().setFromObject(cat.root).getSize(new THREE.Vector3()).y * .72 : .63;
@@ -2859,9 +2859,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   for (const [x, y] of [[-.13, -.16], [-.052, -.095], [.052, -.095], [.13, -.16]]) oval(pawGold, x, y, 1.005, .046, .057, .025);
   const floorGeo = new THREE.CircleGeometry(1.5, 32), floorMat = new THREE.MeshBasicMaterial({ color: '#9878ae', transparent: true, opacity: .16, depthWrite: false });
   const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(1.5); shadow.position.y = (-1.36 - extraDepth) * 1.5; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
-  const rewardCatScale = .72 * 1.3 * 2.5 * 1.15, rewardCatGround = (-1.34 - extraDepth) * 1.5;
+  const rewardCatScale = .72 * 1.3 * 2.5, rewardCatGround = (-1.34 - extraDepth) * 1.5;
   const tailRest = cat ? cat.tails.map(part => part.rotation.z) : [];
-  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(2.85, rewardCatGround, .69); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(3.02, rewardCatGround, .69); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
   const tokenGeo = makeRewardStarGeometry(); tokenGeo.computeBoundingBox(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
   const pileScale = Math.min(1, Math.cbrt(24 / Math.max(24, oldValues.length + newValues.length)));
@@ -2936,7 +2936,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right).normalize();
     const tanV = Math.tan(camera.fov * Math.PI / 360) * .86, tanH = tanV * camera.aspect;
     let distance = 0;
-    for (const x of [-2.62, 4.48]) for (const y of [(-1.43 - extraDepth) * 1.72, 2.55 * 1.72]) for (const z of [-3.44, 2.41]) {
+    for (const x of [-2.28, 3.9]) for (const y of [(-1.43 - extraDepth) * 1.5, 2.55 * 1.5]) for (const z of [-3.0, 2.1]) {
       const point = new THREE.Vector3(x, y, z).sub(target);
       distance = Math.max(distance, point.dot(direction) + Math.abs(point.dot(right)) / tanH, point.dot(direction) + Math.abs(point.dot(up)) / tanV);
     }
@@ -3013,9 +3013,10 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   }
   function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
+  let rewardRO = null; if (window.ResizeObserver && rewardVessel) { rewardRO = new ResizeObserver(() => { if (!ended) resize(); }); rewardRO.observe(rewardVessel); }
   if (animated) frame = requestAnimationFrame(loop);
   return { dispose() {
-    ended = true; if (rewardVessel) rewardVessel.classList.remove('particle-dim', 'particle-dim-soft'); cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
+    ended = true; if (typeof rewardRO !== 'undefined' && rewardRO) rewardRO.disconnect(); if (rewardVessel) rewardVessel.classList.remove('particle-dim', 'particle-dim-soft'); cancelAnimationFrame(frame); window.removeEventListener('resize', resize); document.removeEventListener('visibilitychange', visibility);
     stopPet(); canvas.removeEventListener('pointerdown', selectStar);
     ownedGeo.forEach(g => g.dispose()); ownedMat.forEach(m => m.dispose());
     if (cat) cat.root.traverse(o => { if (o.isMesh && o.material) o.material.dispose(); });
