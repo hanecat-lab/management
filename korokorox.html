@@ -1109,10 +1109,18 @@ function updateRestraintEffect() {
     const u = Math.min(1, t / rimDur), e = u * u * (3 - 2 * u), angle = -PI / 2 + rimSpan * e;
     effect.star.position.set(Math.cos(angle) * RIM_R, RIM_H + .34 + .4 * (1 - e) + .12 * Math.sin(PI * u), Math.sin(angle) * RIM_R + .46 * (1 - e));
     effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + e * .7);
-    if (effect.big) {
-      rimGlow = 1;
-      if (simT - (effect.lastSpark || 0) > .12) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffe49c', 3, 1); }
-    }
+    if (effect.big) { rimGlow = 1; if (simT - (effect.lastSpark || 0) > .12) { effect.lastSpark = simT; burst(effect.star.position.x, effect.star.position.y, effect.star.position.z, '#ffe49c', 3, 1); } }
+  } else if (effect.phase === 'catch') {
+    const rimSpan = effect.rimSpan || (PI / 2 + .16), angle = -PI / 2 + rimSpan;
+    const rimEndX = Math.cos(angle) * RIM_R, rimEndY = RIM_H + .34, rimEndZ = Math.sin(angle) * RIM_R;
+    const u = Math.min(1, t / .28);
+    const paw = cat.root.position, pawX = paw.x, pawY = paw.y + .55, pawZ = paw.z + .2;
+    const g = u < .6 ? (u / .6) * (u / .6) * (3 - 2 * (u / .6)) : 1;
+    const pull = u >= .6 ? Math.sin((u - .6) / .4 * PI) * .07 : 0;
+    effect.star.position.set(rimEndX + (pawX - rimEndX) * g - pull, rimEndY + (pawY - rimEndY) * g, rimEndZ + (pawZ - rimEndZ) * g);
+    effect.star.scale.setScalar(Math.max(.001, 1.45 * (1 - .12 * Math.sin(PI * u))));
+    effect.star.quaternion.copy(camera.quaternion); effect.star.rotateZ(-.3 + .7);
+    if (effect.big) rimGlow = 1;
   }
 }
 const playBowl = new THREE.Group(); playBowl.name = 'play-bowl'; scene.add(playBowl); playBowl.add(bowl, rim, plate, ...meshes);
@@ -2008,15 +2016,17 @@ async function restraintBigStarAnim(totalAmount) {
     coin.name = 'restraint-convert-coin'; star.name = 'restraint-rim-star';
     coin.position.set(cat.root.position.x, RIM_H + .74, cat.root.position.z + .46); coin.scale.setScalar(.001);
     star.position.copy(coin.position); star.visible = false; scene.add(coin, star);
-    restraintEffect = { coin, star, radius, t0: simT, phase: 'coin', big: true, rimDuration: 1.2, rimSpan: TAU, lastSpark: 0 };
+    restraintEffect = { coin, star, radius, t0: simT, phase: 'coin', big: true, rimDuration: 1.35, rimSpan: TAU + PI / 2 + .16, lastSpark: 0 };
     await wait(.22); if (skipReq) return null;
     catSwat(0, .3); await wait(.18); if (skipReq) return null;
     restraintEffect.phase = 'convert'; restraintEffect.t0 = simT;
     burst(coin.position.x, coin.position.y, coin.position.z, '#ffe49c', 12, 1.5); Snd.chime();
     await wait(.36); if (skipReq) return null;
     coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
-    C.thetaT = .9; C.spd = 1.2;
-    await wait(1.2); if (skipReq) return null;
+    C.thetaT = 1.45; C.spd = 1.6;
+    await wait(1.35); if (skipReq) return null;
+    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; catSwat(1, .35);
+    await wait(.28); if (skipReq) return null;
     const pos = star.position.clone().project(camera);
     star.visible = false; rimGlow = 1;
     const transfer = await flyRestraintStar({ x: (pos.x + 1) * cv.clientWidth / 2, y: (1 - pos.y) * cv.clientHeight / 2 });
@@ -2045,14 +2055,18 @@ async function restraintSingleStarAnim(values) {
     burst(coin.position.x, coin.position.y, coin.position.z, '#ffe49c', 12, 1.5); Snd.chime();
     await wait(.36); if (skipReq) return null;
     coin.visible = false; restraintEffect.phase = 'rim'; restraintEffect.t0 = simT;
+    C.thetaT = 1.45; C.spd = 2.4;
     await wait(.68); if (skipReq) return null;
-    // ふちの右側まで来た星を画面座標へ引き継ぎ、そのまま右端へ送り出す。
+    restraintEffect.phase = 'catch'; restraintEffect.t0 = simT; catSwat(1, .35);
+    await wait(.28); if (skipReq) return null;
+    // 手で受け取った星を画面座標へ引き継ぎ、右へ投げる。
     const pos = star.position.clone().project(camera);
     star.visible = false;
     const transfer = await flyRestraintStar({ x: (pos.x + 1) * cv.clientWidth / 2, y: (1 - pos.y) * cv.clientHeight / 2 });
+    C.thetaT = 0; C.spd = .32;
     return skipReq ? null : transfer;
   } finally {
-    clearRestraintEffect(); C.flick = false; C.spd = .32;
+    clearRestraintEffect(); C.flick = false; C.spd = .32; C.thetaT = 0;
   }
 }
 
@@ -2248,12 +2262,18 @@ function initHistoryCatStage() {
   }
   const carriedStar = new THREE.Mesh(makeRewardStarGeometry(), new THREE.MeshPhysicalMaterial({ color: '#ffdf86', metalness: .3, roughness: .25, clearcoat: 1 }));
   carriedStar.position.set(0, .21, .41); carriedStar.visible = false; cat.body.add(carriedStar);
+  const behindTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,244,190,1)'); grad.addColorStop(.4, 'rgba(255,223,134,.85)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const behindPool = Array.from({ length: 16 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: behindTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
+  let behindLast = 0, behindAcc = 0;
+  function spawnBehind(dt) { behindAcc += dt; if (behindAcc < .05) return; behindAcc = 0; const q = behindPool.find(v => v.life <= 0); if (!q) return; q.max = .4 + Math.random() * .2; q.life = q.max; q.vx = -1 - Math.random() * .6; q.vy = (Math.random() - .5) * .35; q.sprite.position.set(-.28 - Math.random() * .18, .18 + Math.random() * .3, .05 + Math.random() * .1); q.sprite.visible = true; }
+  function updateBehind(dt) { for (const q of behindPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.06 + .08 * (1 - u)); q.sprite.material.opacity = .9 * u; } }
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null;
   function draw(ts) {
     frameId = 0;
     if (!historyEl.classList.contains('open') || document.hidden) return;
+    const behindDt = Math.min(.05, (ts - (behindLast || ts)) / 1000 || .016); behindLast = ts; updateBehind(behindDt);
     const moving = state.settings.anim;
     const t = ts * .001, phase = t * .45;
     if (approaching) {
@@ -2277,6 +2297,7 @@ function initHistoryCatStage() {
       cat.arms.forEach((arm, i) => { arm.rotation.x = Math.sin(t * 11 + i * Math.PI) * .22; });
       cat.tails.forEach((part, i) => { part.rotation.z = Math.sin(t * 6 - i * .5) * .14; });
       carriedStar.rotation.z = t * 4;
+      spawnBehind(behindDt);
       if (delivering.onProgress) delivering.onProgress(run);
       renderer.render(scene, camera);
       if (run >= 1) { const resolve = delivering.resolve; delivering = null; resolve(true); return; }
@@ -2573,6 +2594,15 @@ function renderReward() {
     ball.addEventListener('click', () => { $('reward-star-amount').textContent = (entry.name || '我慢した') + ' · ¥' + fmtN(entry.amount); });
     fallback.appendChild(ball);
   }
+  if (motion && totalBalls) {
+    const fbLast = 1800;
+    for (let d = 0; d < 12; d++) {
+      const dot = document.createElement('span'); dot.setAttribute('aria-hidden', 'true');
+      dot.style.cssText = 'position:absolute;left:' + (38 + (d % 4) * 22 + Math.random() * 10) + 'px;top:118px;width:6px;height:6px;border-radius:50%;background:radial-gradient(circle,#fff6c0,#ffdf86 60%,transparent 70%);pointer-events:none;opacity:0;';
+      fallback.appendChild(dot);
+      dot.animate([{ transform: 'translate(0,0) scale(.6)', opacity: 0 }, { transform: 'translate(' + ((Math.random() - .5) * 18) + 'px,-18px) scale(1)', opacity: .9, offset: .25 }, { transform: 'translate(' + ((Math.random() - .5) * 28) + 'px,-52px) scale(.4)', opacity: 0 }], { duration: 1500 + Math.random() * 500, delay: fbLast + d * 650, iterations: 6, easing: 'ease-out' }).finished.then(() => dot.remove()).catch(() => dot.remove());
+    }
+  }
   // dispose() releases the previous WebGL context. A lost context cannot be reused on the same canvas.
   const oldCanvas = $('reward-canvas'), canvas = document.createElement('canvas');
   canvas.id = oldCanvas.id; canvas.setAttribute('aria-label', oldCanvas.getAttribute('aria-label'));
@@ -2810,6 +2840,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const freshAnimCount = Math.min(fresh.length, 20), replayAnimCount = Math.min(oldStars.length, 20);
   const lastDrop = fresh.length ? freshStart(freshAnimCount - 1) + .85 : replayOld ? replayStart(replayAnimCount - 1) + 1.2 : 0;
   const landingTimes = fresh.length ? [...new Set(fresh.slice(0, freshAnimCount).map((b, i) => freshStart(i) + .85 * .71))] : replayOld ? [...new Set(oldStars.slice(0, replayAnimCount).map((b, i) => replayStart(i) + 1.2 * .58))] : [];
+  const afterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30); grad.addColorStop(0, 'rgba(255,246,192,1)'); grad.addColorStop(.45, 'rgba(255,223,134,.8)'); grad.addColorStop(1, 'rgba(255,223,134,0)'); g.fillStyle = grad; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const afterPool = Array.from({ length: 12 }, () => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: afterTex, transparent: true, opacity: 0, depthWrite: false })); m.scale.setScalar(.001); m.visible = false; scene.add(m); return { sprite: m, life: 0, max: 1, vx: 0, vy: 0 }; });
+  let afterAcc = 0, afterPrev = 0;
+  function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .08) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.2 + Math.random() * .8; q.life = q.max; q.vx = (Math.random() - .5) * .2; q.vy = .15 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 1.1, .55 + Math.random() * .2, .7 + (Math.random() - .5) * .4); q.sprite.visible = true; }
+  function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.sprite.position.x += q.vx * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.07 + .07 * (1 - u)); q.sprite.material.opacity = .85 * Math.sin(PI * (1 - u)) * u; } }
   let nextLanding = 0, joyStarted = -10, petStarted = -10;
   const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
   canvas.style.touchAction = 'pan-y';
@@ -2885,12 +2920,19 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
     if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); cat.head.rotation.z = pet * Math.sin(elapsed * 4) * .12; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
-    glow.intensity = shine * 2.3;
+    const afterAge = elapsed - lastDrop, hasAfter = (fresh.length || replayOld) && lastDrop > 0;
+    if (hasAfter && afterAge >= 0 && afterAge < 10) glow.intensity = afterAge < .65 ? shine * 2.3 : .6 + .15 * Math.sin(elapsed * 2);
+    else if (hasAfter && afterAge >= 10 && afterAge < 10.5) glow.intensity = .6 * (1 - (afterAge - 10) / .5);
+    else if (hasAfter && afterAge >= 10.5) glow.intensity = 0;
+    else glow.intensity = shine * 2.3;
+    const afterDt = Math.min(.05, elapsed - (afterPrev || elapsed) || .016); afterPrev = elapsed;
+    if (hasAfter && afterAge >= 0 && afterAge < 10) spawnAfter(afterDt);
+    updateAfter(afterDt);
     if (fresh.length && elapsed >= lastDrop && !celebrated) { celebrated = true; if (!freshGrouped) Snd.chime(); }
     renderer.render(scene, camera);
-    if (elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop); else hideMotionSkip();
+    if (elapsed < Math.max(lastDrop + 10.5, petStarted + 1.6)) frame = requestAnimationFrame(loop); else hideMotionSkip();
   }
-  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < Math.max(lastDrop + 1.25, petStarted + 1.6)) frame = requestAnimationFrame(loop); }
+  function visibility() { if (document.hidden) { cancelAnimationFrame(frame); frame = 0; last = 0; } else if (!ended && animated && !frame && elapsed < Math.max(lastDrop + 10.5, petStarted + 1.6)) frame = requestAnimationFrame(loop); }
   resize(); window.addEventListener('resize', resize); document.addEventListener('visibilitychange', visibility);
   if (animated && (fresh.length || replayOld)) frame = requestAnimationFrame(loop);
   return { dispose() {
@@ -3131,9 +3173,19 @@ async function playRestraintDelivery(item, session) {
   } else {
     const end = window.innerWidth - button.getBoundingClientRect().width / 2;
     const duration = Math.max(780, (end - 7) / .34);
+    const behindTimer = setInterval(() => {
+      if (!historyEl.classList.contains('open')) return;
+      const r = button.getBoundingClientRect();
+      const dot = document.createElement('span'); dot.setAttribute('aria-hidden', 'true');
+      dot.style.cssText = 'position:fixed;left:' + (r.left - 6) + 'px;top:' + (r.top + 20 + Math.random() * 24) + 'px;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle,#fff6c0,#ffdf86 60%,transparent 70%);pointer-events:none;z-index:8;';
+      historyEl.appendChild(dot);
+      const run = dot.animate([{ transform: 'translate(0,0) scale(1)', opacity: .9 }, { transform: 'translate(' + (-28 - Math.random() * 22) + 'px,' + ((Math.random() - .5) * 14) + 'px) scale(.3)', opacity: 0 }], { duration: 420 + Math.random() * 180, easing: 'ease-out' });
+      run.finished.then(() => dot.remove()).catch(() => dot.remove());
+    }, 70);
     historyDeliveryAnimation = button.animate([{ transform: 'translateX(7px)' }, { transform: 'translateX(' + end + 'px)' }], { duration, easing: 'linear', fill: 'forwards' });
     historyPlaqueAnimation = item.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration, easing: 'linear', fill: 'forwards' });
-    try { await Promise.all([historyDeliveryAnimation.finished, historyPlaqueAnimation.finished]); } catch (error) { return; }
+    try { await Promise.all([historyDeliveryAnimation.finished, historyPlaqueAnimation.finished]); } catch (error) { clearInterval(behindTimer); return; }
+    clearInterval(behindTimer);
     historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null;
     historyPlaqueAnimation.cancel(); historyPlaqueAnimation = null;
   }
