@@ -11,7 +11,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#554870">
+  <meta name="theme-color" content="#c9f2e1">
   <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ころころ財布">
@@ -36,16 +36,16 @@
     --e-spring: cubic-bezier(.34,1.56,.64,1);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html { height: 100%; height: 100dvh; height: -webkit-fill-available; background: #554870; }
+  html { height: 100%; height: 100dvh; background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); }
   html, body { overflow: hidden; overscroll-behavior: none; }
-  body { min-height: 100%; min-height: 100dvh; min-height: -webkit-fill-available; }
+  body { min-height: 100%; min-height: 100dvh; }
   body {
     font-family: "Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
     color: var(--ink); font-weight: 700;
     background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%);
     -webkit-user-select: none; user-select: none; touch-action: manipulation;
   }
-  #cv { position: fixed; inset: 0; width: 100%; height: 100%; height: 100dvh; height: 100svh; display: block; touch-action: none; outline: none; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
   button { font-family: inherit; font-weight: 900; color: var(--ink); border: 0; cursor: pointer; }
   .glass {
     background: var(--glass); border: 2px solid var(--glass-b); box-shadow: var(--shadow);
@@ -128,7 +128,7 @@
   }
   /* 穴の向こう側: 支出の札が水面に浮かぶ履歴画面 */
   #history {
-    position: fixed; inset: 0; height: 100dvh; height: 100svh; height: -webkit-fill-available; z-index: 15; display: none; flex-direction: column;
+    position: fixed; inset: 0; z-index: 15; display: none; flex-direction: column;
     background: radial-gradient(ellipse at 50% -15%, #fff9e6 0, transparent 58%), linear-gradient(180deg, #d4f4ff, #e5dbff 54%, #e0f7ed);
     overflow: hidden; overflow: clip;
   }
@@ -228,7 +228,7 @@
   .history-amount { font-family: "DotGothic16", "Zen Maru Gothic", monospace; white-space: nowrap; font-size: clamp(1.12rem, 5vw, 1.5rem); }
   .day-overlay { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 16px; background: #55487077; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
   .day-overlay[hidden] { display: none; }
-  .month-overlay { position: fixed; inset: 0; height: 100dvh; height: 100svh; height: -webkit-fill-available; z-index: 4; display: flex; align-items: center; justify-content: center; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: #55487088; -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+  .month-overlay { position: fixed; inset: 0; z-index: 4; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
   .month-overlay[hidden] { display: none; }
   .month-card { position: relative; width: min(100%, 420px); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px 17px 24px; border-radius: 28px; border: 2px solid #fff; background: linear-gradient(165deg, #fcfffe, #f0eaff); box-shadow: 0 17px 40px #493b6488; }
   .month-card h2 { font-size: 1.12rem; }
@@ -260,11 +260,11 @@
   .month-mini-canvas { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 4px #65588944); }
   .month-empty { text-align: center; color: var(--ink2); padding: 22px 0; font-size: .83rem; }
   .month-close { position: absolute; right: 12px; top: 12px; width: 35px; height: 35px; border-radius: 50%; background: #fff; font-size: 1.05rem; }
-  .reward-overlay { position: fixed; inset: 0; height: 100dvh; height: 100svh; height: -webkit-fill-available; z-index: 5; display: flex; align-items: center; justify-content: center; padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: #554870; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .reward-overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: stretch; justify-content: center; padding: calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, #ffd9c7 0%, #d9ccff 55%, #c9f2e1 100%); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .reward-overlay[hidden] { display: none; }
   .reward-overlay.auto-delivery .reward-card { animation: rewardEnter .45s cubic-bezier(.2,.75,.2,1) both; }
   @keyframes rewardEnter { from { opacity: .45; transform: translateX(85px) scale(.95); } to { opacity: 1; transform: none; } }
-  .reward-card { position: relative; width: min(100%, 420px); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; padding: 20px 17px calc(24px + env(safe-area-inset-bottom)); border-radius: 28px; border: 2px solid #fff9db; background: radial-gradient(circle at 87% 8%, #fff2b9, transparent 40%), linear-gradient(155deg, #fffaf9, #ece5ff); box-shadow: 0 17px 40px #493b6488, inset 0 0 26px #fff6d2; }
+  .reward-card { position: relative; width: min(100%, 420px); height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; display: flex; flex-direction: column; padding: 14px 15px 12px; border-radius: 28px; border: 2px solid #fff9db; background: radial-gradient(circle at 87% 8%, #fff2b9, transparent 40%), linear-gradient(155deg, #fffaf9, #ece5ff); box-shadow: 0 17px 40px #493b6488, inset 0 0 26px #fff6d2; }
   .reward-card h2 { font-size: 1.12rem; padding-right: 32px; }
   .reward-card .month-nav { margin-top: 14px; }
   #reward-label { font-weight: 900; }
@@ -278,13 +278,13 @@
   .reward-entry { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; font-size: .78rem; color: #7c7297; }
   .reward-entry span { overflow-wrap: anywhere; }
   .reward-entry strong { flex: none; }
-  .reward-vessel { position: relative; width: min(100%, 380px); height: min(56dvh, 440px); margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; transition: background .35s ease; }
+  .reward-vessel { position: relative; width: min(100%, 380px); height: min(62dvh, 560px); flex: none; margin: 4px auto 0; border-radius: 24px; background: radial-gradient(ellipse at center, #fff5d9ad, transparent 70%); overflow: hidden; transition: background .35s ease; }
   .reward-vessel.particle-dim { background: radial-gradient(ellipse at center, rgba(45,28,75,.38), rgba(30,18,55,.20) 70%); }
   .reward-vessel.particle-dim-soft { background: radial-gradient(ellipse at center, rgba(45,28,75,.18), rgba(30,18,55,.08) 70%); }
-  .reward-vessel.compact { height: min(38dvh, 320px); margin-bottom: 10px; }
+  .reward-vessel.compact { height: min(52dvh, 460px); margin-bottom: 8px; }
   .reward-vessel canvas { display: block; width: 100%; height: 100%; }
   .reward-vessel.fallback canvas { display: none; }
-  .reward-fallback { display: none; position: absolute; inset: 44px 22px 18px; padding: 48px 14px 14px; border: 8px ridge #f6cf74; border-radius: 20px 20px 36px 36px; background: linear-gradient(115deg, #a92b40, #d84a58, #a22b40); box-shadow: 0 12px 20px #71558c55; overflow: hidden; }
+  .reward-fallback { display: none; position: absolute; inset: 30px 22px 14px; padding: 48px 14px 14px; border: 8px ridge #f6cf74; border-radius: 20px 20px 36px 36px; background: linear-gradient(115deg, #a92b40, #d84a58, #a22b40); box-shadow: 0 12px 20px #71558c55; overflow: hidden; }
   .reward-vessel.fallback .reward-fallback { display: flex; flex-wrap: wrap; align-content: flex-end; justify-content: center; gap: 3px; }
   .reward-vessel.fallback.lid-closed .reward-fallback .reward-ball { opacity: 0; visibility: hidden; }
   .reward-vessel.fallback.lid-closed .reward-fallback::after { content: 'フタを閉じたよ'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px; text-align: center; background: linear-gradient(180deg, #ff8fa3, #d84a58); color: #fff; font-size: .85rem; font-weight: 800; border-radius: 12px; }
@@ -2861,7 +2861,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   const shadow = new THREE.Mesh(floorGeo, floorMat); shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(1.5); shadow.position.y = (-1.36 - extraDepth) * 1.5; scene.add(shadow); ownedGeo.push(floorGeo); ownedMat.push(floorMat);
   const rewardCatScale = .72 * 1.3 * 2.5 * 1.15, rewardCatGround = (-1.34 - extraDepth) * 1.5;
   const tailRest = cat ? cat.tails.map(part => part.rotation.z) : [];
-  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(3.02, rewardCatGround, .69); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
+  if (cat) { cat.root.name = 'reward-companion-cat'; cat.root.position.set(2.85, rewardCatGround, .69); cat.root.scale.setScalar(rewardCatScale); cat.root.rotation.y = -.36; scene.add(cat.root); }
   const tokenGeo = makeRewardStarGeometry(); tokenGeo.computeBoundingBox(); ownedGeo.push(tokenGeo);
   const tokenMats = ['#ffe38b', '#ffd3a2', '#fff2bc', '#ddb5f4'].map(color => makeMat(color, { metalness: .28, flatShading: true })); ownedMat.push(...tokenMats);
   const pileScale = Math.min(1, Math.cbrt(24 / Math.max(24, oldValues.length + newValues.length)));
@@ -2934,9 +2934,9 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     const viewingAngle = Math.atan2(3.4, Math.hypot(2.3, 7.3)) - Math.PI / 18;
     const direction = new THREE.Vector3(2.3, Math.hypot(2.3, 7.3) * Math.tan(viewingAngle), 7.3).normalize();
     const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right).normalize();
-    const tanV = Math.tan(camera.fov * Math.PI / 360) * 1.35, tanH = tanV * camera.aspect;
+    const tanV = Math.tan(camera.fov * Math.PI / 360) * .86, tanH = tanV * camera.aspect;
     let distance = 0;
-    for (const x of [-2.28, 3.9]) for (const y of [(-1.43 - extraDepth) * 1.5, 2.55 * 1.5]) for (const z of [-3.0, 2.1]) {
+    for (const x of [-2.62, 4.48]) for (const y of [(-1.43 - extraDepth) * 1.72, 2.55 * 1.72]) for (const z of [-3.44, 2.41]) {
       const point = new THREE.Vector3(x, y, z).sub(target);
       distance = Math.max(distance, point.dot(direction) + Math.abs(point.dot(right)) / tanH, point.dot(direction) + Math.abs(point.dot(up)) / tanV);
     }
