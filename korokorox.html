@@ -139,6 +139,11 @@
   #chip.compact6 { padding: 6px 16px 8px; }
   #chip.compact6 #bal { font-size: 1.9rem; }
   #chip.compact7 { padding: 6px 14px 8px; }
+  /* ---- 金額を隠す（メイン＋今日だけ） ---- */
+  #chip.amounts-hidden, #today-chip.amounts-hidden { pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  #chip.amounts-hidden { min-width: 150px; justify-content: center; }
+  #chip.amounts-hidden #bal { font-size: 2.1rem; letter-spacing: .12em; }
+  #today-chip.amounts-hidden #today-amount { letter-spacing: .12em; }
   #chip.compact7 #bal { font-size: 1.65rem; }
   #chip.bump { animation: bump .28s var(--e-spring); }
   @keyframes bump { 0% { transform: translateX(-50%) scale(1); } 40% { transform: translateX(-50%) scale(1.09); } 100% { transform: translateX(-50%) scale(1); } }
@@ -548,7 +553,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed65・履歴検索と緑マフラー</div>
+<div id="ver-badge">fixed66・金額を隠す</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -677,6 +682,8 @@
   <label class="row"><span>アプリ内のアニメ</span><input type="checkbox" id="set-anim"></label>
   <p class="foot">端末の「動きを減らす」設定に関係なく、このスイッチで切り替えます。</p>
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
+  <label class="row"><span>金額を隠す</span><input type="checkbox" id="set-hide-amounts"></label>
+  <p class="foot">メインの金額と今日使った分を ¥••• にします。隠しているときは、その金額を長押ししている間だけ見られます。履歴や月別の金額は隠れません。</p>
   <label class="row"><span>天気の地域</span><select id="set-weather-city"></select></label>
   <p class="foot">開いた時の一言目に、選んだ地域の天気を伝えます。無料の天気予報を使います。</p>
   <label class="row"><span>天気の演出テスト</span><select id="set-weather-test"><option value="">実際の天気</option><option value="sunny">晴れ</option><option value="cloudy">曇り</option><option value="rain">雨</option><option value="snow">雪</option><option value="hot">暑い</option><option value="cold">寒い</option></select></label>
@@ -740,7 +747,7 @@ function normalize(raw) {
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money', weatherCity: typeof r.settings?.weatherCity === 'string' && r.settings.weatherCity ? r.settings.weatherCity : 'iwade' }
+    settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money', weatherCity: typeof r.settings?.weatherCity === 'string' && r.settings.weatherCity ? r.settings.weatherCity : 'iwade', hideAmounts: r.settings?.hideAmounts === true }
   };
   const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
   if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
@@ -881,7 +888,7 @@ function spentToday(date = K.todayStr()) {
   return state.entries.reduce((sum, e) => e.kind === 'spend' && e.amount > 0 && e.date === date ? sum + e.amount : sum, 0);
 }
 function refreshTodayDisplay(amount = spentToday()) {
-  const chip = $('today-chip'); const prev = $('today-amount').textContent; chip.hidden = !isSpendingMode(); const next = '¥' + fmtN(amount); $('today-amount').textContent = next; if (!chip.hidden && state.settings.anim && prev !== next) { chip.classList.remove('gold-blink'); void chip.offsetWidth; chip.classList.add('gold-blink'); clearTimeout(chip._goldTimer); chip._goldTimer = setTimeout(() => chip.classList.remove('gold-blink'), 600); }
+  const chip = $('today-chip'); const prev = $('today-amount').textContent; chip.hidden = !isSpendingMode(); const next = isAmountEffectivelyHidden() ? '¥•••' : '¥' + fmtN(amount); $('today-amount').textContent = next; chip.classList.toggle('amounts-hidden', isAmountEffectivelyHidden()); if (!chip.hidden && state.settings.anim && prev !== next) { chip.classList.remove('gold-blink'); void chip.offsetWidth; chip.classList.add('gold-blink'); clearTimeout(chip._goldTimer); chip._goldTimer = setTimeout(() => chip.classList.remove('gold-blink'), 600); }
 }
 const displayAmount = () => isSpendingMode() ? spentInMonth(displayMonth) : state.balance;
 
@@ -1016,9 +1023,39 @@ function nextDailyCatLine() {
   return line;
 }
  let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
-balEl.textContent = fmtN(chipShown);
+balEl.textContent = (state.settings.hideAmounts ? '•••' : fmtN(chipShown));
 function updateChipSize(n) { const d = String(Math.floor(Math.abs(Number(n) || 0))).length; chipEl.classList.toggle('compact5', d === 5); chipEl.classList.toggle('compact6', d === 6); chipEl.classList.toggle('compact7', d >= 7); }
-function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); updateChipSize(n); }
+let amountPeek = false;
+const isAmountHidden = () => !!state.settings.hideAmounts;
+const isAmountEffectivelyHidden = () => isAmountHidden() && !amountPeek;
+function applyAmountPrivacy() {
+  const hidden = isAmountEffectivelyHidden();
+  chipEl.classList.toggle('amounts-hidden', hidden);
+  const tc = $('today-chip'); if (tc) tc.classList.toggle('amounts-hidden', hidden);
+  if (hidden) {
+    balEl.textContent = '•••';
+    const ta = $('today-amount'); if (ta) ta.textContent = '¥•••';
+    chipEl.classList.remove('compact5', 'compact6', 'compact7');
+    chipEl.setAttribute('aria-label', '金額は隠れています。長押しで一瞬だけ見られます');
+    if (tc) tc.setAttribute('aria-label', '今日使った分は隠れています。長押しで一瞬だけ見られます');
+  } else {
+    balEl.textContent = fmtN(chipShown);
+    updateChipSize(chipShown);
+    const ta = $('today-amount'); if (ta) ta.textContent = '¥' + fmtN(spentToday());
+    chipEl.removeAttribute('aria-label');
+    if (tc) tc.removeAttribute('aria-label');
+  }
+}
+function setAmountPeek(on) { if (!isAmountHidden()) return; const next = !!on; if (amountPeek === next) return; amountPeek = next; applyAmountPrivacy(); }
+function bindAmountPeek(el) {
+  if (!el) return;
+  el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; setAmountPeek(true); });
+  const end = () => setAmountPeek(false);
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end); el.addEventListener('lostpointercapture', end);
+  el.addEventListener('contextmenu', e => { if (isAmountHidden()) e.preventDefault(); });
+}
+function chipSet(n) { chipTw = null; chipShown = n; applyAmountPrivacy(); }
+bindAmountPeek(chipEl); bindAmountPeek($('today-chip')); applyAmountPrivacy();
 let chipGoldTimer = 0; function flashChipGold() {
   if (!state.settings.anim) return; chipEl.classList.remove('gold-blink'); void chipEl.offsetWidth; chipEl.classList.add('gold-blink'); clearTimeout(chipGoldTimer); chipGoldTimer = setTimeout(() => chipEl.classList.remove('gold-blink'), 600);
 }
@@ -1031,7 +1068,7 @@ function chipTo(n, dur) {
 function chipLoop(ts) {
   chipRaf = 0; if (!chipTw) return;
   const u = Math.min(1, (performance.now() - chipTw.t0) / chipTw.dur), e = 1 - Math.pow(1 - u, 3);
-  chipShown = chipTw.from + (chipTw.to - chipTw.from) * e; balEl.textContent = fmtN(chipShown); updateChipSize(chipShown);
+  chipShown = chipTw.from + (chipTw.to - chipTw.from) * e; if (isAmountEffectivelyHidden()) { balEl.textContent = '•••'; chipEl.classList.remove('compact5', 'compact6', 'compact7'); } else { balEl.textContent = fmtN(chipShown); updateChipSize(chipShown); }
   if (u < 1) chipRaf = requestAnimationFrame(chipLoop); else chipSet(chipTw.to);
 }
 
@@ -4146,7 +4183,7 @@ window.addEventListener('pageshow', () => syncCalendar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCalendar(); });
 setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 // 設定
-$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const testSel = $('set-weather-test'); if (testSel) testSel.value = weatherTestKind || ''; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
+$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const _hideChk = $('set-hide-amounts'); if (_hideChk) _hideChk.checked = !!state.settings.hideAmounts; const testSel = $('set-weather-test'); if (testSel) testSel.value = weatherTestKind || ''; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
   state.settings.anim = !!enabled; save(); applyWeatherFx();
   if (!state.settings.anim) { cancelRestraintFlight(); if (stage?.busy()) stage.skip(); }
@@ -4160,6 +4197,7 @@ function applyAnimationSetting(enabled) {
   }
 }
 $('set-anim').addEventListener('change', e => applyAnimationSetting(e.target.checked));
+$('set-hide-amounts').addEventListener('change', e => { state.settings.hideAmounts = !!e.target.checked; amountPeek = false; save(); applyAmountPrivacy(); toast(state.settings.hideAmounts ? '金額を隠したよ。長押しで一瞬だけ見られるよ' : '金額を見せたよ'); });
 $('set-weather-test').addEventListener('change', e => { const v = e.target.value; if (v && !['sunny','cloudy','rain','snow','hot','cold'].includes(v)) return; weatherTestKind = v || null; try { if (weatherTestKind) localStorage.setItem('korokoro_weather_test', weatherTestKind); else localStorage.removeItem('korokoro_weather_test'); } catch (e2) {} applyWeatherFx(); toast(weatherTestKind ? '天気の演出テスト中だよ' : '実際の天気に戻したよ'); });
 $('set-weather-city').addEventListener('change', e => { const id = e.target.value; if (!WEATHER_CITIES.some(c => c.id === id)) return; state.settings.weatherCity = id; save(); loadWeather(true); toast('天気の地域を' + weatherCity().name + 'にしたよ'); });
   $('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
@@ -4205,8 +4243,8 @@ $('backup-file').addEventListener('change', async e => {
     await exclusive(async () => {
       Object.assign(state, restored); save();
       displayMonth = calendarMonth = K.todayStr().slice(0, 7); refreshModeUI();
-      $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound;
-      Snd.setOn(state.settings.sound); closeSheets(); closeHistory(); toast('記録を復元したよ');
+      $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const _rh = $('set-hide-amounts'); if (_rh) _rh.checked = !!state.settings.hideAmounts; amountPeek = false;
+      Snd.setOn(state.settings.sound); closeSheets(); closeHistory(); applyAmountPrivacy(); toast('記録を復元したよ');
     });
   } catch (error) { toast('復元できないファイルだよ: ' + error.message); }
 });
@@ -4255,7 +4293,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed65-history-search-green-muffler'; console.log('[koro] fixed65 history search green muffler');
+window.__KORO_VER = 'fixed66-hide-amounts'; console.log('[koro] fixed66 hide amounts');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
