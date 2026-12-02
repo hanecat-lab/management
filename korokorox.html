@@ -492,7 +492,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed44・蓋ゆっくり戻り</div>
+<div id="ver-badge">fixed49・天気を一言目に</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -609,6 +609,8 @@
   <label class="row"><span>アプリ内のアニメ</span><input type="checkbox" id="set-anim"></label>
   <p class="foot">端末の「動きを減らす」設定に関係なく、このスイッチで切り替えます。</p>
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
+  <label class="row"><span>天気の地域</span><select id="set-weather-city"></select></label>
+  <p class="foot">開いた時の一言目に、選んだ地域の天気を伝えます。無料の天気予報を使います。</p>
   <button id="set-cash" class="sheet-action" type="button">財布の残高を合わせる</button>
   <button id="set-cats" class="sheet-action" type="button">ジャンルを編集</button>
   <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
@@ -668,7 +670,7 @@ function normalize(raw) {
     })) : [],
     cats: Array.isArray(r.cats) && r.cats.length ? r.cats.map(c => ({ id: Number(c.id), name: String(c.name) })) : DEFAULT_CATS.map(c => Object.assign({}, c)),
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
-    settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money' }
+    settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money', weatherCity: typeof r.settings?.weatherCity === 'string' && r.settings.weatherCity ? r.settings.weatherCity : 'iwade' }
   };
   const gasCat = s.cats.find(c => c.id === GAS_CAT_ID);
   if (gasCat) gasCat.name = 'ガソリン'; else s.cats.push({ id: GAS_CAT_ID, name: 'ガソリン' });
@@ -846,6 +848,14 @@ function wishRemainderText(wish) {
   if (diff <= 0) return '今なら買えるよ';
   return 'あと¥' + fmtN(diff) + 'で買えるよ';
 }
+const CAT_TRIVIA = ['ひげは幅を測るセンサーだよ','猫の鼻の模様は1匹ずつ違うよ','ゴロゴロは骨を元気にする音らしいよ','猫は1日16時間くらい眠るよ','猫の耳は32個の筋肉で動くよ','猫は甘い味が分からないんだって','肉球は静かな足音のためだよ','猫は汗を肉球でかくよ','猫の目は夜でもよく見えるよ','猫の舌は毛づくろいのブラシだよ','猫は人の声を聞き分けるよ','猫は瞬きで「好き」って伝えるよ','猫のしっぽはバランスをとるためだよ','猫は夕方が一番元気なんだって','猫は狭い場所が安心するんだって','猫のジャンプは身長の5倍くらいだよ','猫は夢も見るらしいよ','猫のひげは左右で同じくらいだよ','猫は高い場所が好きだよ','猫の耳は音の方向が得意だよ','猫は水の音が好きな子が多いよ','猫の前足は器用に物を掴むよ','猫はグルーミングが大好きだよ','猫の心拍は人の2倍くらいだよ'];
+const WEATHER_CITIES = [{id:'iwade',name:'岩出',lat:34.257,lon:135.309},{id:'wakayama',name:'和歌山',lat:34.23,lon:135.17},{id:'osaka',name:'大阪',lat:34.693,lon:135.502},{id:'kyoto',name:'京都',lat:35.011,lon:135.768},{id:'kobe',name:'神戸',lat:34.69,lon:135.195},{id:'nara',name:'奈良',lat:34.685,lon:135.805},{id:'tokyo',name:'東京',lat:35.676,lon:139.65},{id:'yokohama',name:'横浜',lat:35.443,lon:139.638},{id:'nagoya',name:'名古屋',lat:35.181,lon:136.906},{id:'fukuoka',name:'福岡',lat:33.59,lon:130.401},{id:'sapporo',name:'札幌',lat:43.061,lon:141.354},{id:'sendai',name:'仙台',lat:38.268,lon:141.149},{id:'hiroshima',name:'広島',lat:34.385,lon:132.455},{id:'naha',name:'那覇',lat:26.212,lon:127.679}];
+const weatherCity = () => WEATHER_CITIES.find(c => c.id === (state.settings.weatherCity || 'iwade')) || WEATHER_CITIES[0];
+let weatherCache = null, weatherLoading = null;
+function weatherLineFrom(data) { if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return '今日は雪だよ、あったかくしてね'; if (isRain) return temp <= 5 ? '今日は雨で寒いよ、傘忘れないでね' : '今日は雨だね、傘忘れないでね'; if (temp >= 30) return '今日は暑いよ、水を飲んでね'; if (temp <= 5) return '今日は寒いよ、ぬくぬくしようね'; if (isCloud) return '今日は曇り、今は' + temp + '度だよ'; return '今日は晴れ、今は' + temp + '度だよ'; }
+function weatherLine() { return weatherLineFrom(weatherCache); }
+async function loadWeather(force = false) { if (weatherLoading) return weatherLoading; const city = weatherCity(); const cacheKey = 'korokoro_weather_cache'; try { const raw = localStorage.getItem(cacheKey); if (raw && !force) { const c = JSON.parse(raw); if (c && c.cityId === city.id && c.data && Date.now() - c.time < 30 * 60 * 1000) { weatherCache = c.data; return weatherCache; } } } catch (e) {} weatherLoading = (async () => { try { const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current=temperature_2m,weather_code&timezone=Asia%2FTokyo'; const res = await fetch(url); if (!res.ok) throw new Error('weather fetch failed'); const data = await res.json(); weatherCache = data; try { localStorage.setItem(cacheKey, JSON.stringify({ cityId: city.id, time: Date.now(), data })); } catch (e) {} return data; } catch (e) { return weatherCache; } finally { weatherLoading = null; } })(); return weatherLoading; }
+loadWeather();
 let dailyTapIndex = 0;
 function dailyCatLines() {
   const lines = [], push = s => { if (s && !lines.includes(s)) lines.push(s); };
@@ -875,6 +885,8 @@ function dailyCatLines() {
   return lines;
 }
 function startupDailyCatLine() {
+  const w = weatherLine();
+  if (w) { dailyTapIndex = 1; return w; }
   const lines = dailyCatLines();
   if (!lines.length) return null;
   dailyTapIndex = 1;
@@ -883,12 +895,18 @@ function startupDailyCatLine() {
 function nextDailyCatLine() {
   const lines = dailyCatLines();
   if (!lines.length) return null;
+  if (dailyTapIndex % 3 === 0 && dailyTapIndex > 0) {
+    const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 1)) / 86400000);
+    const idx = (dayOfYear + Math.floor(dailyTapIndex / 3)) % CAT_TRIVIA.length;
+    const trivia = CAT_TRIVIA[idx];
+    dailyTapIndex++;
+    return trivia;
+  }
   const line = lines[dailyTapIndex % lines.length];
   dailyTapIndex++;
   return line;
 }
-
-let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
+ let chipShown = displayAmount(), chipTw = null, chipRaf = 0;
 balEl.textContent = fmtN(chipShown);
 function updateChipSize(n) { const d = String(Math.floor(Math.abs(Number(n) || 0))).length; chipEl.classList.toggle('compact5', d === 5); chipEl.classList.toggle('compact6', d === 6); chipEl.classList.toggle('compact7', d >= 7); }
 function chipSet(n) { chipTw = null; chipShown = n; balEl.textContent = fmtN(n); updateChipSize(n); }
@@ -1657,7 +1675,7 @@ function catUpdate(t, dt, mo) {
 const bubbleEl = $('bubble'); let bubbleTxt = '', bubbleUntil = 0;
 function bubble(txt, sec) { bubbleTxt = txt; bubbleUntil = performance.now() + (sec || 2) * 1000; }
 let dailyStarted = false;
-function showStartupDailyLine() { if (dailyStarted || dailyTapIndex > 0) { dailyStarted = true; return; } dailyStarted = true; if (flows > 0) return; const line = startupDailyCatLine(); if (line) { bubble(line, 2.2); wakeLoop(); } }
+async function showStartupDailyLine() { if (dailyStarted || dailyTapIndex > 0) { dailyStarted = true; return; } dailyStarted = true; if (flows > 0) return; try { await Promise.race([loadWeather(), new Promise(r => setTimeout(r, 1200))]); } catch (e) {} const line = startupDailyCatLine(); if (line) { bubble(line, 2.2); wakeLoop(); } }
 const _p = new V3();
 function updBubble() {
   const now = performance.now(), txt = now < bubbleUntil ? bubbleTxt : (C.sleep > 0.8 && flows === 0 ? 'z z z' : '');
@@ -2847,11 +2865,13 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   rimRing(.09);
   const lid = new THREE.Group(); lid.name = 'cat-ear-lid'; lid.position.set(0, .12, -.84);
   const openAngle = -1.86; lid.rotation.x = animated && newValues.length ? 0 : openAngle; chest.add(lid);
+  roundedBox(2.7, .14, .20, .05, gold, 0, .12, -.84, chest).name = 'reward-hinge-cover';
   let lidClosed = !!(animated && newValues.length), lidManual = false, lidAnim = null;
   // 蓋連動 1・3・4・5：猫の2.0秒演出。startはタップ時刻。蓋は0.15秒遅らせて猫の先読みを見せる。自動で開く場合も0.33秒(0.48-0.15)から先読みする。戻りは1.4秒かけてゆっくり0へ。
-  let lidCatAnim = (animated && newValues.length) ? { kind: 'open', start: .33 } : null;
+  let lidCatAnim = (animated && newValues.length) ? { kind: 'open23', start: .33 } : null;
   let lidSyncEar = 0;
-  function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed + .15, dur: .45 }; lidCatAnim = { kind: lidClosed ? 'close' : 'open', start: elapsed }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
+  let lidOpenCount = 0;
+  function toggleLid() { lidManual = true; lidClosed = !lidClosed; lidAnim = { from: lid.rotation.x, to: lidClosed ? 0 : openAngle, start: elapsed + .15, dur: .45 }; if (!lidClosed) { lidOpenCount++; lidCatAnim = { kind: lidOpenCount % 4 === 0 ? 'open6' : 'open23', start: elapsed }; } else lidCatAnim = { kind: 'close', start: elapsed }; markRewardLidTouched(); setRewardHint(lidClosed ? 'フタを閉じたよ' : 'フタを開けたよ'); }
   // フタは不透明な裏地 + 不透明な表で2重にする。我慢した→宝箱ではフタが閉じた状態から開くため、透明1枚だけだと裏側・斜めから見た時に背景が透けて一体化して見えた。裏地があるので角度・流れによらずピンクが残る。
   const domePositions = [], domeIndices = [], segments = 36;
   for (let side = 0; side < 2; side++) for (let i = 0; i <= segments; i++) {
@@ -2930,6 +2950,7 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   };
   const oldStars = oldValues.map((entry, i) => { const b = token(entry, i); b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set((starJitter(i + 3) - .5) * .6, .3 + (starJitter(i + 5) - .5) * .8, starTilt(i) + (starJitter(i + 9) - .5) * .4); return b; });
   const fresh = newValues.map((entry, i) => { const b = token(entry, oldValues.length + i); b.mesh.visible = false; return b; });
+  const peekStar = new THREE.Mesh(tokenGeo, tokenMats[0]); peekStar.scale.setScalar(rewardStarScale); peekStar.visible = false; peekStar.name = 'reward-peek-star'; scene.add(peekStar);
   const replayOld = animated && !fresh.length && oldStars.length > 0;
   if (replayOld) oldStars.forEach(b => { b.mesh.visible = false; });
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
@@ -2959,14 +2980,20 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
   function spawnAfterGentle(dt) { afterGentleAcc += dt; if (afterGentleAcc < .25) return; afterGentleAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.6 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .30 + Math.random() * .15; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.26); q.sprite.material.opacity = .70; }
   function spawnAfter(dt) { afterAcc += dt; if (afterAcc < .12) return; afterAcc = 0; const q = afterPool.find(v => v.life <= 0); if (!q) return; q.max = 1.4 + Math.random() * .6; q.life = q.max; q.vx = (Math.random() - .5) * .12; q.vy = .38 + Math.random() * .2; q.sprite.position.set((Math.random() - .5) * 2.4, .55 + Math.random() * .3, 1 + Math.random() * .6); q.sprite.visible = true; q.sprite.scale.setScalar(.30); q.sprite.material.opacity = .80; }
   function updateAfter(dt) { for (const q of afterPool) { if (q.life <= 0) continue; q.life -= dt; if (q.life <= 0) { q.sprite.visible = false; q.sprite.material.opacity = 0; continue; } const u = q.life / q.max; q.vy += dt * .18; q.sprite.position.x += q.vx * dt + Math.sin((1 - u) * 6 + q.max) * .02 * dt; q.sprite.position.y += q.vy * dt; q.sprite.scale.setScalar(.2 + .12 * (1 - u)); q.sprite.material.opacity = .80 * (u < .25 ? u / .25 : 1); } }
-  let nextLanding = 0, joyStarted = -10, petStarted = -10;
+  let nextLanding = 0, joyStarted = -10, petStarted = -10, rewardPetLean = 0, lastPurrHint = -10;
   const petRay = new THREE.Raycaster(), petPointer = new THREE.Vector2();
   canvas.style.touchAction = 'pan-y';
+  const showPurr = () => { if (elapsed - lastPurrHint > 1.3) { lastPurrHint = elapsed; setRewardHint('ごろごろ…'); } };
   const stopPet = bindPlayDrag(canvas, (delta, event) => {
     if (!cat || !state.settings.anim) return;
     const rect = canvas.getBoundingClientRect(); petPointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1); petRay.setFromCamera(petPointer, camera);
     if (!petRay.intersectObject(cat.root, true).length) return;
-    petStarted = elapsed; last = 0; if (!frame && !ended && !document.hidden) frame = requestAnimationFrame(loop);
+    rewardPetLean = Math.max(-.16, Math.min(.16, delta * .012)); petStarted = elapsed; showPurr(); last = 0; if (!frame && !ended && !document.hidden) frame = requestAnimationFrame(loop);
+  }, (event) => {
+    if (!cat || !state.settings.anim) return;
+    const rect = canvas.getBoundingClientRect(); petPointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1); petRay.setFromCamera(petPointer, camera);
+    if (!petRay.intersectObject(cat.root, true).length) return;
+    rewardPetLean = 0; petStarted = elapsed; showPurr(); last = 0; if (!frame && !ended && !document.hidden) frame = requestAnimationFrame(loop);
   });
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 286);
@@ -2987,7 +3014,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
     frame = 0; if (ended || document.hidden) return;
     elapsed += Math.min(.05, (ts - (last || ts)) / 1000); last = ts;
     if (lidAnim) { const p = Math.max(0, Math.min(1, (elapsed - lidAnim.start) / lidAnim.dur)), e = 1 - Math.pow(1 - p, 3); lid.rotation.x = lidAnim.from + (lidAnim.to - lidAnim.from) * e; if (p >= 1) lidAnim = null; } else if (fresh.length && !lidManual) { const ap = Math.max(0, Math.min(1, (elapsed - .48) / .55)); lid.rotation.x = openAngle * ap; if (ap >= 1 && lidClosed) lidClosed = false; }
-    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidSyncEar = 0; if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la >= 0 && la <= 2.0) { if (lidCatAnim.kind === 'open') { if (la < .6) lidSyncEar = Math.sin(la / .6 * Math.PI) * .12; } else { if (la < .15) lidSyncEar = -.04 * (la / .15); else if (la < .6) lidSyncEar = -.10 * (la - .15) / .45; else { const u = (la - .6) / .6; lidSyncEar = Math.sin(u * Math.PI * 4) * .14 * (1 - u * .4); } } } } lidEarGroups.forEach(g => { g.rotation.z = earWiggle + lidSyncEar; }); }
+    { const blink = Math.pow(.5 + .5 * Math.sin(elapsed * 3.2), 2); const glowBase = lidClosed ? .9 : .55, glowAmp = lidClosed ? 1.1 : .75; lidRimMat.emissiveIntensity = glowBase + glowAmp * blink; const sparkBase = lidClosed ? 1 : .75; lidSparkle.material.opacity = sparkBase * (.15 + .85 * Math.pow(blink, 1.5)); lidSparkle.scale.setScalar(.42 + .28 * blink); const earCycle = elapsed % 3.8, earWiggle = earCycle < .9 ? Math.sin(earCycle / .9 * Math.PI) * Math.sin(earCycle / .9 * Math.PI * 4) * .10 : 0; lidSyncEar = 0; if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la >= 0 && la <= 2.0) { if (lidCatAnim.kind === 'open23') { if (la < .6) lidSyncEar = Math.sin(la / .6 * Math.PI) * .12; } else if (lidCatAnim.kind === 'open6') { if (la < 1.2) lidSyncEar = -Math.sin(la / 1.2 * Math.PI) * .08; } else { if (la < .15) lidSyncEar = -.04 * (la / .15); else if (la < .6) lidSyncEar = -.10 * (la - .15) / .45; else { const u = (la - .6) / .6; lidSyncEar = Math.sin(u * Math.PI * 4) * .14 * (1 - u * .4); } } } } lidEarGroups.forEach(g => { g.rotation.z = earWiggle + lidSyncEar; }); }
+    if (lidCatAnim && lidCatAnim.kind === 'open23') { const la = elapsed - lidCatAnim.start; if (la >= .15 && la <= 1.15) { const tr = (la - .15) / 1.0; peekStar.visible = true; peekStar.position.set(.5 + tr * 1.3, .8 + Math.sin(tr * Math.PI) * 1.2, .7 + tr * .2); peekStar.rotation.set(la * 2, la * 3, la * 4); const sc = tr > .85 ? 1 - (tr - .85) / .15 : 1; peekStar.scale.setScalar(Math.max(.001, rewardStarScale * sc)); } else peekStar.visible = false; } else peekStar.visible = false;
     if (replayOld) oldStars.forEach((b, i) => {
       if (replayGrouped && i >= 20) { b.mesh.visible = true; b.mesh.position.set(b.target.x, b.target.y, b.target.z); b.mesh.rotation.set(0, .3, starTilt(i)); return; }
       const p = Math.max(0, Math.min(1, (elapsed - replayStart(i)) / 1.2));
@@ -3052,9 +3080,10 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       // 蓋連動 4：開いている間はのぞきモード、閉じている間は番猫モード
       if (lidClosed) { idleHeadY *= .6; idleTailAmp *= .7; idleBob *= .7; idleEar += .04; } else { idleHeadY += -.12; idleHeadX += .08; idleTailAmp *= .85; idleHeadZ += .04; }
       // 蓋連動 1・3：先読み0.15→連動0.45→ゆっくり戻り1.4で合計2.0秒。戻りは滑らかに0へ減衰させ、最後にパッと戻らないようにする
-      let lidHeadY = 0, lidHeadX = 0, lidLeanX = 0, lidBob = 0, lidSquash = 0, lidArmX = 0, lidEar = 0, lidTailDamp = 0;
-      if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la > 2.0) lidCatAnim = null; else if (la >= 0) { const retU = la < .6 ? 0 : Math.min(1, (la - .6) / 1.4), ret = 1 - retU * retU * (3 - 2 * retU), hold = la < .6 ? 1 : ret; if (lidCatAnim.kind === 'open') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); lidHeadY = -.38 * (.4 * ant + .6 * link) * hold; lidHeadX = .28 * link * hold; lidLeanX = -.18 * link * hold; const hopU = la < .6 ? 0 : Math.min(1, (la - .6) / .6); lidBob = hopU > 0 && hopU < 1 ? Math.sin(hopU * Math.PI) * .06 : 0; lidArmX = -.45 * link * hold; lidEar = .12 * (.5 * ant + link) * hold; lidTailDamp = .6 * link * hold; } else { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); lidHeadY = -.22 * (.5 * ant + .5 * link) * hold; lidHeadX = .18 * link * hold; lidLeanX = -.08 * link * hold; lidSquash = .06 * link * hold; lidEar = -.10 * link * hold; lidTailDamp = .5 * link * hold; } } }
-      cat.root.position.y = rewardCatGround + hop + idleHop + idleBob + lidBob;
+      let lidHeadY = 0, lidHeadX = 0, lidHeadZ = 0, lidHeadOff = 0, lidLeanX = 0, lidBob = 0, lidLiftY = 0, lidZ = 0, lidSquash = 0, lidArmX = 0, lidEar = 0, lidTailDamp = 0;
+      if (lidCatAnim) { const la = elapsed - lidCatAnim.start; if (la > 2.0) lidCatAnim = null; else if (la >= 0) { const retU = la < .6 ? 0 : Math.min(1, (la - .6) / 1.4), ret = 1 - retU * retU * (3 - 2 * retU), hold = la < .6 ? 1 : ret; if (lidCatAnim.kind === 'open23') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45), track = Math.max(0, Math.min(1, (la - .15) / 1.0)); const swing = Math.sin(track * Math.PI * 1.5) * .22 * link; lidHeadY = (-.38 * (.4 * ant + .6 * link) + swing) * hold; lidHeadX = (-.20 * (1 - track) + .30 * track) * link * hold; lidLeanX = -.18 * link * hold; lidLiftY = .24 * link * hold; lidArmX = -.75 * link * hold; lidEar = .12 * (.5 * ant + link) * hold; lidTailDamp = .6 * link * hold; } else if (lidCatAnim.kind === 'open6') { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); const rub = la >= .4 && la <= 1.2 ? Math.sin((la - .4) / .8 * Math.PI * 4) : 0; lidHeadY = (-.28 * (.5 * ant + link) + rub * .08) * hold; lidHeadX = .12 * link * hold; lidHeadZ = rub * .08 * hold; lidHeadOff = -.08 * link * hold; lidLeanX = -.22 * (.5 * ant + link) * hold; lidZ = .25 * link * hold; lidSquash = .04 * link * hold; lidArmX = -.20 * link * hold; lidEar = -.12 * link * hold; lidTailDamp = .7 * link * hold; } else { const ant = la < .15 ? la / .15 : 1, link = la < .15 ? 0 : Math.min(1, (la - .15) / .45); lidHeadY = -.22 * (.5 * ant + .5 * link) * hold; lidHeadX = .18 * link * hold; lidLeanX = -.08 * link * hold; lidSquash = .06 * link * hold; lidEar = -.10 * link * hold; lidTailDamp = .5 * link * hold; } } }
+      cat.root.position.y = rewardCatGround + hop + idleHop + idleBob + lidBob + lidLiftY;
+      cat.root.position.z = .69 + lidZ;
       cat.root.position.x = 3.02 + lidLeanX;
       cat.root.rotation.y = -.36 + idleYaw;
       cat.root.scale.set(rewardCatScale * (1 - stretch * .5 - idleSquash * .5 - lidSquash * .5), rewardCatScale * (1 + stretch + idleSquash + lidSquash), rewardCatScale * (1 - stretch * .5 - idleSquash * .5 - lidSquash * .5));
@@ -3062,7 +3091,8 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
       cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 - 1.7 * joy + idleArmX + lidArmX; arm.rotation.z = (i ? 1 : -1) * (.12 + .55 * joy); });
       cat.head.rotation.y = active ? Math.sin(age * 12) * .14 * joy : idleHeadY + lidHeadY;
       cat.head.rotation.x = idleHeadX + lidHeadX;
-      cat.head.rotation.z = idleHeadZ;
+      cat.head.rotation.z = idleHeadZ + lidHeadZ;
+      cat.head.position.x = lidHeadOff;
       // 報酬猫の耳：従来は未制御で静止していたためパターン連動で動かす + 蓋連動 5：蓋の耳と同期する分を足す
       cat.ears.forEach((e, i) => {
         const sx = i ? 1 : -1; let earZ = sx * idleEar, earX = idleEar * .6;
@@ -3071,11 +3101,11 @@ function initRewardStage(canvas, oldValues, newValues, animated) {
         e.rotation.z = -sx * .32 + earZ; e.rotation.x = earX;
       });
       cat.tails.forEach((part, i) => { part.rotation.z = tailRest[i] + Math.sin(age * 12 - i * .55) * .24 * joy + Math.sin(elapsed * 3 - i * .6) * idleTailAmp * (1 - lidTailDamp); });
-      cat.head.userData.rewardHeadZ = idleHeadZ;
+      cat.head.userData.rewardHeadZ = idleHeadZ + lidHeadZ;
     }
     if (!fresh.length && oldStars.length && elapsed > lastDrop) { const ti = Math.floor(elapsed / 1.5) % oldStars.length; oldStars.forEach((b, i) => { const s = i === ti ? 1 + .12 * Math.sin((elapsed % 1.5) / 1.5 * Math.PI * 2) : 1; b.mesh.scale.setScalar(rewardStarScale * s); }); }
     const pet = Math.max(0, 1 - (elapsed - petStarted) / 1.6);
-    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const baseHeadZ = cat.head.userData.rewardHeadZ || 0; cat.head.rotation.z = baseHeadZ + pet * Math.sin(elapsed * 4) * .12; }
+    if (cat) { cat.eyes.forEach(eye => eye.scale.y = 1 - pet * .88); const baseHeadZ = cat.head.userData.rewardHeadZ || 0; cat.head.rotation.z = baseHeadZ + pet * rewardPetLean + pet * Math.sin(elapsed * 4) * .12; }
     const shine = Math.max(0, 1 - Math.abs(elapsed - lastDrop) / .65);
     const afterAge = elapsed - lastDrop, hasAfter = (fresh.length || replayOld) && lastDrop > 0;
     const denseAfter = hasAfter && afterAge >= 0 && afterAge < 10;
@@ -3873,7 +3903,7 @@ window.addEventListener('pageshow', () => syncCalendar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCalendar(); });
 setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 // 設定
-$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; openSheet('sh-set'); });
+$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
   state.settings.anim = !!enabled; save();
   if (!state.settings.anim) { cancelRestraintFlight(); if (stage?.busy()) stage.skip(); }
@@ -3887,7 +3917,8 @@ function applyAnimationSetting(enabled) {
   }
 }
 $('set-anim').addEventListener('change', e => applyAnimationSetting(e.target.checked));
-$('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
+$('set-weather-city').addEventListener('change', e => { const id = e.target.value; if (!WEATHER_CITIES.some(c => c.id === id)) return; state.settings.weatherCity = id; save(); loadWeather(true); toast('天気の地域を' + weatherCity().name + 'にしたよ'); });
+  $('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
 $('reset-records').addEventListener('click', async () => {
   if (busy()) return;
   if (!confirm('記録と残高を初期化しますか？\n使った・入れた・我慢した履歴、給油記録、宝箱の星をすべて削除し、財布の残高を0円にします。\n元に戻すには、事前に書き出したJSONファイルが必要です。')) return;
@@ -3980,7 +4011,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed44-lid-slow-return'; console.log('[koro] fixed44 lid slow return');
+window.__KORO_VER = 'fixed49-weather-first'; console.log('[koro] fixed49 weather first');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
