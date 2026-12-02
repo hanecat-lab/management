@@ -492,7 +492,9 @@
   .sun-ray-dot { position: absolute; border-radius: 50%; background: rgba(255,224,120,.95); box-shadow: 0 0 7px rgba(255,220,120,.70); }
   #weather-sun.hot .sun-ray-dot { background: rgba(255,205,100,.95); box-shadow: 0 0 8px rgba(255,200,90,.75); }
   #weather-fx { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; overflow: clip; }
-  .rain-drop { position: absolute; top: -20px; width: 1.5px; height: 14px; background: linear-gradient(180deg, transparent, rgba(160,200,255,.85)); transform: rotate(12deg); animation: rainFall linear infinite; }
+  .rain-drop { position: absolute; top: -20px; width: 3.4px; height: 16px; background: rgba(255,255,255,.95); border-radius: 999px; box-shadow: 0 0 4px rgba(255,255,255,.75); transform: rotate(12deg); animation: rainFall linear infinite; }
+  .rain-drop::after { content: ''; position: absolute; left: 50%; top: 1px; transform: translateX(-50%); width: 1.4px; height: calc(100% - 2px); background: linear-gradient(180deg, rgba(160,200,255,.35), rgba(106,168,255,.95)); border-radius: 999px; }
+  .rain-drop::before { content: ''; position: absolute; bottom: -1.5px; left: 50%; transform: translateX(-50%); width: 3px; height: 3px; background: #fff; border-radius: 50%; box-shadow: 0 0 3px rgba(255,255,255,.8); }
   @keyframes rainFall { to { transform: translateY(112vh) rotate(12deg); } }
   .snowflake { position: absolute; top: -12px; border-radius: 50%; background: rgba(255,255,255,.95); box-shadow: 0 0 6px rgba(255,255,255,.8); animation: snowFall linear infinite; }
   @keyframes snowFall { 0% { transform: translateX(0) translateY(0); } 50% { transform: translateX(12px) translateY(55vh); } 100% { transform: translateX(-8px) translateY(112vh); } }
@@ -500,13 +502,16 @@
   @keyframes cloudDrift { from { transform: translateX(-30vw); } to { transform: translateX(112vw); } }
   .wx-light { position: absolute; border-radius: 50%; background: rgba(255,230,150,.75); box-shadow: 0 0 8px rgba(255,220,120,.6); animation: lightFloat ease-in-out infinite alternate; }
   @keyframes lightFloat { from { transform: translateY(0); opacity: .4; } to { transform: translateY(-18px); opacity: .9; } }
-  #weather-ground { position: fixed; left: 50%; bottom: calc(15% + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(300px, 72vw); height: 46px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s ease; border-radius: 50%; }
-  #weather-ground.rain { opacity: 1; background: radial-gradient(ellipse at center, rgba(170,210,255,.55) 0%, rgba(170,210,255,.25) 60%, transparent 75%); }
-  #weather-ground.snow { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,255,255,.95) 0%, rgba(240,248,255,.85) 60%, transparent 75%); }
-  #weather-ground.sunny { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,230,150,.35) 0%, transparent 70%); }
-  #weather-ground.hot { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,220,140,.38) 0%, transparent 70%); }
-  #weather-ground.cold { opacity: 1; background: radial-gradient(ellipse at center, rgba(200,230,255,.55) 0%, rgba(255,255,255,.35) 55%, transparent 75%); border: 1px solid rgba(255,255,255,.6); }
-  #weather-ground.cloudy { opacity: 1; background: radial-gradient(ellipse at center, rgba(200,210,230,.30) 0%, transparent 70%); }
+  #weather-ground { position: fixed; left: 0; right: 0; bottom: calc(86px + env(safe-area-inset-bottom)); height: 28px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s ease; display: flex; justify-content: flex-start; padding: 0 12px; box-sizing: border-box; overflow: visible; }
+.wx-puddle.second { position: absolute; left: calc(23vw - 52px); bottom: 88px; width: min(96px, 24vw); height: 20px; }
+  /* 傘は3D（#cvの中）で猫に追従。DOM傘は使わない */
+  .wx-puddle { position: relative; flex: none; width: min(124px, 32vw); height: 24px; border-radius: 50%; }
+  #weather-ground.rain { opacity: 1; } #weather-ground.rain .wx-puddle { background: radial-gradient(ellipse at center, rgba(190,220,255,.75) 0%, rgba(170,210,255,.45) 60%, rgba(170,210,255,.25) 100%); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 0 10px rgba(170,210,255,.35); }
+  #weather-ground.snow { opacity: 1; } #weather-ground.snow .wx-puddle { background: radial-gradient(ellipse at center, rgba(255,255,255,.98) 0%, rgba(240,248,255,.88) 70%, rgba(230,245,255,.6) 100%); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 0 8px rgba(255,255,255,.5); }
+  #weather-ground.sunny { opacity: 1; } #weather-ground.sunny .wx-puddle { background: radial-gradient(ellipse at center, rgba(255,230,150,.45) 0%, rgba(255,230,150,.18) 60%, transparent 75%); }
+  #weather-ground.hot { opacity: 1; } #weather-ground.hot .wx-puddle { background: radial-gradient(ellipse at center, rgba(255,220,140,.48) 0%, rgba(255,220,140,.18) 60%, transparent 75%); }
+  #weather-ground.cold { opacity: 1; } #weather-ground.cold .wx-puddle { background: radial-gradient(ellipse at center, rgba(200,230,255,.65) 0%, rgba(255,255,255,.45) 60%, rgba(255,255,255,.25) 100%); border: 1px solid rgba(255,255,255,.7); }
+  #weather-ground.cloudy { opacity: 1; } #weather-ground.cloudy .wx-puddle { background: radial-gradient(ellipse at center, rgba(200,210,230,.35) 0%, transparent 70%); }
   .wx-ripple { position: absolute; border: 1.5px solid rgba(255,255,255,.85); border-radius: 50%; animation: rippleExpand 1.6s ease-out infinite; }
   @keyframes rippleExpand { 0% { width: 6px; height: 4px; opacity: .9; } 100% { width: 46px; height: 14px; opacity: 0; } }
   .wx-sparkle { position: absolute; color: #ffdf7a; font-size: 14px; text-shadow: 0 0 8px rgba(255,220,120,.9); animation: lightFloat 1.8s ease-in-out infinite alternate; }
@@ -526,7 +531,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed52・太陽の点々を強く</div>
+<div id="ver-badge">fixed59・小さい水たまりを左へ</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -645,6 +650,8 @@
   <label class="row"><span>効果音</span><input type="checkbox" id="set-sound"></label>
   <label class="row"><span>天気の地域</span><select id="set-weather-city"></select></label>
   <p class="foot">開いた時の一言目に、選んだ地域の天気を伝えます。無料の天気予報を使います。</p>
+  <label class="row"><span>天気の演出テスト</span><select id="set-weather-test"><option value="">実際の天気</option><option value="sunny">晴れ</option><option value="cloudy">曇り</option><option value="rain">雨</option><option value="snow">雪</option><option value="hot">暑い</option><option value="cold">寒い</option></select></label>
+  <p class="foot">テスト中は実際の天気ではなく、選んだ天気の演出になります。戻すときは「実際の天気」を選んでください。</p>
   <button id="set-cash" class="sheet-action" type="button">財布の残高を合わせる</button>
   <button id="set-cats" class="sheet-action" type="button">ジャンルを編集</button>
   <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
@@ -885,12 +892,16 @@ function wishRemainderText(wish) {
 const CAT_TRIVIA = ['ひげは幅を測るセンサーだよ','猫の鼻の模様は1匹ずつ違うよ','ゴロゴロは骨を元気にする音らしいよ','猫は1日16時間くらい眠るよ','猫の耳は32個の筋肉で動くよ','猫は甘い味が分からないんだって','肉球は静かな足音のためだよ','猫は汗を肉球でかくよ','猫の目は夜でもよく見えるよ','猫の舌は毛づくろいのブラシだよ','猫は人の声を聞き分けるよ','猫は瞬きで「好き」って伝えるよ','猫のしっぽはバランスをとるためだよ','猫は夕方が一番元気なんだって','猫は狭い場所が安心するんだって','猫のジャンプは身長の5倍くらいだよ','猫は夢も見るらしいよ','猫のひげは左右で同じくらいだよ','猫は高い場所が好きだよ','猫の耳は音の方向が得意だよ','猫は水の音が好きな子が多いよ','猫の前足は器用に物を掴むよ','猫はグルーミングが大好きだよ','猫の心拍は人の2倍くらいだよ'];
 const WEATHER_CITIES = [{id:'iwade',name:'岩出',lat:34.257,lon:135.309},{id:'wakayama',name:'和歌山',lat:34.23,lon:135.17},{id:'osaka',name:'大阪',lat:34.693,lon:135.502},{id:'kyoto',name:'京都',lat:35.011,lon:135.768},{id:'kobe',name:'神戸',lat:34.69,lon:135.195},{id:'nara',name:'奈良',lat:34.685,lon:135.805},{id:'tokyo',name:'東京',lat:35.676,lon:139.65},{id:'yokohama',name:'横浜',lat:35.443,lon:139.638},{id:'nagoya',name:'名古屋',lat:35.181,lon:136.906},{id:'fukuoka',name:'福岡',lat:33.59,lon:130.401},{id:'sapporo',name:'札幌',lat:43.061,lon:141.354},{id:'sendai',name:'仙台',lat:38.268,lon:141.149},{id:'hiroshima',name:'広島',lat:34.385,lon:132.455},{id:'naha',name:'那覇',lat:26.212,lon:127.679}];
 const weatherCity = () => WEATHER_CITIES.find(c => c.id === (state.settings.weatherCity || 'iwade')) || WEATHER_CITIES[0];
+let weatherTestKind = null; try { const v = localStorage.getItem('korokoro_weather_test'); if (['sunny','cloudy','rain','snow','hot','cold'].includes(v)) weatherTestKind = v; } catch (e) {}
+function weatherTestData() { if (!weatherTestKind) return null; const map = { sunny: { temp: 20, code: 0 }, cloudy: { temp: 18, code: 2 }, rain: { temp: 12, code: 61 }, snow: { temp: 2, code: 71 }, hot: { temp: 32, code: 0 }, cold: { temp: 3, code: 0 } }; const m = map[weatherTestKind]; return { current: { temperature_2m: m.temp, weather_code: m.code } }; }
 let weatherCache = null, weatherLoading = null;
-function weatherLineFrom(data) { if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return '今日は雪だよ、あったかくしてね'; if (isRain) return temp <= 5 ? '今日は雨で寒いよ、傘忘れないでね' : '今日は雨だね、傘忘れないでね'; if (temp >= 30) return '今日は暑いよ、水を飲んでね'; if (temp <= 5) return '今日は寒いよ、ぬくぬくしようね'; if (isCloud) return '今日は曇り、今は' + temp + '度だよ'; return '今日は晴れ、今は' + temp + '度だよ'; }
+function weatherLineFrom(data) { if (weatherTestKind) data = weatherTestData(); if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return '今日は雪だよ、あったかくしてね'; if (isRain) return temp <= 5 ? '今日は雨で寒いよ、傘忘れないでね' : '今日は雨だね、傘忘れないでね'; if (temp >= 30) return '今日は暑いよ、水を飲んでね'; if (temp <= 5) return '今日は寒いよ、ぬくぬくしようね'; if (isCloud) return '今日は曇り、今は' + temp + '度だよ'; return '今日は晴れ、今は' + temp + '度だよ'; }
 function weatherLine() { return weatherLineFrom(weatherCache); }
-function weatherKindFrom(data) { if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return 'snow'; if (isRain) return 'rain'; if (temp >= 30) return 'hot'; if (temp <= 5) return 'cold'; if (isCloud) return 'cloudy'; return 'sunny'; }
-function applyWeatherFx() { const sky = document.getElementById('weather-sky'), fx = document.getElementById('weather-fx'), ground = document.getElementById('weather-ground'), sunEl = document.getElementById('weather-sun'); if (!sky || !fx || !ground) return; const kind = weatherKindFrom(weatherCache); const animOn = state.settings.anim; sky.className = ''; ground.className = ''; fx.replaceChildren(); if (!kind) { sky.removeAttribute('class'); sky.id = 'weather-sky'; ground.removeAttribute('class'); ground.id = 'weather-ground'; if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; } return; } sky.id = 'weather-sky'; sky.classList.add(kind); ground.id = 'weather-ground'; ground.classList.add(kind);
-  if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; if ((kind === 'sunny' || kind === 'hot') && animOn) { sunEl.classList.add(kind); const core = document.createElement('span'); core.className = 'sun-core'; sunEl.appendChild(core); const cx = 96 - 21, cy = 21; const dirs = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]; const dists = [30, 44, 56]; const sizes = [9.5, 6.5, 4.5]; for (const deg of dirs) { const rad = deg * Math.PI / 180; for (let k = 0; k < 3; k++) { const d = document.createElement('span'); d.className = 'sun-ray-dot'; const sz = sizes[k]; d.style.width = sz + 'px'; d.style.height = sz + 'px'; d.style.left = (cx + Math.cos(rad) * dists[k] - sz / 2) + 'px'; d.style.top = (cy + Math.sin(rad) * dists[k] - sz / 2) + 'px'; d.style.opacity = (0.95 - k * 0.18).toFixed(2); sunEl.appendChild(d); } } } } if (!animOn) return; const rnd = (a, b) => a + Math.random() * (b - a); if (kind === 'rain') { for (let i = 0; i < 42; i++) { const d = document.createElement('span'); d.className = 'rain-drop'; d.style.left = rnd(0, 100) + 'vw'; d.style.animationDuration = rnd(0.55, 0.95) + 's'; d.style.animationDelay = (-rnd(0, 1)) + 's'; d.style.opacity = rnd(0.45, 0.95); fx.appendChild(d); } for (let i = 0; i < 4; i++) { const r = document.createElement('span'); r.className = 'wx-ripple'; r.style.left = rnd(18, 78) + '%'; r.style.top = rnd(20, 68) + '%'; r.style.animationDelay = (i * 0.4) + 's'; ground.appendChild(r); } } else if (kind === 'snow') { for (let i = 0; i < 26; i++) { const s = document.createElement('span'); s.className = 'snowflake'; const sz = rnd(3, 7); s.style.width = sz + 'px'; s.style.height = sz + 'px'; s.style.left = rnd(0, 100) + 'vw'; s.style.animationDuration = rnd(5, 9) + 's'; s.style.animationDelay = (-rnd(0, 6)) + 's'; s.style.opacity = rnd(0.6, 1); fx.appendChild(s); } } else if (kind === 'cloudy') { for (let i = 0; i < 3; i++) { const c = document.createElement('span'); c.className = 'wx-cloud'; c.style.width = rnd(90, 150) + 'px'; c.style.height = rnd(22, 34) + 'px'; c.style.top = (8 + i * 9) + '%'; c.style.opacity = rnd(0.55, 0.85); c.style.animationDuration = rnd(38, 60) + 's'; c.style.animationDelay = (-rnd(0, 30)) + 's'; fx.appendChild(c); } } else if (kind === 'sunny' || kind === 'hot') { for (let i = 0; i < (kind === 'hot' ? 14 : 10); i++) { const p = document.createElement('span'); p.className = 'wx-light'; const sz = rnd(3, 6); p.style.width = sz + 'px'; p.style.height = sz + 'px'; p.style.left = rnd(5, 95) + 'vw'; p.style.top = rnd(8, 55) + 'vh'; p.style.animationDuration = rnd(1.4, 2.6) + 's'; p.style.animationDelay = (-rnd(0, 1.5)) + 's'; fx.appendChild(p); } if (kind === 'sunny') { for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.className = 'wx-sparkle'; sp.textContent = '✦'; sp.style.left = rnd(20, 80) + '%'; sp.style.top = rnd(18, 62) + '%'; sp.style.animationDelay = (i * 0.5) + 's'; ground.appendChild(sp); } } } }
+function weatherKindFrom(data) { if (weatherTestKind) return weatherTestKind; if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return 'snow'; if (isRain) return 'rain'; if (temp >= 30) return 'hot'; if (temp <= 5) return 'cold'; if (isCloud) return 'cloudy'; return 'sunny'; }
+function applyWeatherFx() { const sky = document.getElementById('weather-sky'), fx = document.getElementById('weather-fx'), ground = document.getElementById('weather-ground'), sunEl = document.getElementById('weather-sun'); if (!sky || !fx || !ground) return; const kind = weatherKindFrom(weatherCache); const animOn = state.settings.anim; sky.className = ''; ground.className = ''; fx.replaceChildren(); ground.replaceChildren(); if (typeof stage !== 'undefined' && stage?.setUmbrella) stage.setUmbrella(false); if (!kind) { sky.removeAttribute('class'); sky.id = 'weather-sky'; ground.removeAttribute('class'); ground.id = 'weather-ground'; if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; } return; } sky.id = 'weather-sky'; sky.classList.add(kind); ground.id = 'weather-ground'; ground.classList.add(kind);
+  ground.replaceChildren(); for (let p = 0; p < 2; p++) { const pud = document.createElement('span'); pud.className = p === 1 ? 'wx-puddle second' : 'wx-puddle'; ground.appendChild(pud); }
+  if (typeof stage !== 'undefined' && stage?.setUmbrella) stage.setUmbrella(kind === 'rain' || kind === 'snow');
+  if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; if ((kind === 'sunny' || kind === 'hot') && animOn) { sunEl.classList.add(kind); const core = document.createElement('span'); core.className = 'sun-core'; sunEl.appendChild(core); const cx = 96 - 21, cy = 21; const dirs = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]; const dists = [30, 44, 56]; const sizes = [9.5, 6.5, 4.5]; for (const deg of dirs) { const rad = deg * Math.PI / 180; for (let k = 0; k < 3; k++) { const d = document.createElement('span'); d.className = 'sun-ray-dot'; const sz = sizes[k]; d.style.width = sz + 'px'; d.style.height = sz + 'px'; d.style.left = (cx + Math.cos(rad) * dists[k] - sz / 2) + 'px'; d.style.top = (cy + Math.sin(rad) * dists[k] - sz / 2) + 'px'; d.style.opacity = (0.95 - k * 0.18).toFixed(2); sunEl.appendChild(d); } } } } if (!animOn) return; const rnd = (a, b) => a + Math.random() * (b - a); if (kind === 'rain') { for (let i = 0; i < 42; i++) { const d = document.createElement('span'); d.className = 'rain-drop'; const near = Math.random() < 0.3; let rx = rnd(0, 100); if (rx > 41 && rx < 59) rx = rx < 50 ? rnd(32, 41) : rnd(59, 68); d.style.left = rx + 'vw'; d.style.width = (near ? rnd(3.6, 4.2) : rnd(3.0, 3.4)) + 'px'; d.style.height = (near ? rnd(19, 22) : rnd(13, 17)) + 'px'; d.style.animationDuration = rnd(0.55, 0.95) + 's'; d.style.animationDelay = (-rnd(0, 1)) + 's'; d.style.opacity = rnd(0.65, 1); fx.appendChild(d); } const puddles = ground.querySelectorAll('.wx-puddle'); puddles.forEach((pud, pi) => { for (let i = 0; i < 3; i++) { const r = document.createElement('span'); r.className = 'wx-ripple'; r.style.left = rnd(18, 66) + '%'; r.style.top = rnd(28, 58) + '%'; r.style.animationDelay = (pi * 0.5 + i * 0.6) + 's'; pud.appendChild(r); } }); } else if (kind === 'snow') { for (let i = 0; i < 26; i++) { const s = document.createElement('span'); s.className = 'snowflake'; const sz = rnd(3, 7); s.style.width = sz + 'px'; s.style.height = sz + 'px'; let sx = rnd(0, 100); if (sx > 41 && sx < 59) sx = sx < 50 ? rnd(32, 41) : rnd(59, 68); s.style.left = sx + 'vw'; s.style.animationDuration = rnd(5, 9) + 's'; s.style.animationDelay = (-rnd(0, 6)) + 's'; s.style.opacity = rnd(0.6, 1); fx.appendChild(s); } } else if (kind === 'cloudy') { for (let i = 0; i < 3; i++) { const c = document.createElement('span'); c.className = 'wx-cloud'; c.style.width = rnd(90, 150) + 'px'; c.style.height = rnd(22, 34) + 'px'; c.style.top = (8 + i * 9) + '%'; c.style.opacity = rnd(0.55, 0.85); c.style.animationDuration = rnd(38, 60) + 's'; c.style.animationDelay = (-rnd(0, 30)) + 's'; fx.appendChild(c); } } else if (kind === 'sunny' || kind === 'hot') { for (let i = 0; i < (kind === 'hot' ? 14 : 10); i++) { const p = document.createElement('span'); p.className = 'wx-light'; const sz = rnd(3, 6); p.style.width = sz + 'px'; p.style.height = sz + 'px'; p.style.left = rnd(5, 95) + 'vw'; p.style.top = rnd(8, 55) + 'vh'; p.style.animationDuration = rnd(1.4, 2.6) + 's'; p.style.animationDelay = (-rnd(0, 1.5)) + 's'; fx.appendChild(p); } if (kind === 'sunny') { const puddles2 = ground.querySelectorAll('.wx-puddle'); puddles2.forEach((pud, pi) => { for (let i = 0; i < 2; i++) { const sp = document.createElement('span'); sp.className = 'wx-sparkle'; sp.textContent = '✦'; sp.style.left = rnd(24, 64) + '%'; sp.style.top = rnd(18, 48) + '%'; sp.style.animationDelay = (pi * 0.5 + i * 0.5) + 's'; pud.appendChild(sp); } }); } } }
 async function loadWeather(force = false) { if (weatherLoading) return weatherLoading; const city = weatherCity(); const cacheKey = 'korokoro_weather_cache'; try { const raw = localStorage.getItem(cacheKey); if (raw && !force) { const c = JSON.parse(raw); if (c && c.cityId === city.id && c.data && Date.now() - c.time < 30 * 60 * 1000) { weatherCache = c.data; applyWeatherFx(); return weatherCache; } } } catch (e) {} weatherLoading = (async () => { try { const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current=temperature_2m,weather_code&timezone=Asia%2FTokyo'; const res = await fetch(url); if (!res.ok) throw new Error('weather fetch failed'); const data = await res.json(); weatherCache = data; applyWeatherFx(); try { localStorage.setItem(cacheKey, JSON.stringify({ cityId: city.id, time: Date.now(), data })); } catch (e) {} return data; } catch (e) { return weatherCache; } finally { weatherLoading = null; } })(); return weatherLoading; }
 loadWeather();
 let dailyTapIndex = 0;
@@ -1014,6 +1025,15 @@ let stage = null, daySceneOpen = false;
 if (THREE) { try { stage = initStage(); } catch (e) { console.warn('[koro] 3D の初期化に失敗', e); stage = null; } }
 if (!stage) $('fallback').style.display = 'flex';
 refreshModeUI(false);
+// A: シート・履歴・宝箱・日計・月計・星棚が開いたら傘を隠す。閉じたら戻す
+if (stage?.setUmbrellaSuppressed && typeof MutationObserver === 'function') {
+  const refreshUmbrellaSuppression = () => {
+    const open = !!document.querySelector('#history.open, #reward-overlay:not([hidden]), #day-overlay:not([hidden]), #month-overlay:not([hidden]), #star-shelf-overlay:not([hidden]), .sheet.open');
+    stage.setUmbrellaSuppressed(open);
+  };
+  new MutationObserver(refreshUmbrellaSuppression).observe(document.body, { attributes: true, childList: true, subtree: true });
+  refreshUmbrellaSuppression();
+}
 
 // =====================================================================
 // 3D ステージ
@@ -1603,6 +1623,38 @@ function makeCat() {
   return { root, body, head, eyes, pupils, ears, arms, tails, mouthIn };
 }
 const cat = makeCat(); cat.root.name = 'main-pet-cat'; scene.add(cat.root);
+// ---- 雨・雪の赤い傘（3D・持ち手なし・猫に追従）----
+const umbrella = new THREE.Group(); umbrella.name = 'cat-umbrella'; umbrella.visible = false; scene.add(umbrella);
+{
+  const canopyMat = new THREE.MeshStandardMaterial({ color: '#ef3f4d', roughness: 0.35, metalness: 0.05, flatShading: true, side: THREE.DoubleSide });
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.50, 8, 5, 0, TAU, 0, PI / 2), canopyMat);
+  canopy.scale.set(1, 0.62, 1); canopy.name = 'umbrella-canopy'; umbrella.add(canopy);
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#c12735', roughness: 0.45 });
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.016, 8, 32), rimMat);
+  rimRing.rotation.x = PI / 2; rimRing.position.y = 0; umbrella.add(rimRing);
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), rimMat);
+  tip.position.y = 0.32; umbrella.add(tip);
+  const tipStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 8), rimMat);
+  tipStem.position.y = 0.30; umbrella.add(tipStem);
+  // 8枚のパネルの境目に細い骨を足して傘らしくする
+  const ribMat = new THREE.MeshStandardMaterial({ color: '#ff8a93', roughness: 0.5 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.50), ribMat);
+    rib.position.set(Math.cos(a) * 0.25, 0.145, Math.sin(a) * 0.25);
+    rib.rotation.y = -a; rib.rotation.x = -0.62;
+    umbrella.add(rib);
+  }
+}
+let umbrellaOn = false, umbrellaSuppressed = false;
+const umbrellaPos = new THREE.Vector3(), umbrellaTarget = new THREE.Vector3();
+let umbrellaYaw = 0, umbrellaReady = false;
+function updateUmbrellaVisible() {
+  const vis = umbrellaOn && !umbrellaSuppressed;
+  umbrella.visible = vis; if (vis) wakeLoop();
+}
+function setUmbrella(on) { umbrellaOn = !!on; if (!umbrellaOn) umbrellaReady = false; updateUmbrellaVisible(); }
+function setUmbrellaSuppressed(sup) { umbrellaSuppressed = !!sup; if (umbrellaSuppressed) umbrellaReady = false; updateUmbrellaVisible(); }
 const CAT_S = 1.15, RIM_R = (RIM_IN + RIM_OUT) / 2;
 // ねこの状態: theta = 奥のうつわの縁での位置(0=真後ろ・±で左右)
 const C = {
@@ -1922,6 +1974,21 @@ function tick(dt) {
   updateExhaust(dt);
   const mo = motionOn();
   catUpdate(mo ? simT : stillClock, dt, mo);
+  // 傘: U-2 奥にずらして高さを離す / U-4 0.12秒遅れでふわり追従 / B 演出中(flows>0)は隠す
+  const umbrellaFlowHidden = flows > 0;
+  if (umbrellaOn && !umbrellaSuppressed && !umbrellaFlowHidden) {
+    const bob = mo ? Math.sin(simT * 2.4) * 0.035 : 0;
+    umbrellaTarget.set(cat.root.position.x, cat.root.position.y + 1.20 + bob, cat.root.position.z - 0.15);
+    if (!umbrellaReady) { umbrellaPos.copy(umbrellaTarget); umbrellaYaw = C.yaw; umbrellaReady = true; }
+    else {
+      const k = 1 - Math.exp(-dt / 0.12);
+      umbrellaPos.lerp(umbrellaTarget, k);
+      umbrellaYaw += angDiff(umbrellaYaw, C.yaw) * k;
+    }
+    umbrella.position.copy(umbrellaPos);
+    umbrella.rotation.set(mo ? Math.sin(simT * 1.9) * 0.03 : 0, umbrellaYaw, mo ? Math.sin(simT * 2.2) * 0.04 : 0);
+    umbrella.visible = true;
+  } else if (umbrella.visible) { umbrella.visible = false; umbrellaReady = false; }
   if (restraintEffect) updateRestraintEffect();
   if (rimGlow > 0) { rimGlow = Math.max(0, rimGlow - dt * 1.1); rimMat.emissive.set('#ffd76b'); rimMat.emissiveIntensity = rimGlow * 1.0; }
   else if (rimMat.emissiveIntensity) rimMat.emissiveIntensity = 0;
@@ -2218,7 +2285,7 @@ wakeLoop();
 setTimeout(showStartupDailyLine, 1500);
 
 return {
-  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop,
+  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop, setUmbrella, setUmbrellaSuppressed,
   say: (txt, sec) => { if (txt) { bubble(txt, sec || 2); wakeLoop(); } },
   makeHistoryCat: makeCat, play: playMain,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
@@ -3940,7 +4007,7 @@ window.addEventListener('pageshow', () => syncCalendar());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCalendar(); });
 setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 // 設定
-$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
+$('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const testSel = $('set-weather-test'); if (testSel) testSel.value = weatherTestKind || ''; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
   state.settings.anim = !!enabled; save(); applyWeatherFx();
   if (!state.settings.anim) { cancelRestraintFlight(); if (stage?.busy()) stage.skip(); }
@@ -3954,6 +4021,7 @@ function applyAnimationSetting(enabled) {
   }
 }
 $('set-anim').addEventListener('change', e => applyAnimationSetting(e.target.checked));
+$('set-weather-test').addEventListener('change', e => { const v = e.target.value; if (v && !['sunny','cloudy','rain','snow','hot','cold'].includes(v)) return; weatherTestKind = v || null; try { if (weatherTestKind) localStorage.setItem('korokoro_weather_test', weatherTestKind); else localStorage.removeItem('korokoro_weather_test'); } catch (e2) {} applyWeatherFx(); toast(weatherTestKind ? '天気の演出テスト中だよ' : '実際の天気に戻したよ'); });
 $('set-weather-city').addEventListener('change', e => { const id = e.target.value; if (!WEATHER_CITIES.some(c => c.id === id)) return; state.settings.weatherCity = id; save(); loadWeather(true); toast('天気の地域を' + weatherCity().name + 'にしたよ'); });
   $('set-sound').addEventListener('change', e => { state.settings.sound = e.target.checked; Snd.setOn(e.target.checked); save(); Snd.blip(); });
 $('reset-records').addEventListener('click', async () => {
@@ -4048,7 +4116,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed52-weather-sun-strong'; console.log('[koro] fixed52 weather sun strong');
+window.__KORO_VER = 'fixed59-small-puddle-left'; console.log('[koro] fixed59 small puddle left');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
