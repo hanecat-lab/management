@@ -508,7 +508,8 @@
   #weather-ground { position: fixed; left: 0; right: 0; bottom: calc(86px + env(safe-area-inset-bottom)); height: 28px; z-index: 6; pointer-events: none; opacity: 0; transition: opacity .6s ease; display: flex; justify-content: flex-start; padding: 0 12px; box-sizing: border-box; overflow: visible; }
 .wx-puddle.second { position: absolute; left: calc(23vw - 52px); bottom: 88px; width: min(96px, 24vw); height: 20px; z-index: 2; }
   #weather-ground.chip-visible { justify-content: flex-start; }
-  #weather-ground.chip-visible .wx-puddle:not(.second) { position: absolute; left: 14px; width: min(90px, 24vw); height: 20px; z-index: 1; }
+  #weather-ground.chip-visible .wx-puddle:not(.second) { position: absolute; left: 8px; width: min(68px, 18vw); height: 20px; z-index: 1; }
+  #weather-ground.chip-visible .wx-puddle.second { width: min(72px, 19vw); }
   /* 傘は3D（#cvの中）で猫に追従。DOM傘は使わない */
   .wx-puddle { position: relative; flex: none; width: min(124px, 32vw); height: 24px; border-radius: 50%; }
   #weather-ground.rain { opacity: 1; } #weather-ground.rain .wx-puddle { background: radial-gradient(ellipse at center, rgba(190,220,255,.75) 0%, rgba(170,210,255,.45) 60%, rgba(170,210,255,.25) 100%); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 0 10px rgba(170,210,255,.35); }
@@ -536,7 +537,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed63・水たまりが容器も避ける</div>
+<div id="ver-badge">fixed64・水たまり右側を離す</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -912,21 +913,23 @@ function layoutPuddlesToAvoidChip() {
   const chip = document.getElementById('today-chip');
   const second = ground?.querySelector('.wx-puddle.second');
   if (!ground) return;
-  if (!chip || chip.hidden) { ground.classList.remove('chip-visible'); if (second) { second.style.bottom = ''; second.style.left = ''; } const f0 = ground.querySelector('.wx-puddle:not(.second)'); if (f0) { f0.style.bottom = ''; f0.style.left = ''; } return; }
+  if (!chip || chip.hidden) { ground.classList.remove('chip-visible'); if (second) { second.style.bottom = ''; second.style.left = ''; second.style.width = ''; } const f0 = ground.querySelector('.wx-puddle:not(.second)'); if (f0) { f0.style.bottom = ''; f0.style.left = ''; f0.style.width = ''; } return; }
   const r = chip.getBoundingClientRect();
   ground.classList.add('chip-visible');
   const first = ground.querySelector('.wx-puddle:not(.second)');
   if (second) {
-    // 小さい水たまり: チップの上 10px に。画面幅・金額でチップ幅が変わっても、チップの位置から計算するので重ならない
+    // 小さい水たまり: チップの上 10px に。右端が容器に触れないよう左へ6px寄せて幅を細くする
     const bottomFromGround = Math.max(60, window.innerHeight - r.top - 76);
     second.style.bottom = bottomFromGround + 'px';
-    second.style.left = (r.left + 6) + 'px';
+    second.style.left = Math.max(4, r.left - 6) + 'px';
+    second.style.width = 'min(72px, 19vw)';
   }
   if (first) {
-    // 下の水たまり: 右へ逃がすと下の容器に重なるので、チップの上・小さい水たまりの上に重ねて左に置く。容器の左端より左に収まる幅にする
+    // 下の水たまり: チップの上・小さい水たまりの上に重ねて左に置く。右端が容器から離れるよう左へ6px寄せて幅を細くする
     const bottomFromGround2 = Math.max(60, window.innerHeight - r.top - 76 + 30);
     first.style.bottom = bottomFromGround2 + 'px';
-    first.style.left = (r.left + 6) + 'px';
+    first.style.left = Math.max(4, r.left - 6) + 'px';
+    first.style.width = 'min(68px, 18vw)';
   }
 }
 window.addEventListener('resize', layoutPuddlesToAvoidChip);
@@ -4148,7 +4151,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed63-puddle-avoid-vessel'; console.log('[koro] fixed63 puddle avoid vessel');
+window.__KORO_VER = 'fixed64-puddle-right-clear'; console.log('[koro] fixed64 puddle right clear');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
