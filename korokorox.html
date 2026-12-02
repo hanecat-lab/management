@@ -476,12 +476,39 @@
   }
   #fallback div { padding: 22px 26px; border-radius: 26px; font-size: 1rem; }
 
+  /* ---- 天気 A・B・D ---- */
+  #weather-sky { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
+  #weather-sky.sunny { opacity: 1; background: linear-gradient(180deg, rgba(255,240,170,.38) 0%, rgba(255,220,180,.12) 45%, transparent 70%); }
+  #weather-sky.hot { opacity: 1; background: linear-gradient(180deg, rgba(255,190,90,.45) 0%, rgba(255,170,120,.20) 50%, transparent 75%); }
+  #weather-sky.cloudy { opacity: 1; background: linear-gradient(180deg, rgba(180,190,220,.35) 0%, rgba(180,200,230,.12) 50%, transparent 70%); }
+  #weather-sky.rain { opacity: 1; background: linear-gradient(180deg, rgba(120,160,210,.42) 0%, rgba(140,180,220,.18) 55%, transparent 75%); }
+  #weather-sky.snow { opacity: 1; background: linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(220,240,255,.20) 50%, transparent 70%); }
+  #weather-sky.cold { opacity: 1; background: linear-gradient(180deg, rgba(180,220,255,.38) 0%, rgba(200,230,255,.15) 50%, transparent 70%); }
+  #weather-fx { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; overflow: clip; }
+  .rain-drop { position: absolute; top: -20px; width: 1.5px; height: 14px; background: linear-gradient(180deg, transparent, rgba(160,200,255,.85)); transform: rotate(12deg); animation: rainFall linear infinite; }
+  @keyframes rainFall { to { transform: translateY(112vh) rotate(12deg); } }
+  .snowflake { position: absolute; top: -12px; border-radius: 50%; background: rgba(255,255,255,.95); box-shadow: 0 0 6px rgba(255,255,255,.8); animation: snowFall linear infinite; }
+  @keyframes snowFall { 0% { transform: translateX(0) translateY(0); } 50% { transform: translateX(12px) translateY(55vh); } 100% { transform: translateX(-8px) translateY(112vh); } }
+  .wx-cloud { position: absolute; background: rgba(255,255,255,.85); border-radius: 999px; filter: blur(1px); animation: cloudDrift linear infinite; }
+  @keyframes cloudDrift { from { transform: translateX(-30vw); } to { transform: translateX(112vw); } }
+  .wx-light { position: absolute; border-radius: 50%; background: rgba(255,230,150,.75); box-shadow: 0 0 8px rgba(255,220,120,.6); animation: lightFloat ease-in-out infinite alternate; }
+  @keyframes lightFloat { from { transform: translateY(0); opacity: .4; } to { transform: translateY(-18px); opacity: .9; } }
+  #weather-ground { position: fixed; left: 50%; bottom: calc(15% + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(300px, 72vw); height: 46px; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .6s ease; border-radius: 50%; }
+  #weather-ground.rain { opacity: 1; background: radial-gradient(ellipse at center, rgba(170,210,255,.55) 0%, rgba(170,210,255,.25) 60%, transparent 75%); }
+  #weather-ground.snow { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,255,255,.95) 0%, rgba(240,248,255,.85) 60%, transparent 75%); }
+  #weather-ground.sunny { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,230,150,.35) 0%, transparent 70%); }
+  #weather-ground.hot { opacity: 1; background: radial-gradient(ellipse at center, rgba(255,220,140,.38) 0%, transparent 70%); }
+  #weather-ground.cold { opacity: 1; background: radial-gradient(ellipse at center, rgba(200,230,255,.55) 0%, rgba(255,255,255,.35) 55%, transparent 75%); border: 1px solid rgba(255,255,255,.6); }
+  #weather-ground.cloudy { opacity: 1; background: radial-gradient(ellipse at center, rgba(200,210,230,.30) 0%, transparent 70%); }
+  .wx-ripple { position: absolute; border: 1.5px solid rgba(255,255,255,.85); border-radius: 50%; animation: rippleExpand 1.6s ease-out infinite; }
+  @keyframes rippleExpand { 0% { width: 6px; height: 4px; opacity: .9; } 100% { width: 46px; height: 14px; opacity: 0; } }
+  .wx-sparkle { position: absolute; color: #ffdf7a; font-size: 14px; text-shadow: 0 0 8px rgba(255,220,120,.9); animation: lightFloat 1.8s ease-in-out infinite alternate; }
   #ver-badge { position: fixed; right: 8px; bottom: 2px; z-index: 100; font: 10px/1.4 ui-monospace, Menlo, monospace; color: #8a7fa3; background: rgba(255,255,255,.65); padding: 2px 6px; border-radius: 999px; pointer-events: none; }
 </style>
 </head>
 <body>
 
-<canvas id="cv"></canvas><div id="particle-dim" aria-hidden="true"></div><div id="scene-fade" aria-hidden="true"></div>
+<canvas id="cv"></canvas><div id="weather-sky" aria-hidden="true"></div><div id="weather-fx" aria-hidden="true"></div><div id="weather-ground" aria-hidden="true"></div><div id="particle-dim" aria-hidden="true"></div><div id="scene-fade" aria-hidden="true"></div>
 <button id="motion-skip" type="button" hidden>演出をスキップ</button>
 <div id="fallback"><div class="glass">3Dの表示が使えない環境みたい。<br>ブラウザを新しくするか、別の端末で開いてみてね。<br><small style="color:var(--ink2)">（残高の入力と記録は使えます）</small></div></div>
 
@@ -492,7 +519,7 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed49・天気を一言目に</div>
+<div id="ver-badge">fixed50・天気A・B・D</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
@@ -854,7 +881,9 @@ const weatherCity = () => WEATHER_CITIES.find(c => c.id === (state.settings.weat
 let weatherCache = null, weatherLoading = null;
 function weatherLineFrom(data) { if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return '今日は雪だよ、あったかくしてね'; if (isRain) return temp <= 5 ? '今日は雨で寒いよ、傘忘れないでね' : '今日は雨だね、傘忘れないでね'; if (temp >= 30) return '今日は暑いよ、水を飲んでね'; if (temp <= 5) return '今日は寒いよ、ぬくぬくしようね'; if (isCloud) return '今日は曇り、今は' + temp + '度だよ'; return '今日は晴れ、今は' + temp + '度だよ'; }
 function weatherLine() { return weatherLineFrom(weatherCache); }
-async function loadWeather(force = false) { if (weatherLoading) return weatherLoading; const city = weatherCity(); const cacheKey = 'korokoro_weather_cache'; try { const raw = localStorage.getItem(cacheKey); if (raw && !force) { const c = JSON.parse(raw); if (c && c.cityId === city.id && c.data && Date.now() - c.time < 30 * 60 * 1000) { weatherCache = c.data; return weatherCache; } } } catch (e) {} weatherLoading = (async () => { try { const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current=temperature_2m,weather_code&timezone=Asia%2FTokyo'; const res = await fetch(url); if (!res.ok) throw new Error('weather fetch failed'); const data = await res.json(); weatherCache = data; try { localStorage.setItem(cacheKey, JSON.stringify({ cityId: city.id, time: Date.now(), data })); } catch (e) {} return data; } catch (e) { return weatherCache; } finally { weatherLoading = null; } })(); return weatherLoading; }
+function weatherKindFrom(data) { if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return 'snow'; if (isRain) return 'rain'; if (temp >= 30) return 'hot'; if (temp <= 5) return 'cold'; if (isCloud) return 'cloudy'; return 'sunny'; }
+function applyWeatherFx() { const sky = document.getElementById('weather-sky'), fx = document.getElementById('weather-fx'), ground = document.getElementById('weather-ground'); if (!sky || !fx || !ground) return; const kind = weatherKindFrom(weatherCache); const animOn = state.settings.anim; sky.className = ''; ground.className = ''; fx.replaceChildren(); if (!kind) { sky.removeAttribute('class'); sky.id = 'weather-sky'; ground.removeAttribute('class'); ground.id = 'weather-ground'; return; } sky.id = 'weather-sky'; sky.classList.add(kind); ground.id = 'weather-ground'; ground.classList.add(kind); if (!animOn) return; const rnd = (a, b) => a + Math.random() * (b - a); if (kind === 'rain') { for (let i = 0; i < 42; i++) { const d = document.createElement('span'); d.className = 'rain-drop'; d.style.left = rnd(0, 100) + 'vw'; d.style.animationDuration = rnd(0.55, 0.95) + 's'; d.style.animationDelay = (-rnd(0, 1)) + 's'; d.style.opacity = rnd(0.45, 0.95); fx.appendChild(d); } for (let i = 0; i < 4; i++) { const r = document.createElement('span'); r.className = 'wx-ripple'; r.style.left = rnd(18, 78) + '%'; r.style.top = rnd(20, 68) + '%'; r.style.animationDelay = (i * 0.4) + 's'; ground.appendChild(r); } } else if (kind === 'snow') { for (let i = 0; i < 26; i++) { const s = document.createElement('span'); s.className = 'snowflake'; const sz = rnd(3, 7); s.style.width = sz + 'px'; s.style.height = sz + 'px'; s.style.left = rnd(0, 100) + 'vw'; s.style.animationDuration = rnd(5, 9) + 's'; s.style.animationDelay = (-rnd(0, 6)) + 's'; s.style.opacity = rnd(0.6, 1); fx.appendChild(s); } } else if (kind === 'cloudy') { for (let i = 0; i < 3; i++) { const c = document.createElement('span'); c.className = 'wx-cloud'; c.style.width = rnd(90, 150) + 'px'; c.style.height = rnd(22, 34) + 'px'; c.style.top = (8 + i * 9) + '%'; c.style.opacity = rnd(0.55, 0.85); c.style.animationDuration = rnd(38, 60) + 's'; c.style.animationDelay = (-rnd(0, 30)) + 's'; fx.appendChild(c); } } else if (kind === 'sunny' || kind === 'hot') { for (let i = 0; i < (kind === 'hot' ? 14 : 10); i++) { const p = document.createElement('span'); p.className = 'wx-light'; const sz = rnd(3, 6); p.style.width = sz + 'px'; p.style.height = sz + 'px'; p.style.left = rnd(5, 95) + 'vw'; p.style.top = rnd(8, 55) + 'vh'; p.style.animationDuration = rnd(1.4, 2.6) + 's'; p.style.animationDelay = (-rnd(0, 1.5)) + 's'; fx.appendChild(p); } if (kind === 'sunny') { for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.className = 'wx-sparkle'; sp.textContent = '✦'; sp.style.left = rnd(20, 80) + '%'; sp.style.top = rnd(18, 62) + '%'; sp.style.animationDelay = (i * 0.5) + 's'; ground.appendChild(sp); } } } }
+async function loadWeather(force = false) { if (weatherLoading) return weatherLoading; const city = weatherCity(); const cacheKey = 'korokoro_weather_cache'; try { const raw = localStorage.getItem(cacheKey); if (raw && !force) { const c = JSON.parse(raw); if (c && c.cityId === city.id && c.data && Date.now() - c.time < 30 * 60 * 1000) { weatherCache = c.data; applyWeatherFx(); return weatherCache; } } } catch (e) {} weatherLoading = (async () => { try { const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current=temperature_2m,weather_code&timezone=Asia%2FTokyo'; const res = await fetch(url); if (!res.ok) throw new Error('weather fetch failed'); const data = await res.json(); weatherCache = data; applyWeatherFx(); try { localStorage.setItem(cacheKey, JSON.stringify({ cityId: city.id, time: Date.now(), data })); } catch (e) {} return data; } catch (e) { return weatherCache; } finally { weatherLoading = null; } })(); return weatherLoading; }
 loadWeather();
 let dailyTapIndex = 0;
 function dailyCatLines() {
@@ -3905,7 +3934,7 @@ setInterval(() => { if (!document.hidden) syncCalendar(); }, 60000);
 // 設定
 $('gear').addEventListener('click', () => { if (busy()) return; syncCalendar(); refreshModeUI(); $('set-anim').checked = state.settings.anim; $('set-sound').checked = state.settings.sound; const sel = $('set-weather-city'); if (sel) { sel.innerHTML = ''; for (const c of WEATHER_CITIES) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; if (c.id === weatherCity().id) o.selected = true; sel.appendChild(o); } } openSheet('sh-set'); });
 function applyAnimationSetting(enabled) {
-  state.settings.anim = !!enabled; save();
+  state.settings.anim = !!enabled; save(); applyWeatherFx();
   if (!state.settings.anim) { cancelRestraintFlight(); if (stage?.busy()) stage.skip(); }
   $('set-anim').checked = state.settings.anim;
   historyEl.classList.toggle('still', !state.settings.anim);
@@ -4011,7 +4040,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed49-weather-first'; console.log('[koro] fixed49 weather first');
+window.__KORO_VER = 'fixed50-weather-abd'; console.log('[koro] fixed50 weather abd');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
