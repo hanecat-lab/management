@@ -89,6 +89,17 @@
   @keyframes pawStamp { 0% { transform: translateY(-10px) rotate(-25deg) scale(1.5); } 65% { transform: scale(.85); } 100% { transform: none; } }
   #paw-filter { align-self: flex-end; padding: 5px 9px; border-radius: 999px; border: 1px solid #e2cee2; background: #ffffffb0; color: var(--ink2); font-size: .64rem; }
   #paw-filter[aria-pressed="true"] { background: #ffe1ec; }
+  /* ---- 履歴の検索とジャンプ ---- */
+  .history-search { flex: none; width: min(100%, 600px); margin: 0 auto; padding: 0 17px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .history-search-row { display: flex; gap: 6px; align-items: stretch; }
+  #history-search { flex: 1; min-width: 0; padding: 9px 13px; border: 2px solid #fff; border-radius: 999px; background: #ffffffd9; box-shadow: var(--shadow); font: inherit; font-size: .82rem; color: var(--ink); outline: none; }
+  #history-search::placeholder { color: #a79bb8; font-weight: 700; }
+  #history-search:focus { border-color: #b7a4ff; }
+  #history-search-clear, #history-jump-today { flex: none; padding: 8px 12px; border-radius: 999px; background: #fff; border: 2px solid #fff; box-shadow: var(--shadow); font-size: .74rem; white-space: nowrap; }
+  #history-search-clear { background: #f3edff; }
+  .history-search-filters select { flex: 1; min-width: 0; padding: 8px 10px; border: 2px solid #fff; border-radius: 999px; background: #ffffffd9; box-shadow: var(--shadow); font: inherit; font-size: .76rem; color: var(--ink); }
+  #history-search-result { min-height: 1.1em; text-align: center; color: var(--ink2); font-size: .72rem; }
+  #history-search-result[hidden] { display: none; }
   #sh-wishes { max-height: calc(100dvh - 16px - env(safe-area-inset-top)); overflow: auto; }
   .wish-input { width: 100%; padding: 10px 12px; margin: 5px 0; font: inherit; border: 2px solid #ddcdef; border-radius: 13px; color: var(--ink); background: #fff; }
   .wish-card { margin-top: 10px; padding: 12px; border-radius: 18px; background: #ffffffc9; }
@@ -537,11 +548,23 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed64・水たまり右側を離す</div>
+<div id="ver-badge">fixed65・履歴検索と緑マフラー</div>
 <div id="toast"></div>
 <pre id="diag"></pre>
 <section id="history" aria-label="お金の履歴" aria-hidden="true">
   <header class="history-head"><div><h1>お金の履歴</h1><p id="history-summary"></p></div><div class="history-head-tools"><button id="month-open" type="button">月別ジャンル</button><button id="reward-open" type="button">✦ 我慢のごほうび</button><button id="undo-last" type="button">直前を取り消す</button><button id="paw-filter" type="button" aria-pressed="false">🐾 肉球付きだけ</button></div></header>
+  <div class="history-search" role="search" aria-label="履歴の検索とジャンプ">
+    <div class="history-search-row">
+      <input id="history-search" type="search" enterkeyhint="search" autocomplete="off" placeholder="言葉・金額で探す 例：コーヒー 500" aria-label="履歴を言葉や金額で探す">
+      <button id="history-search-clear" type="button">クリア</button>
+    </div>
+    <div class="history-search-row history-search-filters">
+      <select id="history-kind" aria-label="種類で絞る"><option value="">すべて</option><option value="spend">使った</option><option value="deposit">入れた</option><option value="restraint">我慢</option><option value="reconcile">残高合わせ</option><option value="adjust">使い道不明</option></select>
+      <select id="history-month" aria-label="月でジャンプ"><option value="">すべての月</option></select>
+      <button id="history-jump-today" type="button">今日へ</button>
+    </div>
+    <p id="history-search-result" role="status" hidden></p>
+  </div>
   <div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button><div id="history-chest" class="history-chest" hidden aria-hidden="true"><span class="chest-star">★</span><span class="chest-label">宝箱</span></div></div>
   <div id="history-reaction" class="history-reaction" role="status" hidden><span class="cat-face" aria-hidden="true">🐈‍⬛</span><span id="history-reaction-text"></span></div>
   <div id="history-list"></div>
@@ -828,6 +851,7 @@ const fmtN = n => Math.round(n).toLocaleString('ja-JP');
 const state = K.loadState();
 Snd.setOn(state.settings.sound);
 let pendingWish = null, skipChain = false, activeRecordId = null, pawOnly = false;
+let historySearchText = '', historyKindFilter = '', historyMonthFilter = '';
 const save = () => {
   if (pendingWish && state.entries.some(e => e.sourceWishId === pendingWish.id)) { state.wishes = state.wishes.filter(w => w.id !== pendingWish.id); pendingWish = null; }
   K.saveState(state);
@@ -904,9 +928,11 @@ let weatherCache = null, weatherLoading = null;
 function weatherLineFrom(data) { if (weatherTestKind) data = weatherTestData(); if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return '今日は雪だよ、あったかくしてね'; if (isRain) return temp <= 5 ? '今日は雨で寒いよ、傘忘れないでね' : '今日は雨だね、傘忘れないでね'; if (temp >= 30) return '今日は暑いよ、水を飲んでね'; if (temp <= 5) return '今日は寒いよ、ぬくぬくしようね'; if (isCloud) return '今日は曇り、今は' + temp + '度だよ'; return '今日は晴れ、今は' + temp + '度だよ'; }
 function weatherLine() { return weatherLineFrom(weatherCache); }
 function weatherKindFrom(data) { if (weatherTestKind) return weatherTestKind; if (!data || !data.current) return null; const temp = Math.round(data.current.temperature_2m); const code = data.current.weather_code; const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95 && code <= 99); const isSnow = code >= 71 && code <= 77; const isCloud = code === 1 || code === 2 || code === 3 || (code >= 45 && code <= 48); if (isSnow) return 'snow'; if (isRain) return 'rain'; if (temp >= 30) return 'hot'; if (temp <= 5) return 'cold'; if (isCloud) return 'cloudy'; return 'sunny'; }
-function applyWeatherFx() { const sky = document.getElementById('weather-sky'), fx = document.getElementById('weather-fx'), ground = document.getElementById('weather-ground'), sunEl = document.getElementById('weather-sun'); if (!sky || !fx || !ground) return; const kind = weatherKindFrom(weatherCache); const animOn = state.settings.anim; sky.className = ''; ground.className = ''; fx.replaceChildren(); ground.replaceChildren(); if (typeof stage !== 'undefined' && stage?.setUmbrella) stage.setUmbrella(false); if (!kind) { sky.removeAttribute('class'); sky.id = 'weather-sky'; ground.removeAttribute('class'); ground.id = 'weather-ground'; if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; } return; } sky.id = 'weather-sky'; sky.classList.add(kind); ground.id = 'weather-ground'; ground.classList.add(kind);
+function applyWeatherFx() { const sky = document.getElementById('weather-sky'), fx = document.getElementById('weather-fx'), ground = document.getElementById('weather-ground'), sunEl = document.getElementById('weather-sun'); if (!sky || !fx || !ground) return; const kind = weatherKindFrom(weatherCache); const animOn = state.settings.anim; sky.className = ''; ground.className = ''; fx.replaceChildren(); ground.replaceChildren(); if (typeof stage !== 'undefined' && stage?.setUmbrella) stage.setUmbrella(false); if (typeof stage !== 'undefined' && stage?.setMuffler) { try { stage.setMuffler(false); } catch (e) {} } if (!kind) { sky.removeAttribute('class'); sky.id = 'weather-sky'; ground.removeAttribute('class'); ground.id = 'weather-ground'; if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; } return; } sky.id = 'weather-sky'; sky.classList.add(kind); ground.id = 'weather-ground'; ground.classList.add(kind);
   ground.replaceChildren(); for (let p = 0; p < 2; p++) { const pud = document.createElement('span'); pud.className = p === 1 ? 'wx-puddle second' : 'wx-puddle'; ground.appendChild(pud); }
   if (typeof stage !== 'undefined' && stage?.setUmbrella) stage.setUmbrella(kind === 'rain' || kind === 'snow');
+  if (typeof stage !== 'undefined' && stage?.setMuffler) { try { stage.setMuffler(kind === 'snow' || kind === 'cold'); } catch (e) {} }
+  try { if (typeof historyCatStage !== 'undefined' && historyCatStage && historyCatStage.setMuffler) historyCatStage.setMuffler(kind === 'snow' || kind === 'cold'); } catch (e) {}
   if (sunEl) { sunEl.replaceChildren(); sunEl.removeAttribute('class'); sunEl.id = 'weather-sun'; if ((kind === 'sunny' || kind === 'hot') && animOn) { sunEl.classList.add(kind); const core = document.createElement('span'); core.className = 'sun-core'; sunEl.appendChild(core); const cx = 96 - 21, cy = 21; const dirs = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]; const dists = [30, 44, 56]; const sizes = [9.5, 6.5, 4.5]; for (const deg of dirs) { const rad = deg * Math.PI / 180; for (let k = 0; k < 3; k++) { const d = document.createElement('span'); d.className = 'sun-ray-dot'; const sz = sizes[k]; d.style.width = sz + 'px'; d.style.height = sz + 'px'; d.style.left = (cx + Math.cos(rad) * dists[k] - sz / 2) + 'px'; d.style.top = (cy + Math.sin(rad) * dists[k] - sz / 2) + 'px'; d.style.opacity = (0.95 - k * 0.18).toFixed(2); sunEl.appendChild(d); } } } } if (!animOn) return; const rnd = (a, b) => a + Math.random() * (b - a); if (kind === 'rain') { for (let i = 0; i < 42; i++) { const d = document.createElement('span'); d.className = 'rain-drop'; const near = Math.random() < 0.3; let rx = rnd(0, 100); if (rx > 41 && rx < 59) rx = rx < 50 ? rnd(32, 41) : rnd(59, 68); d.style.left = rx + 'vw'; d.style.width = (near ? rnd(3.6, 4.2) : rnd(3.0, 3.4)) + 'px'; d.style.height = (near ? rnd(19, 22) : rnd(13, 17)) + 'px'; d.style.animationDuration = rnd(0.55, 0.95) + 's'; d.style.animationDelay = (-rnd(0, 1)) + 's'; d.style.opacity = rnd(0.65, 1); fx.appendChild(d); } const puddles = ground.querySelectorAll('.wx-puddle'); puddles.forEach((pud, pi) => { for (let i = 0; i < 3; i++) { const r = document.createElement('span'); r.className = 'wx-ripple'; r.style.left = rnd(18, 66) + '%'; r.style.top = rnd(28, 58) + '%'; r.style.animationDelay = (pi * 0.5 + i * 0.6) + 's'; pud.appendChild(r); } }); } else if (kind === 'snow') { for (let i = 0; i < 26; i++) { const s = document.createElement('span'); s.className = 'snowflake'; const sz = rnd(3, 7); s.style.width = sz + 'px'; s.style.height = sz + 'px'; let sx = rnd(0, 100); if (sx > 41 && sx < 59) sx = sx < 50 ? rnd(32, 41) : rnd(59, 68); s.style.left = sx + 'vw'; s.style.animationDuration = rnd(5, 9) + 's'; s.style.animationDelay = (-rnd(0, 6)) + 's'; s.style.opacity = rnd(0.6, 1); fx.appendChild(s); } } else if (kind === 'cloudy') { const mkCloud = (top, dur, delay) => { const c = document.createElement('span'); c.className = 'wx-cloud'; c.style.width = rnd(130, 190) + 'px'; c.style.height = rnd(30, 44) + 'px'; c.style.top = top + '%'; c.style.opacity = rnd(0.92, 1); c.style.animationDuration = dur + 's'; c.style.animationDelay = delay + 's'; fx.appendChild(c); }; const baseDur = 69; const baseTops = [6, 13, 20]; for (let i = 0; i < 3; i++) mkCloud(baseTops[i], baseDur, -(i * baseDur / 3)); const fastDur = rnd(30, 36); mkCloud(9, fastDur, -rnd(0, fastDur)); const rndDur = rnd(48, 88); mkCloud(16, rndDur, -rnd(0, rndDur)); } else if (kind === 'sunny' || kind === 'hot') { for (let i = 0; i < (kind === 'hot' ? 14 : 10); i++) { const p = document.createElement('span'); p.className = 'wx-light'; const sz = rnd(3, 6); p.style.width = sz + 'px'; p.style.height = sz + 'px'; p.style.left = rnd(5, 95) + 'vw'; p.style.top = rnd(8, 55) + 'vh'; p.style.animationDuration = rnd(1.4, 2.6) + 's'; p.style.animationDelay = (-rnd(0, 1.5)) + 's'; fx.appendChild(p); } if (kind === 'sunny') { const puddles2 = ground.querySelectorAll('.wx-puddle'); puddles2.forEach((pud, pi) => { for (let i = 0; i < 2; i++) { const sp = document.createElement('span'); sp.className = 'wx-sparkle'; sp.textContent = '✦'; sp.style.left = rnd(24, 64) + '%'; sp.style.top = rnd(18, 48) + '%'; sp.style.animationDelay = (pi * 0.5 + i * 0.5) + 's'; pud.appendChild(sp); } }); } } layoutPuddlesToAvoidChip(); }
 function layoutPuddlesToAvoidChip() {
   const ground = document.getElementById('weather-ground');
@@ -1655,7 +1681,18 @@ function makeCat() {
     if (i === 0) { g.position.set(0.08, 0.07, -0.2); g.rotation.set(-1.25, 0, 0.9); } else { g.position.set(0, 0.12, 0); g.rotation.x = 0.32; }
     parent.add(g); add(tGeo, BK, g, 0, 0.06, 0); tails.push(g); parent = g;
   }
-  return { root, body, head, eyes, pupils, ears, arms, tails, mouthIn };
+  // 緑のマフラー（雪の日・寒い日だけ表示。首に巻く2重＋垂れ＋フリンジ）
+  const muffler = new THREE.Group(); muffler.position.set(0, 0.50, 0.02); body.add(muffler);
+  { const MG = M('#2f9e5f', { roughness: 0.85 }), ML = M('#7ed492', { roughness: 0.85 }), MD = M('#1e7a46', { roughness: 0.85 });
+    const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.052, 10, 24), MG); wrap.rotation.x = Math.PI / 2; muffler.add(wrap);
+    const wrap2 = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.042, 10, 24), ML); wrap2.rotation.x = Math.PI / 2; wrap2.position.y = -0.05; muffler.add(wrap2);
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), MD); knot.position.set(0.02, -0.02, 0.16); knot.scale.set(1.1, 0.8, 0.7); muffler.add(knot);
+    const tailM = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.20, 0.035), MG); tailM.position.set(0.05, -0.16, 0.17); tailM.rotation.z = 0.12; muffler.add(tailM);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.045, 0.037), ML); stripe.position.set(0.045, -0.20, 0.17); stripe.rotation.z = 0.12; muffler.add(stripe);
+    for (let i = -1; i <= 1; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.04, 0.02), MD); f.position.set(0.05 + i * 0.028, -0.28, 0.17); f.rotation.z = 0.12; muffler.add(f); }
+  }
+  muffler.visible = false;
+  return { root, body, head, eyes, pupils, ears, arms, tails, mouthIn, muffler };
 }
 const cat = makeCat(); cat.root.name = 'main-pet-cat'; scene.add(cat.root);
 // ---- 雨・雪の赤い傘（3D・持ち手なし・猫に追従）----
@@ -1690,6 +1727,8 @@ function updateUmbrellaVisible() {
 }
 function setUmbrella(on) { umbrellaOn = !!on; if (!umbrellaOn) umbrellaReady = false; updateUmbrellaVisible(); }
 function setUmbrellaSuppressed(sup) { umbrellaSuppressed = !!sup; if (umbrellaSuppressed) umbrellaReady = false; updateUmbrellaVisible(); }
+let mufflerOn = false;
+function setMuffler(on) { mufflerOn = !!on; if (cat.muffler) cat.muffler.visible = mufflerOn; }
 const CAT_S = 1.15, RIM_R = (RIM_IN + RIM_OUT) / 2;
 // ねこの状態: theta = 奥のうつわの縁での位置(0=真後ろ・±で左右)
 const C = {
@@ -2320,7 +2359,7 @@ wakeLoop();
 setTimeout(showStartupDailyLine, 1500);
 
 return {
-  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop, setUmbrella, setUmbrellaSuppressed,
+  rain, spendAnim, collectSpend, undoCollected, restraintAnim, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop, setUmbrella, setUmbrellaSuppressed, setMuffler,
   say: (txt, sec) => { if (txt) { bubble(txt, sec || 2); wakeLoop(); } },
   makeHistoryCat: makeCat, play: playMain,
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
@@ -2470,7 +2509,8 @@ function initHistoryCatStage() {
   camera.position.set(0, .48, 1.65); camera.lookAt(0, .43, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xbcc4ed, 2));
   const light = new THREE.DirectionalLight(0xffffff, 1.8); light.position.set(-2, 4, 5); scene.add(light);
-  const cat = stage.makeHistoryCat(); scene.add(cat.root);   let histPetUntil = -1, histPetLean = 0;
+  const cat = stage.makeHistoryCat(); scene.add(cat.root);
+  if (cat.muffler) { try { const _wk0 = weatherKindFrom(weatherCache); cat.muffler.visible = (_wk0 === 'snow' || _wk0 === 'cold'); } catch (e) { cat.muffler.visible = false; } }   let histPetUntil = -1, histPetLean = 0;
   const wallet = new THREE.Group(); cat.body.add(wallet);
   wallet.position.set(0, .16, .34);
   wallet.add(new THREE.Mesh(new THREE.BoxGeometry(.3, .2, .065), new THREE.MeshStandardMaterial({ color: '#f3a1c7', roughness: .38 })));
@@ -2609,7 +2649,8 @@ function initHistoryCatStage() {
       const chestElP = $('history-chest'); if (chestElP) { chestElP.style.setProperty('--ellipse-w', '0px'); chestElP.style.setProperty('--ellipse-h', '0px'); chestElP.style.transform = ''; }
       wallet.visible = true; carriedStar.visible = false;
       renderer.clear();
-    }
+    },
+    setMuffler(on) { if (cat.muffler) cat.muffler.visible = !!on; }
   };
 }
 let interruptedHistoryId = null;
@@ -3590,6 +3631,46 @@ async function playHistoryRows(rows, session, reactionKind) {
   }
   if (reactionKind) showHistoryReaction(reactionKind, session);
 }
+function isHistoryFiltered() { return !!(historySearchText.trim() || historyKindFilter || historyMonthFilter || pawOnly); }
+function historyMatchesSearch(entry, tokens) {
+  if (!tokens.length) return true;
+  const catName = entry.catName || state.cats.find(c => c.id === entry.catId)?.name || '';
+  const kindLabel = entry.kind === 'deposit' ? '入れた' : entry.kind === 'restraint' ? '我慢' : entry.kind === 'spend' ? '使った' : entry.kind === 'reconcile' ? '残高合わせ' : entry.kind === 'adjust' ? '使い道不明' : '';
+  const gasPlace = entry.gas && entry.gas.place ? String(entry.gas.place) : '';
+  const date = String(entry.date || '');
+  const md = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const mdText = md ? (Number(md[2]) + '/' + Number(md[3])) : '';
+  const mdJa = md ? (Number(md[2]) + '月' + Number(md[3]) + '日') : '';
+  const hay = [String(entry.name || ''), catName, kindLabel, gasPlace, date, mdText, mdJa].join(' ').toLocaleLowerCase('ja');
+  const amountStr = String(entry.amount || '');
+  const amountComma = fmtN(entry.amount || 0);
+  return tokens.every(tok => {
+    const q = String(tok).toLocaleLowerCase('ja');
+    const digits = q.replace(/[^0-9]/g, '');
+    if (digits && (amountStr.includes(digits) || amountComma.replace(/,/g, '').includes(digits))) return true;
+    if (q && hay.includes(q)) return true;
+    if (digits && hay.includes(digits)) return true;
+    return false;
+  });
+}
+function refreshHistoryMonthOptions() {
+  const sel = $('history-month'); if (!sel) return;
+  const months = [...new Set(state.entries.map(e => String(e.date || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+  const prev = historyMonthFilter;
+  sel.replaceChildren();
+  const all = document.createElement('option'); all.value = ''; all.textContent = 'すべての月'; sel.appendChild(all);
+  for (const m of months) { const o = document.createElement('option'); o.value = m; const y = m.slice(0, 4), mo = Number(m.slice(5, 7)); o.textContent = y + '年' + mo + '月'; sel.appendChild(o); }
+  sel.value = months.includes(prev) ? prev : '';
+  if (sel.value !== prev) historyMonthFilter = sel.value;
+}
+function clearHistoryFilters() {
+  historySearchText = ''; historyKindFilter = ''; historyMonthFilter = ''; pawOnly = false;
+  const s = $('history-search'); if (s) s.value = '';
+  const k = $('history-kind'); if (k) k.value = '';
+  const m = $('history-month'); if (m) m.value = '';
+  const p = $('paw-filter'); if (p) p.setAttribute('aria-pressed', 'false');
+  refreshHistoryMonthOptions();
+}
 function showHistory(freshId) {
   historyEl.style.visibility = '';
   if (!historyEl.classList.contains('open')) { flashFade(); const mainCv = $('cv'); if (mainCv) { mainCv.style.visibility = 'hidden'; setTimeout(() => { mainCv.style.visibility = ''; }, 200); } }
@@ -3607,10 +3688,18 @@ function showHistory(freshId) {
   clearTimeout(reactionTimer);
   $('history-reaction').hidden = true; $('history-reaction').classList.remove('show');
   if (freshId == null && !busy()) skipChain = false;
-  if (freshId != null) { pawOnly = false; $('paw-filter').setAttribute('aria-pressed', 'false'); }
-  const animate = state.settings.anim && !skipChain;
+  if (freshId != null) { clearHistoryFilters(); }
+  refreshHistoryMonthOptions();
+  const historyTokens = historySearchText.trim().split(/\s+/).filter(Boolean);
+  const animate = state.settings.anim && !skipChain && !isHistoryFiltered();
   historyEl.classList.toggle('still', !animate);
-  const entries = state.entries.filter(e => !pawOnly || (e.kind === 'spend' && e.pawStamp)).slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
+  const entries = state.entries.filter(e => {
+    if (pawOnly && !(e.kind === 'spend' && e.pawStamp)) return false;
+    if (historyKindFilter && e.kind !== historyKindFilter) return false;
+    if (historyMonthFilter && !String(e.date || '').startsWith(historyMonthFilter)) return false;
+    if (historyTokens.length && !historyMatchesSearch(e, historyTokens)) return false;
+    return true;
+  }).slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
   $('undo-last').disabled = !state.entries.length;
   const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
   if (restraintTransfer && restraintTransfer.entryId !== freshEntry?.id) restraintTransfer = null;
@@ -3618,9 +3707,10 @@ function showHistory(freshId) {
   const total = entries.filter(e => e.kind === 'spend' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   const restrained = entries.filter(e => e.kind === 'restraint' && e.amount > 0).reduce((sum, e) => sum + e.amount, 0);
   $('history-summary').textContent = entries.length + '件 · 使った ¥' + fmtN(total) + ' · 我慢した ¥' + fmtN(restrained) + (isSpendingMode() ? '' : ' · 残り ¥' + fmtN(state.balance));
+  { const res = $('history-search-result'); if (res) { if (isHistoryFiltered()) { res.hidden = false; res.textContent = entries.length ? '絞り込み中 · ' + entries.length + '件見つかったよ' : '見つからなかったよ · 言葉や月を変えてみてね'; } else { res.hidden = true; res.textContent = ''; } } }
   historyList.replaceChildren();
   if (!entries.length) {
-    const empty = document.createElement('p'); empty.className = 'history-empty'; empty.textContent = 'まだお金の記録はないよ。'; historyList.appendChild(empty);
+    const empty = document.createElement('p'); empty.className = 'history-empty'; empty.textContent = isHistoryFiltered() ? '見つからなかったよ。言葉や月を変えてみてね。' : 'まだお金の記録はないよ。'; historyList.appendChild(empty);
   }
   const daily = new Map();
   for (const entry of entries) {
@@ -3704,6 +3794,7 @@ function showHistory(freshId) {
     $('history-close').classList.toggle('fallback', !historyCatStage);
   }
   if (historyCatStage) historyCatStage.start();
+  if (historyCatStage && historyCatStage.setMuffler) { try { const _wk = weatherKindFrom(weatherCache); historyCatStage.setMuffler(_wk === 'snow' || _wk === 'cold'); } catch (e) {} }
   if (replayRows.length) { showMotionSkip(); playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind).finally(() => { if (rewardOverlay.hidden && session === historySession) hideMotionSkip(); }); }
   else { hideMotionSkip(); if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session); }
   if (skipChain && freshEntry?.kind === 'restraint') { rewardMonth = freshEntry.date.slice(0, 7); rewardAutoChest = true; rewardOverlay.hidden = false; renderReward(); }
@@ -3832,6 +3923,19 @@ function addWish(name, amount) {
 $('wishes-open').addEventListener('click', () => { if (busy()) return; renderWishes(); openSheet('sh-wishes'); });
 $('wish-add').addEventListener('click', () => { if (addWish($('wish-name').value, $('wish-amount').value)) { $('wish-name').value = ''; $('wish-amount').value = ''; } });
 $('paw-filter').addEventListener('click', () => { pawOnly = !pawOnly; $('paw-filter').setAttribute('aria-pressed', String(pawOnly)); showHistory(); });
+$('history-search').addEventListener('input', e => { historySearchText = e.target.value || ''; showHistory(); });
+$('history-search').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const first = historyList.querySelector('.history-item'); if (first) first.scrollIntoView({ block: 'start', behavior: 'smooth' }); } });
+$('history-kind').addEventListener('change', e => { historyKindFilter = e.target.value || ''; showHistory(); });
+$('history-month').addEventListener('change', e => { historyMonthFilter = e.target.value || ''; showHistory(); });
+$('history-search-clear').addEventListener('click', () => { clearHistoryFilters(); showHistory(); });
+$('history-jump-today').addEventListener('click', () => {
+  const today = K.todayStr(), curMonth = today.slice(0, 7);
+  historyMonthFilter = curMonth; const sel = $('history-month'); if (sel) sel.value = curMonth;
+  showHistory();
+  const btn = [...historyList.querySelectorAll('.history-day-open')].find(b => String(b.textContent || '').startsWith(today));
+  if (btn) btn.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  else toast('今日の記録はまだないよ');
+});
 // 我慢した: 入金・支出に含めず記録だけ増やす
 let resistBuf = '';
 mkPad($('resist-pad'), k => { resistBuf = typeInto(resistBuf, k); $('resist-amt').textContent = fmtN(Number(resistBuf || 0)); });
@@ -4151,7 +4255,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'fixed64-puddle-right-clear'; console.log('[koro] fixed64 puddle right clear');
+window.__KORO_VER = 'fixed65-history-search-green-muffler'; console.log('[koro] fixed65 history search green muffler');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
