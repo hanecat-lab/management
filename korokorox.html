@@ -451,7 +451,7 @@
     padding: 0 16px calc(16px + env(safe-area-inset-bottom)); transition: transform .3s var(--e-spring), opacity .2s;
   }
   #btns.hide { transform: translateY(140%); opacity: 0; pointer-events: none; }
-  #app-version { position: fixed; right: 9px; bottom: calc(3px + env(safe-area-inset-bottom)); z-index: 6; pointer-events: none; color: #66547c; font: 700 10px/1 ui-monospace, Menlo, monospace; text-shadow: 0 1px 2px #fff; opacity: .72; }
+  #app-version { position: fixed; right: 9px; bottom: calc(3px + env(safe-area-inset-bottom)); z-index: 100; pointer-events: none; color: #66547c; font: 700 10px/1 ui-monospace, Menlo, monospace; padding: 2px 4px; border-radius: 5px; background: #ffffff99; opacity: .8; }
   #btns.three { gap: 8px; padding-left: 10px; padding-right: 10px; }
   #btns.three .big { height: 62px; border-radius: 25px; font-size: clamp(.88rem, 3.4vw, 1.1rem); letter-spacing: 0; }
   .big {
@@ -604,7 +604,6 @@
   .wx-ripple { position: absolute; border: 1.5px solid rgba(255,255,255,.85); border-radius: 50%; animation: rippleExpand 1.6s ease-out infinite; }
   @keyframes rippleExpand { 0% { width: 6px; height: 4px; opacity: .9; } 100% { width: 46px; height: 14px; opacity: 0; } }
   .wx-sparkle { position: absolute; color: #ffdf7a; font-size: 14px; text-shadow: 0 0 8px rgba(255,220,120,.9); animation: lightFloat 1.8s ease-in-out infinite alternate; }
-  #ver-badge { position: fixed; right: 8px; bottom: 2px; z-index: 100; font: 10px/1.4 ui-monospace, Menlo, monospace; color: #8a7fa3; background: rgba(255,255,255,.65); padding: 2px 6px; border-radius: 999px; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -620,7 +619,6 @@
 <button id="gear" class="glass" type="button">設定</button>
 <div id="chip-label">残高</div>
 <div id="bubble"></div>
-<div id="ver-badge">fixed74・展開時は取り消し非表示</div>
 <div id="toast"></div>
 <div id="save-warning" role="alert" hidden>記録を保存できませんでした。画面を閉じずに設定からバックアップを書き出してください。</div>
 <pre id="diag"></pre>
@@ -681,7 +679,7 @@
   <button id="b-out" class="big mint" type="button">使う</button>
   <button id="b-resist" class="big lav" type="button">我慢した</button>
 </div>
-<span id="app-version" aria-label="アプリのバージョン12">v12</span>
+<span id="app-version" aria-label="アプリのバージョン13">v13</span>
 
 <div id="scrim"></div>
 
@@ -1163,7 +1161,7 @@ let spendInputLightAnimation = null;
 let pendingSpendOrigin = null;
 let spendCueEntryId = null;
 // 入力ボタンの光が前足に届いてから、記録するボールに変わる。
-async function flySpendInputLight(origin, amount, paw, camera) {
+async function flySpendInputLight(origin, amount, paw, camera, track) {
   if (!state.settings.anim || skipChain) return false;
   const cv = $('cv').getBoundingClientRect();
   if (!cv.width || !cv.height) return false;
@@ -1189,9 +1187,19 @@ async function flySpendInputLight(origin, amount, paw, camera) {
     { transform: `translate(${dx}px,${dy}px) scale(${steps >= 50 ? 1.12 : .85})`, opacity: 1 }
   ], { duration: 560, easing: 'cubic-bezier(.28,.1,.48,1)', fill: 'forwards' });
   spendInputLightAnimation = animation;
+  let trackingFrame = 0;
+  function follow() {
+    const p = animation.effect.getComputedTiming().progress ?? 0;
+    const u = p < .52 ? p / .52 : (p - .52) / .48;
+    const x = p < .52 ? startX + dx * .48 * u : startX + dx * (.48 + .52 * u);
+    const y = p < .52 ? startY + (dy * .48 - arc) * u : startY + dy * .48 - arc + (dy * .52 + arc) * u;
+    track?.(new THREE.Vector3((x - cv.left) / cv.width * 2 - 1, 1 - (y - cv.top) / cv.height * 2, point.z).unproject(camera));
+    trackingFrame = requestAnimationFrame(follow);
+  }
+  if (track) follow();
   let arrived = false;
   try { await animation.finished; arrived = true; } catch (error) { /* 演出スキップ */ }
-  finally { orb.remove(); if (spendInputLightAnimation === animation) spendInputLightAnimation = null; }
+  finally { cancelAnimationFrame(trackingFrame); orb.remove(); if (spendInputLightAnimation === animation) spendInputLightAnimation = null; }
   return arrived && !skipChain;
 }
 function cancelRestraintFlight() { for (const animation of restraintFlightAnimations) animation.cancel(); restraintFlightAnimations.clear(); }
@@ -1211,9 +1219,16 @@ async function flySpendRecordCue() {
     { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.35)', opacity: .7 }
   ], { duration: 460, easing: 'cubic-bezier(.25,.3,.4,1)', fill: 'forwards' });
   spendRecordCueAnimation = animation;
+  let followFrame = 0;
+  function followRecord() {
+    const rect = mark.getBoundingClientRect();
+    stage?.watchSpendRecordLight?.({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    followFrame = requestAnimationFrame(followRecord);
+  }
+  followRecord();
   let arrived = false;
   try { await animation.finished; arrived = true; } catch (error) { /* 演出スキップ */ }
-  finally { mark.remove(); if (spendRecordCueAnimation === animation) spendRecordCueAnimation = null; }
+  finally { cancelAnimationFrame(followFrame); stage?.watchSpendRecordLight?.(null); mark.remove(); if (spendRecordCueAnimation === animation) spendRecordCueAnimation = null; }
   return arrived && !skipChain;
 }
 async function flyRestraintStar(from, count = 1, hero = false) {
@@ -1613,8 +1628,8 @@ function startTodaySwirl(amount) {
     b.mesh.position.set(...slot.pos); placed.push({ r: b.r, mesh: { position: b.mesh.position.clone() } });
     const angle = F_PSI0 + i * .22, rho = F_RT - b.r * .9;
     const targetAngle = angle + TAU * 2.5 + ((slot.angle - angle - PI) % TAU + TAU) % TAU;
-    b.anim = { t0: simT + i * Math.min(.09, .75 / Math.max(1, values.length - 1)), entry: .52, swirl: 1.85,
-      from: [cat.root.position.x + (i % 2 ? .15 : -.15), RIM_H + .8, cat.root.position.z + .48],
+    b.anim = { t0: simT + i * Math.min(.07, .45 / Math.max(1, values.length - 1)), entry: .38, swirl: 1.15,
+      from: [(i % 2 ? .15 : -.15), RIM_H - .10, .25],
       angle, targetAngle, rho, slot, arrived: () => { shown += b.v; if (todayDate === K.todayStr()) refreshTodayDisplay(shown); } };
     b.mesh.position.set(...b.anim.from); b.mesh.visible = false;
   }
@@ -1650,7 +1665,7 @@ function updateTodayBalls() {
     b.mesh.visible = age >= 0; if (age < 0) continue;
     if (age < a.entry) {
       const u = age / a.entry, e = 1 - Math.pow(1 - u, 2), rimPos = funnelPos(a.rho, a.angle, b.r);
-      b.mesh.position.set(a.from[0] + (rimPos[0] - a.from[0]) * e, a.from[1] + (rimPos[1] - a.from[1]) * e + 2 * Math.sin(PI * e), a.from[2] + (rimPos[2] - a.from[2]) * e);
+      b.mesh.position.set(a.from[0] + (rimPos[0] - a.from[0]) * e, a.from[1] + (rimPos[1] - a.from[1]) * e + .28 * Math.sin(PI * e), a.from[2] + (rimPos[2] - a.from[2]) * e);
       b.mesh.scale.setScalar(b.r * (.4 + .6 * Math.min(1, u * 3)));
     } else {
       const u = Math.min(1, (age - a.entry) / a.swirl), e = u * u * (3 - 2 * u);
@@ -1941,6 +1956,75 @@ const C = {
 };
 let restraintPoseHeld = false;
 let spendCatch = null;
+let collectEffect = null;
+function collectPaw(angle = C.theta) {
+  const radius = RIM_R - .32;
+  return [Math.sin(angle) * radius + Math.cos(angle) * .10, RIM_H + .36, -Math.cos(angle) * radius + Math.sin(angle) * .10];
+}
+function collectRimPoint(angle, radius) {
+  return [Math.sin(angle) * RIM_R, RIM_H + radius * .82 + .035, -Math.cos(angle) * RIM_R];
+}
+function makeCollectEffect(amount) {
+  const visual = Math.min(10000, amount);
+  const level = visual >= 10000 ? 5 : visual >= 8000 ? 4 : visual >= 5000 ? 3 : visual >= 3000 ? 2 : visual >= 1000 ? 1 : 0;
+  const group = new THREE.Group(); scene.add(group);
+  const makeLight = (size, color) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, opacity: 0, depthWrite: false }));
+    sprite.scale.setScalar(size); group.add(sprite); return sprite;
+  };
+  const path = Array.from({ length: 36 }, () => makeLight(.12 + level * .014, '#ffe5a7'));
+  const hand = Array.from({ length: 4 }, () => makeLight(.13, '#ffe8c0'));
+  const rippleGeometry = new THREE.RingGeometry(.90, 1, 48);
+  const ripples = Array.from({ length: 7 }, () => {
+    const mesh = new THREE.Mesh(rippleGeometry, new THREE.MeshBasicMaterial({ color: '#fff0bc', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    mesh.rotation.x = -PI / 2; mesh.visible = false; group.add(mesh); return { mesh, at: -99, size: 1 };
+  });
+  const startAngle = C.theta, span = [0, .38, .62, .86, 1.04, 1.16][level];
+  return { group, path, hand, ripples, rippleGeometry, visual, level, startAngle, endAngle: startAngle + span, span,
+    phase: 'catch', t0: simT, travel: level ? 1.0 + level * .10 : 0, lastFoot: 0, handUntil: simT + .7, landingCount: 0 };
+}
+function collectRipple(point, size = .5) {
+  const effect = collectEffect; if (!effect) return;
+  const ripple = effect.ripples.find(r => simT - r.at > .7) || effect.ripples.reduce((a, b) => a.at < b.at ? a : b);
+  ripple.at = simT; ripple.size = size; ripple.mesh.position.set(point[0], point[1], point[2]);
+  ripple.mesh.visible = true;
+}
+function updateCollectEffect() {
+  const effect = collectEffect; if (!effect) return;
+  const age = simT - effect.t0, paw = collectPaw();
+  const handFade = effect.phase === 'catch' ? .55 : clamp((effect.handUntil - simT) / .32, 0, 1);
+  effect.hand.forEach((light, i) => {
+    const orbit = simT * 5 + i * TAU / effect.hand.length;
+    const compress = effect.level >= 4 && effect.phase === 'place' ? .035 + .065 * Math.abs(Math.cos(Math.min(1, age / .3) * PI)) : .085;
+    light.position.set(paw[0] + Math.cos(orbit) * compress, paw[1] + Math.sin(orbit) * compress, paw[2] + .07);
+    light.scale.setScalar((i ? .09 : .20 + effect.visual / 10000 * .10) * (1 + .15 * Math.sin(age * 12)));
+    light.material.opacity = handFade * (i && effect.level < 2 ? 0 : .65);
+  });
+  const leading = effect.phase === 'lead', progress = leading ? clamp(age / effect.travel, 0, 1) : effect.phase === 'send' || effect.phase === 'hold' ? 1 : 0;
+  effect.path.forEach((light, i) => {
+    const u = i / (effect.path.length - 1), behind = progress - u;
+    const fade = effect.phase === 'hold' ? clamp(1 - age / .6, 0, 1) : 1;
+    light.material.opacity = effect.level && behind >= 0 && behind < .65 ? Math.sin(clamp(behind / .65, 0, 1) * PI) * .65 * fade : 0;
+    const angle = effect.startAngle + effect.span * u;
+    light.position.set(Math.sin(angle) * RIM_R, RIM_H + .045, -Math.cos(angle) * RIM_R);
+  });
+  if (leading && simT - effect.lastFoot > .18) {
+    effect.lastFoot = simT;
+    burst(cat.root.position.x, RIM_H + .06, cat.root.position.z, '#fff0c7', 2 + (effect.level >= 3 ? 1 : 0), .22, .16, .28, true);
+  }
+  for (const ripple of effect.ripples) {
+    const u = (simT - ripple.at) / .65;
+    if (u >= 1) { ripple.mesh.visible = false; continue; }
+    ripple.mesh.scale.setScalar(ripple.size * (.18 + Math.max(0, u) * 1.15));
+    ripple.mesh.material.opacity = .58 * (1 - Math.max(0, u));
+  }
+}
+function clearCollectEffect() {
+  if (!collectEffect) return;
+  scene.remove(collectEffect.group);
+  collectEffect.group.traverse(object => { if (object.material) object.material.dispose(); });
+  collectEffect.rippleGeometry.dispose(); collectEffect = null;
+}
 function holdRestraintPose() {
   restraintPoseHeld = true; C.faceOverride = Math.PI / 2; C.thetaT = C.theta; C.spd = 0;
   wakeLoop();
@@ -2029,13 +2113,13 @@ function catUpdate(t, dt, mo) {
   cat.head.position.y = 0.6 + Math.sin(t * 2.2 + 0.6) * 0.008 * (mo ? 1 : 0);
   cat.head.rotation.x = C.look; cat.head.rotation.y = mo && C.sleep < 0.5 ? Math.sin(t * 0.6) * 0.12 * (1 - C.peek) : 0;
   const catchAge = spendCatch ? t - spendCatch.t0 : -1;
-  const watchingBall = catchAge >= 0 && catchAge < 1.05 && spendCatch.ball?.st === 'kin';
-  const catchReach = watchingBall ? Math.min(1, catchAge / .25) * (1 - Math.min(1, Math.max(0, (catchAge - .54) / .38))) : 0;
+  const watchingBall = catchAge >= 0 && (spendCatch.tracking || catchAge < 1.05) && spendCatch.ball?.st === 'kin';
+  const catchReach = watchingBall && !spendCatch.lookOnly ? Math.min(1, catchAge / .25) * (spendCatch.tracking ? .8 : (1 - Math.min(1, Math.max(0, (catchAge - .54) / .38)))) : 0;
   if (watchingBall) {
     const tracked = spendCatch.ball;
     const yawToBall = Math.atan2(tracked.x - x, tracked.z - z) - C.yaw;
     cat.head.rotation.y += clamp(yawToBall, -.45, .45) * .65;
-    cat.head.rotation.x += .12 + .12 * Math.min(1, catchAge / .42);
+    cat.head.rotation.x += clamp((catHeadPos.y - tracked.y) * .4, -.35, .35);
   }
   if (undoPull && pullProgress > .71 && pullProgress < 1) { const glance = Math.sin((pullProgress - .71) / .29 * PI); cat.head.rotation.x -= glance * .18; cat.head.rotation.y += glance * .10; }
   if (restraintEffect && restraintEffect.phase === 'rim') { const sx = restraintEffect.star.position.x - cat.root.position.x, sz = restraintEffect.star.position.z - cat.root.position.z; const want = Math.atan2(sx, sz) - C.yaw; cat.head.rotation.y += Math.max(-0.6, Math.min(0.6, want)) * 0.3; }
@@ -2061,6 +2145,17 @@ function catUpdate(t, dt, mo) {
     a.rotation.z = -sx * (0.12 + sur * 0.5 + (cheer >= 0 ? 0.5 : 0)) + sp[1];
     a.scale.y = 1 + 0.4 * swatPulse(t, sw);   // 打つ瞬間に前足をぐっと伸ばす
   });
+  if (collectEffect) {
+    const effect = collectEffect, age = simT - effect.t0;
+    const brace = effect.phase === 'place' ? Math.sin(clamp(age / .32, 0, 1) * PI) : 0;
+    root.position.y -= brace * (.025 + effect.level * .007);
+    cat.body.rotation.x += brace * .10;
+    if (effect.phase === 'lead') {
+      const gait = Math.sin(age * (effect.level >= 3 ? 12 : 8));
+      cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 + gait * (i ? -.22 : .22); });
+    }
+    if (effect.phase === 'send' || effect.phase === 'hold') cat.head.rotation.y -= .18;
+  }
   cat.head.getWorldPosition(catHeadPos);
 }
 
@@ -2204,16 +2299,52 @@ function updBalls(dt) {
           Snd.pokon(); burst(b.x, b.y, b.z, '#fff0b4', 5, .8);
           b.anim = { type: 'collectRelease', t0: simT, T: .48, from: a.paw, to: a.to, arrived: a.arrived };
         }
+      } else if (a.type === 'collectRim') {
+        const elapsed = simT - a.t0;
+        if (elapsed < 0) { b.s = 0; b.glowT = 0; continue; }
+        const place = clamp(elapsed / .28, 0, 1), follow = clamp((elapsed - .28) / a.travel, 0, 1);
+        const ease = follow * follow * (3 - 2 * follow);
+        const angle = a.start + (a.end - a.start) * ease;
+        const rimScale = Math.min(1, .36 / b.r);
+        const point = collectRimPoint(angle, b.r * rimScale);
+        b.s = rimScale * Math.min(1, elapsed / .18); b.glowT = .35 + a.level * .04;
+        b.x = a.from[0] + (point[0] - a.from[0]) * place;
+        b.y = a.from[1] + (point[1] - a.from[1]) * place + Math.sin(place * PI) * .08;
+        b.z = a.from[2] + (point[2] - a.from[2]) * place;
+        b.nx = Math.cos(angle); b.ny = 0; b.nz = Math.sin(angle); spinQ(b, dt);
+        if (follow > 0 && follow < 1 && simT - (a.lastSpark || 0) > .10) {
+          a.lastSpark = simT;
+          burst(b.x, b.y - b.r * .2, b.z, a.level >= 3 ? '#ffe6a5' : '#d4fff0', a.level >= 2 ? 2 : 1, .18, .18, .32, true);
+        }
+        if (follow >= 1) {
+          if (collectEffect) collectEffect.handUntil = simT + .20;
+          catSwat(a.index % (a.level >= 3 ? 2 : 1), .28);
+          collectRipple([b.x, RIM_H + .055, b.z], .24);
+          spendCatch = { ball: b, t0: simT, large: a.level >= 3 };
+          const angleToCenter = a.index * 2.4, rho = .18 + .46 * (a.index % 4) / 3;
+          b.anim = { type: 'collectRelease', t0: simT, T: .58, from: [b.x, b.y, b.z],
+            to: [Math.cos(angleToCenter) * rho, RIM_H + b.r + .12, Math.sin(angleToCenter) * rho], arrived: a.arrived,
+            level: a.level, last: a.last, roll: true, scale: rimScale };
+        }
       } else if (a.type === 'collectRelease') {
         const p = clamp((u - .12) / .88, 0, 1), e = p * p * (3 - 2 * p);
-        b.s = Math.min(1, .12 + u * 4);
+        b.s = a.roll ? a.scale + (1 - a.scale) * clamp((p - .15) / .65, 0, 1) : Math.min(1, .12 + u * 4);
         b.x = a.from[0] + (a.to[0] - a.from[0]) * e;
-        b.y = a.from[1] + (a.to[1] - a.from[1]) * e + Math.sin(p * PI) * .42;
+        b.y = a.from[1] + (a.to[1] - a.from[1]) * e + Math.sin(p * PI) * (a.roll ? .16 : .42);
         b.z = a.from[2] + (a.to[2] - a.from[2]) * e;
         b.sq = -.12 * Math.sin(p * PI);
+        if (a.roll && p > 0 && p < 1 && simT - (a.lastSpark || 0) > .09) {
+          a.lastSpark = simT; burst(b.x, b.y, b.z, '#ffe8bf', a.level >= 2 ? 2 : 1, .16, .17, .27);
+        }
         if (u >= 1) {
           b.anim = null; b.st = 'phys'; b.vx = a.to[0] * .4; b.vy = -.8; b.vz = .45; b.still = 0; b.asleep = false; b.sq = 0;
           Snd.pokon(); a.arrived?.(b.v);
+          if (a.roll) {
+            b.sel = false;
+            b.highlightUntil = simT + .5;
+            collectRipple([b.x, RIM_H + .035, b.z], a.last ? .65 + a.level * .14 : .35);
+            if (a.last && a.level >= 3) burst(b.x, RIM_H + .14, b.z, '#fff0bb', 4 + a.level, .55, .25, .55);
+          }
         }
       } else if (a.type === 'collect') {
         const e = u * u * (3 - 2 * u);
@@ -2334,6 +2465,7 @@ function tick(dt) {
   updateExhaust(dt);
   const mo = motionOn();
   catUpdate(mo ? simT : stillClock, dt, mo);
+  updateCollectEffect();
   updateChaseEffect();
   updateUndoBall();
   // 傘: U-2 奥にずらして高さを離す / U-4 0.12秒遅れでふわり追従 / B 演出中(flows>0)は隠す
@@ -2421,58 +2553,65 @@ async function prepareCatTrick(gas = false) {
 }
 async function collectSpend(vals, label, amount, arrived, gasMode = false, origin = null) {
   if (!motionOn()) { rebuild(displayAmount()); return; }
-  let receipt = null;
   try {
-    C.flick = true; C.thetaT = 0; C.spd = 2.4;
-    await waitUntil(() => Math.abs(C.theta) < .03, .7);
+    C.flick = true; C.faceOverride = null; C.thetaT = 0; C.spd = 2.4;
+    await waitUntil(() => Math.abs(C.theta) < .01, 1.5);
     if (skipReq) return;
-    // fixed42: 札は出さずセリフのみ：食 ¥200 のようなレシートSpriteを作らない（この関数では receipt を scene.add しない）
-    bubble('使った分を記録するにゃ', 1.5); Snd.blip();
-    await wait(.12);
+    bubble('使った分を記録するにゃ', 2.1); Snd.blip();
+    const paw = collectPaw();
+    collectEffect = makeCollectEffect(amount);
+    const effect = collectEffect;
+    const trackedLight = { x: paw[0], y: paw[1], z: paw[2], st: 'kin' };
+    spendCatch = { ball: trackedLight, t0: simT, large: effect.level >= 3, tracking: true };
+    const received = await flySpendInputLight(origin, amount, paw, camera, point => {
+      trackedLight.x = point.x; trackedLight.y = point.y; trackedLight.z = point.z;
+    });
     if (skipReq) return;
-    // ボタンの光を目で追い、前足で受けたところからボールが生まれる。
-    wakeAll();
-    C.tap = null;
-    const paw = [cat.root.position.x + .12, RIM_H + .72, cat.root.position.z + .48];
-    spendCatch = { ball: { x: paw[0], y: paw[1], z: paw[2], st: 'kin' }, t0: simT, large: amount >= 8000 };
-    const lightArrived = await flySpendInputLight(origin, amount, paw, camera);
+    effect.phase = 'place'; effect.t0 = simT; effect.handUntil = simT + .55;
+    trackedLight.x = paw[0]; trackedLight.y = paw[1]; trackedLight.z = paw[2];
+    spendCatch.tracking = false; spendCatch.t0 = simT;
+    if (received) {
+      Snd.pokon(); burst(...paw, '#fff0c0', 2 + effect.level, .30, .18, .35);
+      if (effect.level >= 3) collectRipple([paw[0], paw[1] - .08, paw[2]], .45 + effect.level * .05);
+    }
+    wakeAll(); C.tap = null;
+    const spread = vals.length > 1 ? Math.min(.90, (vals.length - 1) * .14) : 0;
+    const travel = effect.level ? effect.travel + .20 : .16;
+    // 元の内訳と個数を保ち、遅れて縁へ出た球も同じ一つの区間を追いかける。
+    vals.forEach((value, index) => {
+      const delay = vals.length > 1 ? index / (vals.length - 1) * spread : 0;
+      const ball = mkBall(value, ...paw, 0);
+      ball.st = 'kin'; ball.wx = 4; ball.wz = 5;
+      ball.anim = { type: 'collectRim', t0: simT + delay, T: .28 + travel, from: paw,
+        start: effect.startAngle, end: effect.endAngle - (effect.level ? .10 : 0), travel,
+        index, level: effect.level, last: index === vals.length - 1, arrived };
+      setSelected(ball, true);
+    });
+    await wait(.28); if (skipReq) return;
+    collectRipple(collectRimPoint(effect.startAngle, .02), .35);
+    effect.phase = 'lead'; effect.t0 = simT;
+    effect.handUntil = simT + .25;
+    C.flick = false; spendCatch = null;
+    C.thetaT = effect.endAngle; C.spd = effect.span ? effect.span / effect.travel : .5;
+    await wait(effect.travel); if (skipReq) return;
+    // 止まった位置と向きを履歴へ切り替えるまで保ち、元の位置へ走って戻らない。
+    C.thetaT = C.theta; C.faceOverride = -C.theta;
+    restraintPoseHeld = true;
+    effect.phase = 'send'; effect.t0 = simT;
+    await waitUntil(() => !balls.some(ball => ball.anim?.type?.startsWith('collect')), spread + 1.3);
     if (skipReq) return;
     startTodaySwirl(amount);
-    if (lightArrived) {
-      Snd.pokon();
-      burst(paw[0], paw[1], paw[2], '#fff0b4', amount >= 3000 ? 5 : 2, .7);
-      if (amount >= 5000) burst(paw[0], paw[1], paw[2], '#f3c7e6', amount >= 8000 ? 8 : 5, 1.0);
-    }
-    if (vals.length) {
-      const first = mkBall(vals[0], ...paw, .12);
-      first.glowT = 1; first.highlightUntil = simT + .9;
-      first.st = 'kin'; first.wx = 4; first.wz = 5;
-      first.anim = { type: 'collectRelease', t0: simT, T: .48, from: paw,
-        to: [.25, RIM_H + first.r + .22, -.2], arrived: value => arrived?.(value) };
-      spendCatch.ball = first;
-      if (vals.length > 1) await wait(.38);
-    }
-    const batch = Math.max(1, Math.ceil(Math.max(0, vals.length - 1) / 14)), groups = Math.max(1, Math.ceil((vals.length - 1) / batch));
-    for (let i = 1; i < vals.length; i += batch) {
-      if (skipReq) return;
-      for (let j = i; j < Math.min(vals.length, i + batch); j++) {
-        const b = mkBall(vals[j], paw[0] + ((j % 3) - 1) * .07, paw[1], paw[2], .15);
-        b.st = 'kin'; b.wx = 4; b.wz = 5;
-        const a = j * 2.4, rho = .2 + .5 * (j % 4) / 3;
-        b.anim = { type: 'collect', t0: simT, T: .44, from: [b.x, b.y, b.z], to: [Math.cos(a) * rho, RIM_H + b.r + .22, Math.sin(a) * rho], arrived };
-      }
-      await wait(Math.min(.14, .9 / groups));
-    }
-    await waitUntil(() => !balls.some(b => b.anim?.type?.startsWith('collect')), 1.9);
-    await waitUntil(() => !todayMoving(), 3.2);
-    await wait(.2);
+    effect.phase = 'hold'; effect.t0 = simT;
+    await wait(.45);
+    await waitUntil(() => !todayMoving(), 2.2);
   } finally {
-    if (receipt) { scene.remove(receipt); receipt.material.map.dispose(); receipt.material.dispose(); }
-    // スキップやアプリ中断でも、器の合計を確定した記録に一致させる。
-    if (skipReq || balls.some(b => b.anim?.type?.startsWith('collect'))) rebuild(displayAmount());
+    clearCollectEffect();
+    balls.forEach(ball => { if (ball.sel) setSelected(ball, false); });
+    if (skipReq || balls.some(ball => ball.anim?.type?.startsWith('collect'))) rebuild(displayAmount());
     else settleOffline();
     reconcileToday(); drainS.target = 0;
     C.flick = false; spendCatch = null;
+    if (skipReq) { restraintPoseHeld = false; C.faceOverride = null; }
   }
 }
 async function undoCollected(amount) {
@@ -2711,6 +2850,12 @@ return {
   rain, spendAnim, collectSpend, undoCollected, undoReturn, restraintAnim, releaseRestraintPose, celebrate, rebuild, rebuildToday, reconcile, skip, advance, renderNow, wakeLoop, setUmbrella, setUmbrellaSuppressed, setMuffler,
   say: (txt, sec) => { if (txt) { bubble(txt, sec || 2); wakeLoop(); } },
   makeHistoryCat: makeCat, play: playMain,
+  watchSpendRecordLight(point) {
+    if (!point) { if (spendCatch?.lookOnly) spendCatch = null; return; }
+    const rect = cv.getBoundingClientRect(), depth = new V3(...collectPaw()).project(camera).z;
+    const target = new V3((point.x - rect.left) / rect.width * 2 - 1, 1 - (point.y - rect.top) / rect.height * 2, depth).unproject(camera);
+    spendCatch = { ball: { x: target.x, y: target.y, z: target.z, st: 'kin' }, t0: simT, tracking: true, lookOnly: true };
+  },
   ballsValue, count: () => live().length, sleeping, busy: () => flows > 0, wake: wakeLoop,
   run: runFlow, waitFor: wait, isMotion: motionOn, setDirty: () => { dirty = true; wakeLoop(); },
   anim: () => flows > 0 ? (drainS.target ? (C.flick ? 'spend:flick' : 'spend:prep') : spoutS.target ? 'rain' : 'busy') : 'idle',
@@ -2897,12 +3042,18 @@ function initHistoryCatStage() {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(.37, 24), new THREE.MeshBasicMaterial({ color: '#9183b2', transparent: true, opacity: .15, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = -.025; scene.add(shadow);
   let frameId = 0, currentX = 7, returning = null, delivering = null, approaching = null, spendCue = null, spendNodAt = -1, spendResumeAt = -1;
+  let idleStarted = performance.now(), idlePhase = -Math.PI / 2;
+  function beginIdle(ts) {
+    const range = Math.max(0, lane.clientWidth - button.offsetWidth - 14);
+    idlePhase = Math.asin(Math.max(-1, Math.min(1, range ? (currentX - 7) / range * 2 - 1 : -1)));
+    idleStarted = ts;
+  }
   function draw(ts) {
     frameId = 0;
     if (!historyEl.classList.contains('open') || document.hidden) { lane.classList.remove('particle-dim'); return; }
     const behindDt = Math.min(.05, (ts - (behindLast || ts)) / 1000 || .016); behindLast = ts; updateBehind(behindDt);
     const moving = state.settings.anim;
-    const t = ts * .001, phase = spendResumeAt >= 0 ? (ts - spendResumeAt) * .00045 - Math.PI / 2 : t * .45;     { const histPet = Math.max(0, Math.min(1, (histPetUntil - t) / .45)); if (histPet > 0) { cat.head.rotation.z = histPet * histPetLean + histPet * Math.sin(t * 4) * .12; const histClosed = histPet * .9; cat.eyes.forEach(e => e.scale.set(1, Math.max(.07, 1 - histClosed * .93), 1)); } else { cat.head.rotation.z = 0; cat.eyes.forEach(e => e.scale.set(1, 1, 1)); } }
+    const t = ts * .001;     { const histPet = Math.max(0, Math.min(1, (histPetUntil - t) / .45)); if (histPet > 0) { cat.head.rotation.z = histPet * histPetLean + histPet * Math.sin(t * 4) * .12; const histClosed = histPet * .9; cat.eyes.forEach(e => e.scale.set(1, Math.max(.07, 1 - histClosed * .93), 1)); } else { cat.head.rotation.z = 0; cat.eyes.forEach(e => e.scale.set(1, 1, 1)); } }
     if (approaching) {
       const p = Math.min(1, (ts - approaching.started) / 350), ease = p * p * (3 - 2 * p);
       currentX = approaching.from + (approaching.target - approaching.from) * ease;
@@ -2936,6 +3087,8 @@ function initHistoryCatStage() {
       if (p < 1) { frameId = requestAnimationFrame(draw); return; }
       spendCue = null; spendResumeAt = ts; spendLight.visible = false; spendLight.material.opacity = 0;
       cat.head.rotation.x = cat.head.rotation.y = 0; cat.ears.forEach((ear, i) => { ear.rotation.z = earRest[i]; });
+      // 同じフレームで古い移動位置を上書きしない。受け取った位置から次フレームを始める。
+      beginIdle(ts); frameId = requestAnimationFrame(draw); return;
     }
     if (delivering) {
       behindDir = -1; lane.classList.add('particle-dim');
@@ -2983,7 +3136,8 @@ function initHistoryCatStage() {
       return;
     }
     const range = Math.max(0, lane.clientWidth - button.offsetWidth - 14);
-    currentX = moving ? 7 + (Math.sin(phase) * .5 + .5) * range : 7 + range / 2;
+    const phase = idlePhase + Math.max(0, ts - idleStarted) * .00045;
+    if (moving) currentX = 7 + (Math.sin(phase) * .5 + .5) * range;
     button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)';
     const settle = spendResumeAt < 0 ? 0 : Math.max(0, 1 - (ts - spendResumeAt) / 350);
     cat.root.rotation.y = (moving ? Math.cos(phase) * .65 : 0) + .23 * settle;
@@ -3007,7 +3161,7 @@ function initHistoryCatStage() {
     if (historyEl.classList.contains('open') && !document.hidden && !frameId) frameId = requestAnimationFrame(draw);
   });
   return {
-    start() { currentX = 7; button.style.transform = 'translateX(7px)'; button.style.opacity = ''; cat.root.visible = true; cat.root.scale.setScalar(1); cat.root.position.y = 0; cat.root.rotation.y = 0; cat.body.position.y = 0; cat.body.rotation.z = 0; cat.head.rotation.x = cat.head.rotation.y = 0; cat.ears.forEach((ear, i) => { ear.rotation.z = earRest[i]; }); wallet.visible = true; carriedStar.visible = false; wallet.rotation.z = 0; spendCue = null; spendNodAt = -1; spendResumeAt = -1; spendLight.visible = false; spendLight.material.opacity = 0; for (const q of behindPool) { q.life = 0; q.sprite.visible = false; q.sprite.material.opacity = 0; } behindLast = 0; behindAcc = 0; returning = null; delivering = null; approaching = null; const chestElS = $('history-chest'); if (chestElS) { chestElS.style.setProperty('--ellipse-w', '0px'); chestElS.style.setProperty('--ellipse-h', '0px'); chestElS.style.transform = ''; } renderer.render(scene, camera); if (!frameId) frameId = requestAnimationFrame(draw); },
+    start(reset = false) { if (reset) currentX = 7; beginIdle(performance.now()); button.style.transform = 'translateX(' + currentX.toFixed(1) + 'px)'; button.style.opacity = ''; cat.root.visible = true; cat.root.scale.setScalar(1); cat.root.position.y = 0; cat.root.rotation.y = 0; cat.body.position.y = 0; cat.body.rotation.z = 0; cat.head.rotation.x = cat.head.rotation.y = 0; cat.ears.forEach((ear, i) => { ear.rotation.z = earRest[i]; }); wallet.visible = true; carriedStar.visible = false; wallet.rotation.z = 0; spendCue = null; spendNodAt = -1; spendResumeAt = -1; spendLight.visible = false; spendLight.material.opacity = 0; for (const q of behindPool) { q.life = 0; q.sprite.visible = false; q.sprite.material.opacity = 0; } behindLast = 0; behindAcc = 0; returning = null; delivering = null; approaching = null; const chestElS = $('history-chest'); if (chestElS) { chestElS.style.setProperty('--ellipse-w', '0px'); chestElS.style.setProperty('--ellipse-h', '0px'); chestElS.style.transform = ''; } renderer.render(scene, camera); if (!frameId) frameId = requestAnimationFrame(draw); },
     receiveSpendCue() { spendCue = { started: performance.now() }; spendResumeAt = -1; button.style.transform = 'translateX(7px)'; if (!frameId) frameId = requestAnimationFrame(draw); },
     nodSpendRecord() { spendNodAt = Math.max(performance.now(), (spendCue?.started || 0) + 1050); if (!frameId) frameId = requestAnimationFrame(draw); },
     meetDeliveryStart() {
@@ -3044,7 +3198,7 @@ function initHistoryCatStage() {
       if (delivering) { delivering.resolve(false); delivering = null; }
       for (const q of behindPool) { q.life = 0; q.sprite.visible = false; q.sprite.material.opacity = 0; }
       behindLast = 0; behindAcc = 0;
-      currentX = 7; button.style.transform = 'translateX(7px)'; button.style.opacity = '';
+      button.style.opacity = '';
       cat.root.visible = false; cat.root.scale.setScalar(1); cat.root.position.y = 0; cat.root.rotation.y = 0; cat.body.rotation.x = 0;
       const chestElP = $('history-chest'); if (chestElP) { chestElP.style.setProperty('--ellipse-w', '0px'); chestElP.style.setProperty('--ellipse-h', '0px'); chestElP.style.transform = ''; }
       wallet.visible = true; carriedStar.visible = false;
@@ -4133,6 +4287,7 @@ function clearHistoryFilters() {
   historySearchOpen = false; historyMoreOpen = false; refreshHistoryMoreToggle(); refreshHistorySearchToggle(); refreshHistoryMonthOptions();
 }
 function showHistory(freshId) {
+  const wasOpen = historyEl.classList.contains('open');
   if ((historySearchText || '').trim() || historyKindFilter || historyMonthFilter) historySearchOpen = true; refreshHistoryMoreToggle(); refreshHistorySearchToggle();
   historyEl.style.visibility = '';
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
@@ -4265,7 +4420,7 @@ function showHistory(freshId) {
     try { historyCatStage = initHistoryCatStage() || false; } catch (error) { console.warn('[koro] 履歴の猫を描けませんでした', error); historyCatStage = false; }
     $('history-close').classList.toggle('fallback', !historyCatStage);
   }
-  if (historyCatStage) { historyCatStage.start(); if (showSpendCue) historyCatStage.receiveSpendCue?.(); }
+  if (historyCatStage) { historyCatStage.start(!wasOpen || showSpendCue); if (showSpendCue) historyCatStage.receiveSpendCue?.(); }
   if (historyCatStage && historyCatStage.setMuffler) { try { const _wk = weatherKindFrom(weatherCache); historyCatStage.setMuffler(_wk === 'snow' || _wk === 'cold'); } catch (e) {} }
   if (replayRows.length) { showMotionSkip(); playHistoryRows(replayRows, session, freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, showSpendCue).finally(() => { if (rewardOverlay.hidden && session === historySession) hideMotionSkip(); }); }
   else { hideMotionSkip(); if (freshEntry) showHistoryReaction(freshEntry.kind === 'spend' && freshEntry.catId === K.GAS_CAT_ID ? 'gas' : freshEntry.kind, session); }
@@ -4749,7 +4904,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'v12'; console.log('[koro] v12');
+window.__KORO_VER = 'v13'; console.log('[koro] v13');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
