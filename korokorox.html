@@ -679,7 +679,7 @@
   <button id="b-out" class="big mint" type="button">使う</button>
   <button id="b-resist" class="big lav" type="button">我慢した</button>
 </div>
-<span id="app-version" aria-label="アプリのバージョン13">v13</span>
+<span id="app-version" aria-label="アプリのバージョン14">v14</span>
 
 <div id="scrim"></div>
 
@@ -1756,6 +1756,8 @@ function step(h) {
   act.length = 0;
   for (const b of balls) {
     if (b.st === 'gone' || b.st === 'pop') continue;
+    // 待機中の玉は縁の列で管理し、器の中の玉を見えない位置から押さない。
+    if (b.anim?.type === 'collectQueue') continue;
     if (b.st === 'sink') { b.vy -= G * 0.6 * h; b.y += b.vy * h; b.x = FX + (b.x - FX) * (1 - 3 * h); b.z = FZ + (b.z - FZ) * (1 - 3 * h); continue; }
     act.push(b);
     if (b.st === 'kin' || b.asleep) continue;
@@ -1958,15 +1960,15 @@ let restraintPoseHeld = false;
 let spendCatch = null;
 let collectEffect = null;
 function collectPaw(angle = C.theta) {
-  const radius = RIM_R - .32;
-  return [Math.sin(angle) * radius + Math.cos(angle) * .10, RIM_H + .36, -Math.cos(angle) * radius + Math.sin(angle) * .10];
+  const radius = RIM_R - .88;
+  return [Math.sin(angle) * radius, RIM_H + .28, -Math.cos(angle) * radius];
 }
 function collectRimPoint(angle, radius) {
   return [Math.sin(angle) * RIM_R, RIM_H + radius * .82 + .035, -Math.cos(angle) * RIM_R];
 }
 function makeCollectEffect(amount) {
   const visual = Math.min(10000, amount);
-  const level = visual >= 10000 ? 5 : visual >= 8000 ? 4 : visual >= 5000 ? 3 : visual >= 3000 ? 2 : visual >= 1000 ? 1 : 0;
+  const level = tierOf(visual);
   const group = new THREE.Group(); scene.add(group);
   const makeLight = (size, color) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color, transparent: true, opacity: 0, depthWrite: false }));
@@ -1979,14 +1981,16 @@ function makeCollectEffect(amount) {
     const mesh = new THREE.Mesh(rippleGeometry, new THREE.MeshBasicMaterial({ color: '#fff0bc', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
     mesh.rotation.x = -PI / 2; mesh.visible = false; group.add(mesh); return { mesh, at: -99, size: 1 };
   });
-  const startAngle = C.theta, span = [0, .38, .62, .86, 1.04, 1.16][level];
+  const startAngle = C.theta, span = [.40, .48, .64, .86, 1.12, 1.30][level];
   return { group, path, hand, ripples, rippleGeometry, visual, level, startAngle, endAngle: startAngle + span, span,
-    phase: 'catch', t0: simT, travel: level ? 1.0 + level * .10 : 0, lastFoot: 0, handUntil: simT + .7, landingCount: 0 };
+    phase: 'catch', t0: simT, travel: .65 + level * .14, lastFoot: 0, handUntil: simT + .7, landingCount: 0,
+    queue: [], queueStart: startAngle - .38, queueEnd: startAngle + span - .60, gateUntil: 0, nextLandingAt: 0, launched: 0, bounceAt: -99, braceAt: -99 };
 }
-function collectRipple(point, size = .5) {
+function collectRipple(point, size = .5, color = '#fff0bc', delay = 0) {
   const effect = collectEffect; if (!effect) return;
   const ripple = effect.ripples.find(r => simT - r.at > .7) || effect.ripples.reduce((a, b) => a.at < b.at ? a : b);
-  ripple.at = simT; ripple.size = size; ripple.mesh.position.set(point[0], point[1], point[2]);
+  ripple.at = simT + delay; ripple.size = size; ripple.mesh.position.set(point[0], point[1], point[2]);
+  ripple.mesh.material.color.set(color);
   ripple.mesh.visible = true;
 }
 function updateCollectEffect() {
@@ -2014,7 +2018,7 @@ function updateCollectEffect() {
   }
   for (const ripple of effect.ripples) {
     const u = (simT - ripple.at) / .65;
-    if (u >= 1) { ripple.mesh.visible = false; continue; }
+    if (u < 0 || u >= 1) { ripple.mesh.visible = false; continue; }
     ripple.mesh.scale.setScalar(ripple.size * (.18 + Math.max(0, u) * 1.15));
     ripple.mesh.material.opacity = .58 * (1 - Math.max(0, u));
   }
@@ -2154,6 +2158,17 @@ function catUpdate(t, dt, mo) {
       const gait = Math.sin(age * (effect.level >= 3 ? 12 : 8));
       cat.arms.forEach((arm, i) => { arm.rotation.x = -.1 + gait * (i ? -.22 : .22); });
     }
+    const gestureAge = simT - effect.braceAt;
+    if (gestureAge >= 0 && gestureAge < .40) {
+      const reach = Math.sin(gestureAge / .40 * PI), large = effect.braceKind >= 4;
+      root.position.y -= reach * (large ? .065 : .015) * (effect.braceStrength || 1);
+      cat.body.rotation.x += reach * (large ? .16 : .05) * (effect.braceStrength || 1);
+      cat.arms.forEach((arm, i) => {
+        if (i === 0 || large) arm.rotation.x -= reach * (.35 + effect.braceKind * .14);
+      });
+    }
+    const impactAge = simT - effect.bounceAt;
+    if (impactAge >= 0 && impactAge < .32) cat.head.rotation.x += Math.sin(impactAge / .32 * PI) * .11;
     if (effect.phase === 'send' || effect.phase === 'hold') cat.head.rotation.y -= .18;
   }
   cat.head.getWorldPosition(catHeadPos);
@@ -2261,6 +2276,70 @@ function fvPos(b, a, u) {
   return [funnelPos(Math.max(F_HR * 0.75, rhoS), psi, r), sc];
 }
 function teePos(b, phi) { const R = REff(b.r), yT = RIM_H - 0.32, al = Math.acos(clamp((CY - yT) / R, -1, 1)); return [R * Math.sin(al) * Math.cos(phi), CY - R * Math.cos(al), R * Math.sin(al) * Math.sin(phi)]; }
+// 金種ごとに軌道を変える。大玉が一つにまとまる境目でも見せ場を失わない。
+function collectProfile(value) {
+  const kind = tierOf(value);
+  return {
+    kind, height: [.12, .28, .58, 1.02, 1.42, 1.98][kind],
+    duration: [.40, .50, .63, .78, .94, 1.08][kind],
+    width: [0, .04, .08, .12, .64, .16][kind],
+    bounce: [.03, .10, .16, .25, .35, .62][kind],
+    color: ['#fff0ca', '#ffd9ed', '#e3e6ff', '#a9eaff', '#dfb5ff', '#ffe19a'][kind]
+  };
+}
+function collectQueueSpacing(a, b) {
+  const ra = Math.min(.36, a.r), rb = Math.min(.36, b.r);
+  // 円弧の長さではなく弦の距離でも、表面間に大きい方の半径分の隙間を残す。
+  return 2 * RIM_R * Math.asin(Math.min(.95, (ra + rb + Math.max(ra, rb)) / (2 * RIM_R)));
+}
+function collectLandingSpot(ball, index) {
+  const angle = index * 2.4, rho = index === 0 ? .15 : .45 + .72 * (index % 5) / 4;
+  const x = Math.cos(angle) * rho, z = Math.sin(angle) * rho;
+  const limit = RS - ball.r;
+  let y = Math.max(ball.r, CY - Math.sqrt(Math.max(.01, limit * limit - rho * rho)));
+  for (const other of balls) {
+    if (other === ball) continue;
+    const reserved = other.anim?.type === 'collectLaunch' || other.anim?.type === 'collectBounce' ? other.anim.to : null;
+    if (other.st !== 'phys' && !reserved) continue;
+    const px = reserved ? reserved[0] : other.x, py = reserved ? reserved[1] : other.y, pz = reserved ? reserved[2] : other.z;
+    const d2 = (x - px) ** 2 + (z - pz) ** 2, sum = ball.r + other.r;
+    if (d2 < sum * sum) y = Math.max(y, py + Math.sqrt(sum * sum - d2));
+  }
+  return [x, y + .025, z];
+}
+function collectImpact(ball, profile, final = false) {
+  const point = [ball.x, ball.y - ball.r + .025, ball.z];
+  collectRipple(point, .30 + profile.kind * .13, profile.color);
+  if (profile.kind === 5 && !final && ball.anim?.last) collectRipple(point, 1.15, '#fff6d5', .13);
+  burst(ball.x, ball.y, ball.z, profile.color, 2 + profile.kind, .30 + profile.kind * .045, .20, .42);
+  if (collectEffect) collectEffect.bounceAt = simT;
+  if (!final && profile.kind >= 4) for (const other of balls) {
+    if (other === ball || other.st !== 'phys' || Math.hypot(other.x - ball.x, other.z - ball.z) > 1.25) continue;
+    other.asleep = false; other.vy = Math.max(other.vy, .22); other.still = 0;
+  }
+}
+function finishCollectBall(ball, animation) {
+  ball.anim = null; ball.st = 'phys'; ball.s = 1; ball.sel = false;
+  ball.vx = .05 * animation.to[0]; ball.vz = .05 * animation.to[2]; ball.vy = -.15;
+  ball.still = 0; ball.asleep = false; ball.sq = 0; ball.highlightUntil = simT + .35;
+  animation.arrived?.(ball.v);
+}
+function launchCollectBall(ball, animation) {
+  const effect = collectEffect, profile = collectProfile(ball.v);
+  const first = effect.launched === 0;
+  effect.launched++; effect.handUntil = simT + .25; effect.braceAt = simT;
+  effect.braceKind = profile.kind;
+  effect.braceStrength = first || animation.index === effect.queue.length - 1 ? 1 : .65;
+  effect.gateUntil = simT + (profile.kind >= 4 ? .40 : .27);
+  // 後続の小玉が先行する大玉を空中で追い抜かないよう、着地の時刻も予約する。
+  effect.nextLandingAt = simT + profile.duration + .12 + .27 + profile.kind * .045 + .14;
+  spendCatch = { ball, t0: simT, large: profile.kind >= 4, tracking: true, lookOnly: true };
+  collectRipple([ball.x, RIM_H + .045, ball.z], .22 + profile.kind * .035, profile.color);
+  ball.anim = { type: 'collectLaunch', t0: simT, T: profile.duration + .12,
+    from: [ball.x, ball.y, ball.z], to: collectLandingSpot(ball, animation.index),
+    profile, first, index: animation.index, arrived: animation.arrived, scale: ball.s,
+    last: animation.index === effect.queue.length - 1 };
+}
 function updBalls(dt) {
   for (const b of balls) {
     if (b.st === 'gone') continue;
@@ -2299,32 +2378,68 @@ function updBalls(dt) {
           Snd.pokon(); burst(b.x, b.y, b.z, '#fff0b4', 5, .8);
           b.anim = { type: 'collectRelease', t0: simT, T: .48, from: a.paw, to: a.to, arrived: a.arrived };
         }
-      } else if (a.type === 'collectRim') {
-        const elapsed = simT - a.t0;
-        if (elapsed < 0) { b.s = 0; b.glowT = 0; continue; }
-        const place = clamp(elapsed / .28, 0, 1), follow = clamp((elapsed - .28) / a.travel, 0, 1);
-        const ease = follow * follow * (3 - 2 * follow);
-        const angle = a.start + (a.end - a.start) * ease;
-        const rimScale = Math.min(1, .36 / b.r);
-        const point = collectRimPoint(angle, b.r * rimScale);
-        b.s = rimScale * Math.min(1, elapsed / .18); b.glowT = .35 + a.level * .04;
-        b.x = a.from[0] + (point[0] - a.from[0]) * place;
-        b.y = a.from[1] + (point[1] - a.from[1]) * place + Math.sin(place * PI) * .08;
-        b.z = a.from[2] + (point[2] - a.from[2]) * place;
-        b.nx = Math.cos(angle); b.ny = 0; b.nz = Math.sin(angle); spinQ(b, dt);
-        if (follow > 0 && follow < 1 && simT - (a.lastSpark || 0) > .10) {
-          a.lastSpark = simT;
-          burst(b.x, b.y - b.r * .2, b.z, a.level >= 3 ? '#ffe6a5' : '#d4fff0', a.level >= 2 ? 2 : 1, .18, .18, .32, true);
+      } else if (a.type === 'collectQueue') {
+        const effect = collectEffect;
+        if (!effect) { b.s = 0; continue; }
+        const previous = effect.queue[a.index - 1];
+        const length = Math.max(.01, (effect.queueEnd - effect.queueStart) * RIM_R);
+        const endPoint = collectRimPoint(effect.queueEnd, Math.min(.36, b.r));
+        const departing = previous?.anim?.type === 'collectLaunch' && Math.hypot(previous.x - endPoint[0], previous.y - endPoint[1], previous.z - endPoint[2]) < previous.r * previous.s + Math.min(.36, b.r) + .20;
+        // 飛び始めた玉も、送り口から十分離れるまでは列の先頭として扱う。
+        const predecessor = previous?.anim?.type === 'collectQueue' ? previous.anim : departing ? { active: true, distance: length } : null;
+        const spacing = previous ? collectQueueSpacing(b, previous) : 0;
+        if (!a.active) {
+          const free = !predecessor || (predecessor.active && predecessor.distance >= spacing);
+          if (!free || simT < a.readyAt) { b.s = 0; b.glowT = 0; continue; }
+          a.active = true; a.started = simT;
         }
-        if (follow >= 1) {
-          if (collectEffect) collectEffect.handUntil = simT + .20;
-          catSwat(a.index % (a.level >= 3 ? 2 : 1), .28);
-          collectRipple([b.x, RIM_H + .055, b.z], .24);
-          spendCatch = { ball: b, t0: simT, large: a.level >= 3 };
-          const angleToCenter = a.index * 2.4, rho = .18 + .46 * (a.index % 4) / 3;
-          b.anim = { type: 'collectRelease', t0: simT, T: .58, from: [b.x, b.y, b.z],
-            to: [Math.cos(angleToCenter) * rho, RIM_H + b.r + .12, Math.sin(angleToCenter) * rho], arrived: a.arrived,
-            level: a.level, last: a.last, roll: true, scale: rimScale };
+        const age = simT - a.started, place = clamp(age / .30, 0, 1);
+        // 先頭は猫から十分離れ、後続は前の玉の実際の位置を見て進む。
+        const catLimit = Math.max(0, (C.theta - .60 - effect.queueStart) * RIM_R);
+        const frontLimit = predecessor ? Math.max(0, predecessor.distance - spacing) : length;
+        if (place >= 1) a.distance = Math.min(length, catLimit, frontLimit, a.distance + (1.30 + effect.level * .14) * dt);
+        const angle = effect.queueStart + a.distance / RIM_R;
+        const radius = Math.min(.36, b.r), point = collectRimPoint(angle, radius);
+        const from = a.index === 0 ? a.from : collectRimPoint(effect.queueStart, radius);
+        b.s = radius / b.r * Math.min(1, age / .16);
+        b.glowT = .12 + effect.level * .025;
+        b.x = from[0] + (point[0] - from[0]) * place;
+        b.y = from[1] + (point[1] - from[1]) * place + Math.sin(place * PI) * .06;
+        b.z = from[2] + (point[2] - from[2]) * place;
+        b.nx = Math.cos(angle); b.ny = 0; b.nz = Math.sin(angle); spinQ(b, dt);
+        if (age > .3 && simT - (a.lastSpark || 0) > .12) {
+          a.lastSpark = simT; burst(b.x, b.y - radius * .3, b.z, collectProfile(b.v).color, 1, .12, .14, .24, true);
+        }
+        const landingFree = simT + collectProfile(b.v).duration + .12 >= effect.nextLandingAt;
+        const previousFinished = !previous || tierOf(previous.v) === tierOf(b.v) || !previous.anim;
+        if (a.distance >= length - .001 && Math.abs(C.theta - effect.endAngle) < .02 && simT >= effect.gateUntil && landingFree && previousFinished) launchCollectBall(b, a);
+      } else if (a.type === 'collectLaunch') {
+        const p = clamp((u - .10) / .90, 0, 1), e = p * p * (3 - 2 * p), profile = a.profile;
+        const dx = a.to[0] - a.from[0], dz = a.to[2] - a.from[2], length = Math.hypot(dx, dz) || 1;
+        const side = Math.sin(p * PI) * profile.width * (profile.kind < 4 && a.index % 2 ? -1 : 1);
+        b.x = a.from[0] + dx * e - dz / length * side;
+        b.z = a.from[2] + dz * e + dx / length * side;
+        b.y = a.from[1] + (a.to[1] - a.from[1]) * e + Math.sin(p * PI) * profile.height;
+        // 猫から離れてから本来の大きさにする。金色の大玉は頂点でわずかに膨らむ。
+        b.s = (a.scale + (1 - a.scale) * clamp((p - .14) / .40, 0, 1)) * (1 + (profile.kind === 5 ? .12 : .035) * Math.sin(p * PI));
+        b.sq = -.06 * Math.sin(p * PI); b.nx = 0; b.ny = 1; b.nz = 0; spinQ(b, dt);
+        b.glowT = .16 + profile.kind * .025;
+        if (p > 0 && p < 1 && simT - (a.lastSpark || 0) > .065) {
+          a.lastSpark = simT; burst(b.x, b.y, b.z, profile.color, profile.kind >= 4 ? 3 : 1, .16, .25, profile.kind === 5 ? .5 : .33);
+        }
+        if (u >= 1) {
+          b.s = 1; Snd.pokon(); collectImpact(b, profile);
+          b.anim = { ...a, type: 'collectBounce', t0: simT, T: .27 + profile.kind * .045 };
+        }
+      } else if (a.type === 'collectBounce') {
+        const profile = a.profile;
+        b.x = a.to[0]; b.z = a.to[2];
+        b.y = a.to[1] + Math.sin(u * PI) * profile.bounce;
+        b.s = 1; b.sq = .22 * Math.max(0, 1 - u / .20) + .10 * Math.max(0, (u - .82) / .18);
+        b.nx = 0; b.ny = 1; b.nz = 0;
+        if (u >= 1) {
+          if (a.last || profile.kind >= 4) collectImpact(b, profile, true);
+          finishCollectBall(b, a);
         }
       } else if (a.type === 'collectRelease') {
         const p = clamp((u - .12) / .88, 0, 1), e = p * p * (3 - 2 * p);
@@ -2575,30 +2690,26 @@ async function collectSpend(vals, label, amount, arrived, gasMode = false, origi
       if (effect.level >= 3) collectRipple([paw[0], paw[1] - .08, paw[2]], .45 + effect.level * .05);
     }
     wakeAll(); C.tap = null;
-    const spread = vals.length > 1 ? Math.min(.90, (vals.length - 1) * .14) : 0;
-    const travel = effect.level ? effect.travel + .20 : .16;
-    // 元の内訳と個数を保ち、遅れて縁へ出た球も同じ一つの区間を追いかける。
-    vals.forEach((value, index) => {
-      const delay = vals.length > 1 ? index / (vals.length - 1) * spread : 0;
+    const ordered = vals.slice().sort((a, b) => b - a);
+    // 元の個数と金額を保つ。出発は時計の間隔ではなく、前の玉との空きで決める。
+    ordered.forEach((value, index) => {
       const ball = mkBall(value, ...paw, 0);
       ball.st = 'kin'; ball.wx = 4; ball.wz = 5;
-      ball.anim = { type: 'collectRim', t0: simT + delay, T: .28 + travel, from: paw,
-        start: effect.startAngle, end: effect.endAngle - (effect.level ? .10 : 0), travel,
-        index, level: effect.level, last: index === vals.length - 1, arrived };
-      setSelected(ball, true);
+      ball.anim = { type: 'collectQueue', t0: simT, T: 1, from: paw, active: false,
+        readyAt: simT + .12, distance: 0, index, arrived };
+      setSelected(ball, true); effect.queue.push(ball);
     });
-    await wait(.28); if (skipReq) return;
-    collectRipple(collectRimPoint(effect.startAngle, .02), .35);
-    effect.phase = 'lead'; effect.t0 = simT;
-    effect.handUntil = simT + .25;
+    await wait(.12); if (skipReq) return;
+    effect.phase = 'lead'; effect.t0 = simT; effect.handUntil = simT + .25;
     C.flick = false; spendCatch = null;
-    C.thetaT = effect.endAngle; C.spd = effect.span ? effect.span / effect.travel : .5;
-    await wait(effect.travel); if (skipReq) return;
+    C.thetaT = effect.endAngle; C.spd = effect.span / effect.travel;
+    await waitUntil(() => Math.abs(C.theta - effect.endAngle) < .005, effect.travel + .30);
+    if (skipReq) return;
     // 止まった位置と向きを履歴へ切り替えるまで保ち、元の位置へ走って戻らない。
-    C.thetaT = C.theta; C.faceOverride = -C.theta;
+    C.thetaT = effect.endAngle; C.faceOverride = -effect.endAngle;
     restraintPoseHeld = true;
     effect.phase = 'send'; effect.t0 = simT;
-    await waitUntil(() => !balls.some(ball => ball.anim?.type?.startsWith('collect')), spread + 1.3);
+    await waitUntil(() => !balls.some(ball => ball.anim?.type?.startsWith('collect')), 5 + vals.length * 1.4);
     if (skipReq) return;
     startTodaySwirl(amount);
     effect.phase = 'hold'; effect.t0 = simT;
@@ -4904,7 +5015,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'v13'; console.log('[koro] v13');
+window.__KORO_VER = 'v14'; console.log('[koro] v14');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
