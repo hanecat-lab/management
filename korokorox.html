@@ -612,7 +612,7 @@
   #subcat-history-tools button { padding:7px 11px; border-radius:16px; background:#fff9; color:#6d5995; font-size:.73rem; border:1px solid #fff; }
   #subcat-history-tools button[hidden] { display:none; }
   .history-subcat-line { display:flex; align-items:center; gap:8px; margin-top:5px; flex-wrap:wrap; }
-  .history-subcat-button { font-size:.7rem; padding:4px 8px; border-radius:10px; color:#70568c; background:#eee6ffb0; text-align:left; overflow-wrap:anywhere; }
+  .history-subcat-button { display:inline-flex; align-items:center; gap:4px; min-height:32px; max-width:100%; font-size:.7rem; padding:4px 8px; border-radius:10px; color:#70568c; background:#eee6ffb0; text-align:left; overflow-wrap:anywhere; }
   .history-subcat-select { display:none; align-items:center; gap:4px; font-size:.72rem; color:#70568c; }
   .subcat-selecting .history-subcat-select { display:flex; }
   .history-subcat-select input, .subcat-record input { accent-color:#9674ca; width:18px; height:18px; flex:none; }
@@ -658,6 +658,7 @@
   .subcat-editor .subcat-delete { grid-column:1 / -1; justify-self:end; color:#a25670; background:#fbe5ee; }
 
   .mini3d-preview { pointer-events:none; object-fit:contain; }
+  .subcat-tag-add { width:22px; height:22px; flex:none; vertical-align:middle; }
 </style>
 </head>
 <body>
@@ -740,7 +741,7 @@
   <button id="b-out" class="big mint" type="button">使う</button>
   <button id="b-resist" class="big lav" type="button">我慢した</button>
 </div>
-<span id="app-version" aria-label="アプリのバージョン23">v23</span>
+<span id="app-version" aria-label="アプリのバージョン24">v24</span>
 
 <div id="scrim"></div>
 
@@ -4895,7 +4896,23 @@ function historySubcatLine(entry) {
     updateSubcatBulkUI();
   });
   label.append(check, document.createTextNode('選ぶ'));
-  row.append(label, subButton(entryCategoryName(entry) + ' › ' + (entrySubcat(entry)?.name || '内訳を設定'), () => openSubcatPicker([String(entry.id)]), 'history-subcat-button'));
+  const detail = entrySubcat(entry), category = entryCategoryName(entry);
+  const button = subButton('', () => openSubcatPicker([String(entry.id)]), 'history-subcat-button');
+  button.appendChild(document.createTextNode(category + ' › '));
+  button.setAttribute('aria-label', detail ? category + 'の内訳「' + detail.name + '」を変更' : category + 'の内訳を設定');
+  button.title = detail ? '内訳を変更' : '内訳を設定';
+  if (detail) button.appendChild(document.createTextNode(detail.name));
+  else {
+    const ns = 'http://www.w3.org/2000/svg', icon = document.createElementNS(ns, 'svg');
+    icon.setAttribute('viewBox', '0 0 26 24'); icon.setAttribute('aria-hidden', 'true'); icon.setAttribute('focusable', 'false'); icon.classList.add('subcat-tag-add');
+    icon.setAttribute('fill', 'none'); icon.setAttribute('stroke', 'currentColor'); icon.setAttribute('stroke-width', '1.7'); icon.setAttribute('stroke-linecap', 'round'); icon.setAttribute('stroke-linejoin', 'round');
+    const tag = document.createElementNS(ns, 'path'); tag.setAttribute('d', 'M11 3H4.5A1.5 1.5 0 0 0 3 4.5V11l9.1 9.1a1.5 1.5 0 0 0 2.1 0l6-6a1.5 1.5 0 0 0 0-2.1L11 3Z');
+    const hole = document.createElementNS(ns, 'circle'); hole.setAttribute('cx', '7'); hole.setAttribute('cy', '7'); hole.setAttribute('r', '1.2');
+    const badge = document.createElementNS(ns, 'circle'); badge.setAttribute('cx', '20'); badge.setAttribute('cy', '5'); badge.setAttribute('r', '5'); badge.setAttribute('fill', '#eee6ff'); badge.setAttribute('stroke', 'none');
+    const plus = document.createElementNS(ns, 'path'); plus.setAttribute('d', 'M20 2v6M17 5h6');
+    icon.append(tag, hole, badge, plus); button.appendChild(icon);
+  }
+  row.append(label, button);
   return row;
 }
 function fitSubcatWarning() {
@@ -5763,7 +5780,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'v23'; console.log('[koro] v23');
+window.__KORO_VER = 'v24'; console.log('[koro] v24');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
