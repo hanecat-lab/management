@@ -607,6 +607,57 @@
   .wx-ripple { position: absolute; border: 1.5px solid rgba(255,255,255,.85); border-radius: 50%; animation: rippleExpand 1.6s ease-out infinite; }
   @keyframes rippleExpand { 0% { width: 6px; height: 4px; opacity: .9; } 100% { width: 46px; height: 14px; opacity: 0; } }
   .wx-sparkle { position: absolute; color: #ffdf7a; font-size: 14px; text-shadow: 0 0 8px rgba(255,220,120,.9); animation: lightFloat 1.8s ease-in-out infinite alternate; }
+
+  #subcat-history-tools { flex: none; width: min(100%,600px); margin: 0 auto; padding: 4px 17px; display:flex; gap:8px; flex-wrap:wrap; }
+  #subcat-history-tools button { padding:7px 11px; border-radius:16px; background:#fff9; color:#6d5995; font-size:.73rem; border:1px solid #fff; }
+  #subcat-history-tools button[hidden] { display:none; }
+  .history-subcat-line { display:flex; align-items:center; gap:8px; margin-top:5px; flex-wrap:wrap; }
+  .history-subcat-button { font-size:.7rem; padding:4px 8px; border-radius:10px; color:#70568c; background:#eee6ffb0; text-align:left; overflow-wrap:anywhere; }
+  .history-subcat-select { display:none; align-items:center; gap:4px; font-size:.72rem; color:#70568c; }
+  .subcat-selecting .history-subcat-select { display:flex; }
+  .history-subcat-select input, .subcat-record input { accent-color:#9674ca; width:18px; height:18px; flex:none; }
+  #subcat-overlay { position:fixed; inset:0; z-index:6; padding:calc(8px + env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom)); display:flex; justify-content:center; background:#d7d0edb8; backdrop-filter:blur(7px); }
+  #subcat-overlay[hidden] { display:none; }
+  .subcat-card { width:min(100%,440px); min-width:0; display:flex; flex-direction:column; border:2px solid #fff; border-radius:26px; background:linear-gradient(160deg,#fcfffe,#eee8ff); padding:12px 13px; box-shadow:0 12px 35px #67577944; }
+  .subcat-nav { display:flex; justify-content:space-between; align-items:center; gap:8px; flex:none; }
+  .subcat-nav button { background:#fff; border-radius:16px; padding:7px 11px; font-size:.78rem; color:#6c568c; min-height:36px; }
+  #subcat-title { font-size:.98rem; overflow-wrap:anywhere; margin:10px 0; flex:none; }
+  #subcat-body { overflow:auto; min-height:0; padding:0 2px 14px; overscroll-behavior:contain; }
+  #subcat-overlay button:focus-visible, #subcat-overlay input:focus-visible, #subcat-overlay select:focus-visible { outline:3px solid #8a6bbb; outline-offset:2px; }
+  .subcat-summary { display:flex; align-items:center; justify-content:center; gap:14px; padding:9px; border-radius:22px; background:#ffffffb8; border:1px solid #fff; margin-bottom:12px; }
+  .subcat-summary h3 { font-size:.9rem; overflow-wrap:anywhere; }
+  .subcat-summary strong { display:block; font-size:1.45rem; color:#438e86; }
+  .subcat-summary p { font-size:.73rem; color:var(--ink2); }
+  .subcat-bottle { display:block; width:104px; height:124px; margin:0 auto 8px; flex:none; }
+  .subcat-summary .subcat-bottle { width:88px; height:107px; margin:0; }
+  .subcat-bottle .month-mini-neck { width:48px; height:29px; }
+  .subcat-bottle .month-mini-body { top:25px; }
+  .subcat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .subcat-tile { min-width:0; display:flex; flex-direction:column; align-items:center; background:#ffffffaa; border:2px solid #fff; border-radius:22px; padding:12px 5px 10px; color:var(--ink); box-shadow:0 4px 8px #79649817; }
+  .subcat-label { font-size:.84rem; overflow-wrap:anywhere; max-width:100%; }
+  .subcat-tile strong { font-size:1.1rem; color:#518f88; margin:3px 0; }
+  .subcat-tile small { font-size:.72rem; color:var(--ink2); }
+  .subcat-note { color:var(--ink2); font-size:.75rem; line-height:1.65; margin:8px 0 12px; }
+  .subcat-actions { display:flex; flex-wrap:wrap; gap:7px; }
+  .subcat-actions button, .subcat-primary, .subcat-link { border:1px solid #fff; border-radius:15px; padding:9px 11px; background:#e5dcfa; color:#6e528f; font-size:.77rem; }
+  .subcat-primary { width:100%; margin:0 0 10px; }
+  .subcat-choices { display:flex; flex-direction:column; gap:8px; }
+  .subcat-choices button { background:#fff; border:1px solid #e2d6fa; border-radius:17px; padding:13px; color:#685384; text-align:left; overflow-wrap:anywhere; }
+  .subcat-add { display:flex; gap:7px; margin:15px 0; }
+  .subcat-add input, .subcat-editor input, .subcat-editor select { min-width:0; width:100%; border:1px solid #d9ccef; background:#fff; padding:10px; border-radius:12px; color:var(--ink); font:inherit; font-size:.8rem; }
+  .subcat-add button, .subcat-editor button { flex:none; padding:9px 10px; border-radius:12px; color:#6c508d; background:#dfd2f6; font-size:.75rem; }
+  .subcat-record { display:flex; align-items:center; gap:6px; padding:11px 8px; border:1px solid #fff; background:#fff9; border-radius:17px; margin:8px 0; }
+  .subcat-record label { display:flex; align-items:center; gap:7px; flex:1; min-width:0; }
+  .subcat-record label span { min-width:0; overflow-wrap:anywhere; }
+  .subcat-record label span span, .subcat-record small, .subcat-record strong { display:block; }
+  .subcat-record label span span { font-size:.82rem; }
+  .subcat-record small { color:var(--ink2); font-size:.67rem; }
+  .subcat-record strong { color:#438e86; font-size:.95rem; }
+  .subcat-record button { flex:none; padding:8px; border-radius:12px; color:#775990; background:#e8ddfa; font-size:.7rem; }
+  .subcat-editor { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; padding:12px; margin:10px 0; border:1px solid #fff; border-radius:18px; background:#ffffffb0; }
+  .subcat-editor .subcat-delete { grid-column:1 / -1; justify-self:end; color:#a25670; background:#fbe5ee; }
+
+  .mini3d-preview { pointer-events:none; object-fit:contain; }
 </style>
 </head>
 <body>
@@ -636,7 +687,14 @@
       <select id="history-month" aria-label="月でジャンプ"><option value="">すべての月</option></select>
       <button id="history-jump-today" type="button">今日へ</button>
     </div><p id="history-search-result" role="status" hidden></p></div></div><div class="history-cat-lane"><button id="history-close" type="button" aria-label="猫を押して財布へもどる"><canvas id="history-cat-canvas" aria-hidden="true"></canvas><span class="cat-fallback" aria-hidden="true">🐈‍⬛</span><span class="return-label">もどる</span></button><div id="history-chest" class="history-chest" hidden aria-hidden="true"><span class="chest-star">★</span><span class="chest-label">宝箱</span></div><div id="history-reaction" class="history-reaction" role="status" hidden><span id="history-reaction-text"></span></div></div>
+  <div id="subcat-history-tools"><button id="subcat-bulk-toggle" type="button">まとめて分ける</button><button id="subcat-bulk-apply" type="button" hidden disabled>内訳を設定（0件）</button></div>
   <div id="history-list"></div>
+  <div id="subcat-overlay" hidden>
+    <section class="subcat-card" role="dialog" aria-modal="true" aria-labelledby="subcat-title">
+      <div class="subcat-nav"><button id="subcat-back" type="button">‹ 戻る</button><button id="subcat-close" type="button" aria-label="内訳を閉じる">✕</button></div>
+      <h2 id="subcat-title"></h2><div id="subcat-body"></div>
+    </section>
+  </div>
   <div id="day-overlay" class="day-overlay" hidden>
     <div class="day-card" role="dialog" aria-modal="true" aria-labelledby="day-title">
       <button id="day-close" class="day-close" type="button" aria-label="日ごとの容器を閉じる">✕</button>
@@ -682,7 +740,7 @@
   <button id="b-out" class="big mint" type="button">使う</button>
   <button id="b-resist" class="big lav" type="button">我慢した</button>
 </div>
-<span id="app-version" aria-label="アプリのバージョン21">v21</span>
+<span id="app-version" aria-label="アプリのバージョン23">v23</span>
 
 <div id="scrim"></div>
 
@@ -758,7 +816,7 @@
   <button id="backup-save" class="sheet-action" type="button">記録を書き出す（JSON）</button>
   <button id="backup-load" class="sheet-action" type="button">記録を復元する</button>
   <button id="reset-records" class="sheet-action" type="button" style="color:#b64f73">記録と残高を初期化する</button>
-  <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。<br>ジャンルとアプリ設定は残ります。</p>
+  <p class="foot">全履歴・宝箱の星を消し、残高を0円にします。<br>ジャンル・内訳とアプリ設定は残ります。</p>
   <input id="backup-file" type="file" accept=".json,application/json" hidden>
 </section>
 
@@ -796,7 +854,7 @@ function normalize(raw) {
     wishes: Array.isArray(r.wishes) ? r.wishes.filter(w => w && typeof w.id === 'string' && typeof w.name === 'string' && w.name.trim() && Number.isSafeInteger(w.amount) && w.amount > 0 && w.amount <= 99999999).map(w => ({ id: w.id, name: w.name.slice(0, 30), amount: w.amount })) : [],
     entries: Array.isArray(r.entries) ? r.entries.filter(e => e && typeof e === 'object').map(e => ({
       id: e.id != null ? e.id : Date.now() + Math.random(), iso: String(e.iso || ''), date: String(e.date || ''), name: String(e.name || ''),
-      amount: Math.floor(Number(e.amount)) || 0, catId: Number(e.catId) || 4, catName: String(e.catName || ''), type: e.kind === 'restraint' ? 'memo' : 'cash',
+      amount: Math.floor(Number(e.amount)) || 0, catId: Number(e.catId) || 4, catName: String(e.catName || ''), subcatId: typeof e.subcatId === 'string' ? e.subcatId : null, type: e.kind === 'restraint' ? 'memo' : 'cash',
       tags: Array.isArray(e.tags) ? e.tags : [], exported: !!e.exported,
       kind: ['spend', 'adjust', 'deposit', 'restraint', 'reconcile'].includes(e.kind) ? e.kind : 'spend',
       prevLastSet: e.prevLastSet && Number.isSafeInteger(e.prevLastSet.amount) && e.prevLastSet.amount >= 0 ? { iso: String(e.prevLastSet.iso || ''), amount: e.prevLastSet.amount } : null,
@@ -811,6 +869,7 @@ function normalize(raw) {
         e.balls.reduce((sum, v) => sum + v, 0) === Math.floor(Number(e.amount)) ? e.balls.slice() : null
     })) : [],
     cats: (() => { if (Array.isArray(r.cats) && r.cats.length) { const isOld = r.cats.every(c => c && c.hobby == null); const mapped = r.cats.map(c => ({ id: Number(c.id), name: String(c.name), hobby: c.hobby === true })); if (isOld) { const ex = mapped.find(c => c.name === '趣味・遊び'); if (ex) ex.hobby = true; else { const maxId = mapped.reduce((m, c) => Math.max(m, c.id || 0), 0); mapped.push({ id: maxId + 1, name: '趣味・遊び', hobby: true }); } } return mapped; } return DEFAULT_CATS.map(c => Object.assign({}, c)); })(),
+    subcats: Array.isArray(r.subcats) ? r.subcats.filter(c => c && typeof c.id === 'string' && c.id && c.id.length <= 80 && Number.isSafeInteger(c.catId) && c.catId > 0 && typeof c.name === 'string' && c.name.trim()).map(c => ({ id: c.id, catId: c.catId, name: c.name.trim().slice(0,24) })).filter((c, i, all) => all.findIndex(x => x.id === c.id) === i) : [],
     lastSet: r.lastSet && typeof r.lastSet === 'object' && isFinite(Number(r.lastSet.amount)) ? { iso: String(r.lastSet.iso || ''), amount: Math.floor(Number(r.lastSet.amount)) } : null,
     settings: { lastRewardMonth: /^\d{4}-\d{2}$/.test(r.settings?.lastRewardMonth || '') ? r.settings.lastRewardMonth : todayStr().slice(0, 7), mode: r.settings && r.settings.mode === 'spending' ? 'spending' : 'wallet', anim: !(r.settings && r.settings.anim === false), sound: !(r.settings && r.settings.sound === false), monthView: r.settings && r.settings.monthView === 'bottle' ? 'bottle' : 'bar', rewardView: r.settings && r.settings.rewardView === 'chest' ? 'chest' : 'money', weatherCity: typeof r.settings?.weatherCity === 'string' && r.settings.weatherCity ? r.settings.weatherCity : 'iwade', hideAmounts: r.settings?.hideAmounts === true }
   };
@@ -819,6 +878,7 @@ function normalize(raw) {
   s.cats = s.cats.filter(c => c.id === GAS_CAT_ID || c.name !== 'ガソリン');
   const usedIds = s.cats.map(c => c.id).concat(s.entries.map(e => e.catId)).filter(Number.isSafeInteger);
   s.nextCatId = Math.max(1, usedIds.reduce((max, id) => Math.max(max, id), 0) + 1, Number.isSafeInteger(r.nextCatId) ? r.nextCatId : 1);
+  for (const e of s.entries) if (e.kind !== 'spend' || !s.subcats.some(c => c.id === e.subcatId && c.catId === e.catId)) e.subcatId = null;
   return s;
 }
 function loadState() {
@@ -1297,7 +1357,7 @@ refreshModeUI(false);
 if (stage?.stopSelfSpin) {
   let lastScene = '';
   const watchScene = () => {
-    const key = [...document.querySelectorAll('#history.open,.sheet.open,#reward-overlay:not([hidden]),#day-overlay:not([hidden]),#month-overlay:not([hidden]),#star-shelf-overlay:not([hidden])')].map(el => el.id).join('|');
+    const key = [...document.querySelectorAll('#history.open,.sheet.open,#reward-overlay:not([hidden]),#subcat-overlay:not([hidden]),#day-overlay:not([hidden]),#month-overlay:not([hidden]),#star-shelf-overlay:not([hidden])')].map(el => el.id).join('|');
     if (key !== lastScene) { lastScene = key; stage.stopSelfSpin(); }
   };
   new MutationObserver(watchScene).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -1306,7 +1366,7 @@ if (stage?.stopSelfSpin) {
 // A: シート・履歴・宝箱・日計・月計・星棚が開いたら傘を隠す。閉じたら戻す
 if (stage?.setUmbrellaSuppressed && typeof MutationObserver === 'function') {
   const refreshUmbrellaSuppression = () => {
-    const open = !!document.querySelector('#history.open, #reward-overlay:not([hidden]), #day-overlay:not([hidden]), #month-overlay:not([hidden]), #star-shelf-overlay:not([hidden]), .sheet.open');
+    const open = !!document.querySelector('#history.open, #reward-overlay:not([hidden]), #subcat-overlay:not([hidden]),#day-overlay:not([hidden]), #month-overlay:not([hidden]), #star-shelf-overlay:not([hidden]), .sheet.open');
     stage.setUmbrellaSuppressed(open);
   };
   new MutationObserver(refreshUmbrellaSuppression).observe(document.body, { attributes: true, childList: true, subtree: true });
@@ -3045,7 +3105,7 @@ async function organizeFullness(animate = true, force = false) {
   } finally { finishStorageMotion(); storageBusy = false; fullSince = -1; }
 }
 function monitorFullness() {
-  if (flows || storageBusy || document.hidden || document.querySelector('#history.open,.sheet.open,#day-overlay:not([hidden]),#month-overlay:not([hidden]),#reward-overlay:not([hidden])')) { fullSince = -1; return; }
+  if (flows || storageBusy || document.hidden || document.querySelector('#history.open,.sheet.open,#subcat-overlay:not([hidden]),#day-overlay:not([hidden]),#month-overlay:not([hidden]),#reward-overlay:not([hidden])')) { fullSince = -1; return; }
   if (balls.some(b => b.anim) || todayMoving()) { fullSince = -1; return; }
   const over = monthlyStorageDue() || mainPileHeight() > MAIN_FULL_HEIGHT || (isSpendingMode() && (todayStorageDue() || todayPileHeight() > TODAY_FULL_HEIGHT || todayBalls.length > 24));
   if (!over) { fullSince = -1; return; }
@@ -3870,54 +3930,57 @@ function renderMonth() {
   }
   if (bottleView) renderMonthBottle3D(thumbnails);
 }
-// 見えているカードにだけ WebGL を割り当てる。閉じたりスクロールで外れたら解放する。
-let monthThumbnails = [], monthObserver = null;
-const miniStages = new Map();
-function stopMiniStages() {
-  if (monthObserver) { monthObserver.disconnect(); monthObserver = null; }
-  for (const [mini, stage] of miniStages) {
-    stage.dispose(); mini.classList.remove('rendered3d');
-    const canvas = mini.querySelector('canvas'); if (canvas) canvas.remove();
+// 同じ3D小瓶を月別・内訳の両方で使う。WebGLは最大6個、他は同じ3D描画の静止画像にする。
+function createMiniBottleView(root, isOpen) {
+  const stages = new Map(); let items = [], observer = null, generation = 0;
+  const previews = new Set();
+  function removePreview(mini) { mini.querySelectorAll('.mini3d-preview').forEach(el => el.remove()); previews.delete(mini); }
+  function release(mini, keepPreview = false) {
+    const current = stages.get(mini); if (!current) { if (!keepPreview) { removePreview(mini); mini.classList.remove('rendered3d'); } return; }
+    let image = null;
+    if (keepPreview) { try { image = current.snapshot(); } catch (error) { console.warn('[koro] 小瓶のプレビューを作れませんでした', error); } }
+    current.dispose(); stages.delete(mini); mini.querySelectorAll('canvas').forEach(el => el.remove()); removePreview(mini);
+    if (image) { const preview = document.createElement('img'); preview.className = 'month-mini-canvas mini3d-preview'; preview.alt = ''; preview.src = image; preview.draggable = false; mini.appendChild(preview); previews.add(mini); mini.classList.add('rendered3d'); }
+    else mini.classList.remove('rendered3d');
   }
-  miniStages.clear();
+  function startItem(item) {
+    const { mini, amount, color } = item;
+    if (!isOpen() || !mini.isConnected || stages.has(mini)) return;
+    if (stages.size >= 6) release(stages.keys().next().value, true);
+    removePreview(mini);
+    const canvas = document.createElement('canvas'); canvas.className = 'month-mini-canvas'; mini.appendChild(canvas);
+    try { const scene = initDayStage(canvas, K.decompose(amount, 80), state.settings.anim, true, color, true); stages.set(mini, scene); mini.classList.add('rendered3d'); }
+    catch (error) { canvas.remove(); mini.classList.remove('rendered3d'); console.warn('[koro] 小瓶の3D表示に失敗', error); }
+  }
+  function stop() {
+    generation++;
+    if (observer) { observer.disconnect(); observer = null; }
+    for (const mini of [...stages.keys()]) release(mini);
+    for (const mini of [...previews]) { removePreview(mini); mini.classList.remove('rendered3d'); }
+  }
+  function start() {
+    if (!THREE || !isOpen() || observer) return;
+    const currentGeneration = generation;
+    if (typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver(entries => {
+        if (currentGeneration !== generation || !isOpen()) return;
+        for (const entry of entries) {
+          const item = items.find(t => t.mini === entry.target); if (!item) continue;
+          if (entry.isIntersecting && entry.intersectionRatio > .01) startItem(item); else release(item.mini);
+        }
+      }, { root, rootMargin: '0px', threshold: [0, .02] });
+      items.forEach(item => observer.observe(item.mini));
+    } else items.forEach(startItem);
+  }
+  return { stages, start, stop, setItems(next) { stop(); items = next; start(); } };
 }
-function startMiniStages() {
-  if (!THREE || monthOverlay.hidden || state.settings.monthView !== 'bottle') return;
-  if (monthObserver) return;
-  const start = ({ mini, amount, color }) => {
-    if (monthOverlay.hidden || miniStages.has(mini)) return;
-    const canvas = document.createElement('canvas'); canvas.className = 'month-mini-canvas';
-    mini.appendChild(canvas);
-    try {
-      const animated = state.settings.anim;
-      const stage = initDayStage(canvas, K.decompose(amount, 80), animated, true, color, true);
-      miniStages.set(mini, stage); mini.classList.add('rendered3d');
-    } catch (error) {
-      canvas.remove(); console.warn('[koro] 小瓶一覧の3D表示に失敗', error);
-    }
-  };
-  const stop = mini => {
-    const stage = miniStages.get(mini);
-    if (!stage) return;
-    stage.dispose(); miniStages.delete(mini);
-    mini.classList.remove('rendered3d');
-    const canvas = mini.querySelector('canvas'); if (canvas) canvas.remove();
-  };
-  if (typeof IntersectionObserver === 'function') {
-    monthObserver = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        const item = monthThumbnails.find(t => t.mini === entry.target);
-        if (!item) continue;
-        if (entry.isIntersecting) start(item); else stop(item.mini);
-      }
-    }, { root: monthOverlay.querySelector('.month-card'), rootMargin: '80px' });
-    monthThumbnails.forEach(t => monthObserver.observe(t.mini));
-  } else monthThumbnails.forEach(start);
-}
-function renderMonthBottle3D(thumbnails) {
-  monthThumbnails = thumbnails;
-  startMiniStages();
-}
+let monthThumbnails = [];
+const monthBottleView = createMiniBottleView(monthOverlay.querySelector('.month-card'), () => !document.hidden && !monthOverlay.hidden && $('subcat-overlay').hidden && state.settings.monthView === 'bottle');
+const miniStages = monthBottleView.stages;
+function stopMiniStages() { monthBottleView.stop(); }
+function startMiniStages() { monthBottleView.start(); }
+function renderMonthBottle3D(thumbnails) { monthThumbnails = thumbnails; monthBottleView.setItems(thumbnails); }
+
 function setMonthView(view) {
   if (view !== 'bar' && view !== 'bottle') return;
   state.settings.monthView = view; save(); renderMonth();
@@ -3944,7 +4007,7 @@ function markRewardLidTouched() { rewardLidEverTouched = true; clearRewardIdleTi
 function noteRewardVesselTouch() { if (rewardLidEverTouched) return; armRewardIdleHint(); }
 function closeReward() {
   clearRewardHint(); clearRewardIdleTimer();
-  if (!$('star-shelf-overlay').hidden) closeStarShelf();
+  if (!subcatOverlay.hidden) backSubcatView(); else if (!$('star-shelf-overlay').hidden) closeStarShelf();
   if (rewardStage) { rewardStage.dispose(); rewardStage = null; }
   if (rewardOverlay.hidden) return;
   historyEl.style.visibility = '';
@@ -4523,7 +4586,9 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   let next = 0, elapsed = 0, still = 0, frame = 0, last = 0, ended = false;
   function resize() {
     const w = Math.max(1, canvas.clientWidth || 320), h = Math.max(1, canvas.clientHeight || 310);
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    if (mini) { const distance = Math.max(4.4, 1.4 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect)); camera.position.set(0, distance * .29, distance); camera.lookAt(0, 0, 0); }
+    camera.updateProjectionMatrix();
   }
   function spawn(v, i) {
     const tier = v >= 10000 ? 5 : v >= 5000 ? 4 : v >= 1000 ? 3 : v >= 500 ? 2 : v >= 100 ? 1 : 0;
@@ -4595,7 +4660,12 @@ function initDayStage(canvas, values, animated, bottle = false, tint = '#cceeff'
   if (animated && values.length && !starBottle) frame = requestAnimationFrame(loop);
   else { for (let i = 0; i < values.length; i++) spawn(values[i], i); next = values.length; elapsed = next * interval; for (let i = 0; i < 330; i++) step(1 / 90); draw(); }
   if (animated && !mini && !starBottle && values.length) showMotionSkip();
-  return { finish() {
+  return { snapshot() {
+    cancelAnimationFrame(frame); frame = 0;
+    while (next < values.length) { spawn(values[next], next); next++; }
+    for (let i = 0; i < 330; i++) step(1 / 90);
+    elapsed = 8; still = 1; draw(); return canvas.toDataURL('image/png');
+  }, finish() {
     cancelAnimationFrame(frame); frame = 0;
     while (next < values.length) { spawn(values[next], next); next++; }
     for (let i = 0; i < 330; i++) step(1 / 90);
@@ -4655,11 +4725,199 @@ function showDayVessel(date, expenses, trigger, category = null) {
   }
   $('day-close').focus();
 }
-function showCategoryVessel(month, name, color, trigger) {
-  const expenses = state.entries.filter(e => e.kind === 'spend' && e.amount > 0 && String(e.date).startsWith(month + '-') && (e.catName || state.cats.find(c => c.id === e.catId)?.name || 'ジャンル不明') === name);
-  const [year, m] = month.split('-');
-  showDayVessel(year + '年' + Number(m) + '月', expenses, trigger, { name, color });
+function showCategoryVessel(month, name, color, trigger) { showSubcatGroup(month, name, color, trigger); }
+// ジャンル内の分類。金額や記録の内容には手を加えず、所属先だけを変更する。
+const subcatOverlay = $('subcat-overlay'), subcatBody = $('subcat-body');
+const subcatBottleView = createMiniBottleView(subcatBody, () => !document.hidden && !subcatOverlay.hidden);
+let subcatStack = [], subcatTrigger = null, subcatHistoryDirty = false, subcatBulk = false;
+const subcatSelected = new Set();
+const subcatKey = name => String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ja');
+function entrySubcat(entry) { return state.subcats.find(s => s.id === entry.subcatId && s.catId === entry.catId) || null; }
+function entryCategoryName(entry) { return entry.catName || state.cats.find(c => c.id === entry.catId)?.name || 'ジャンル不明'; }
+function subcatEntries(ctx) { return state.entries.filter(e => e.kind === 'spend' && e.amount > 0 && String(e.date).startsWith(ctx.month + '-') && entryCategoryName(e) === ctx.name); }
+function subcatGroups(ctx) {
+  const groups = new Map([['', { id: '', name: '未分類', amount: 0, count: 0 }]]);
+  const entries = subcatEntries(ctx), ids = new Set(entries.map(e => e.catId));
+  const current = state.cats.find(c => c.name === ctx.name); if (current) ids.add(current.id);
+  for (const s of state.subcats) if (ids.has(s.catId)) groups.set(s.id, { id: s.id, name: s.name, amount: 0, count: 0 });
+  for (const e of entries) { const id = entrySubcat(e)?.id || '', g = groups.get(id); g.amount += e.amount; g.count++; }
+  return [...groups.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ja'));
 }
+function subcatCommit(change) {
+  const oldSubs = state.subcats.map(s => ({ ...s })), oldIds = state.entries.map(e => e.subcatId);
+  change();
+  if (!save()) { state.subcats = oldSubs; state.entries.forEach((e, i) => { e.subcatId = oldIds[i]; }); if (!subcatOverlay.hidden) renderSubcatView(); toast('保存できませんでした。分類は元に戻しました。'); return false; }
+  subcatHistoryDirty = true; return true;
+}
+function subcatNameCheck(name, catId, exceptId = '') {
+  const text = String(name || '').trim().slice(0, 24);
+  if (!text) { toast('内訳の名前を入力してね'); return null; }
+  if (subcatKey(text) === subcatKey('未分類')) { toast('「未分類」以外の名前にしてね'); return null; }
+  if (state.subcats.some(s => s.catId === catId && s.id !== exceptId && subcatKey(s.name) === subcatKey(text))) { toast('同じ名前の内訳があるよ。既存の内訳を選んでね'); return null; }
+  return text;
+}
+function newSubcatId() { return 'sub-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)); }
+function subButton(text, action, className = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = className; b.addEventListener('click', action); return b; }
+function subText(tag, text, className = '') { const el = document.createElement(tag); el.textContent = text; el.className = className; return el; }
+function subAmount(n) { return isAmountEffectivelyHidden() ? '¥•••' : '¥' + fmtN(n); }
+function subBottle(amount, color) {
+  const bottle = document.createElement('div'); bottle.className = 'month-mini-bottle subcat-bottle'; bottle.setAttribute('aria-hidden', 'true'); bottle.style.setProperty('--bottle-tint', color + '66');
+  const neck = document.createElement('div'); neck.className = 'month-mini-neck';
+  const body = document.createElement('div'); body.className = 'month-mini-body';
+  for (const v of K.decompose(amount, 35)) { const ball = document.createElement('span'); ball.className = 'month-mini-ball'; historyBallStyle(v, ball); ball.textContent = ''; ball.style.width = ball.style.height = v >= 10000 ? '15px' : v >= 1000 ? '12px' : '9px'; body.appendChild(ball); }
+  bottle.dataset.amount = String(amount); bottle.dataset.color = color;
+  bottle.append(neck, body); return bottle;
+}
+function subSummary(name, amount, count, color) {
+  const box = document.createElement('div'); box.className = 'subcat-summary'; const info = document.createElement('div');
+  info.append(subText('h3', name), subText('strong', subAmount(amount)), subText('p', count + '件の記録'));
+  box.append(subBottle(amount, color), info); return box;
+}
+function openSubcatView(view, push = true) {
+  if (subcatOverlay.hidden) { subcatTrigger = document.activeElement; subcatStack = []; stopMiniStages(); }
+  if (push) { const prev = subcatStack.at(-1); if (prev) prev.scroll = subcatBody.scrollTop; subcatStack.push(view); }
+  subcatOverlay.hidden = false; renderSubcatView(); $('subcat-back').focus();
+}
+function closeSubcatPanel(refresh = true) {
+  if (subcatOverlay.hidden) return;
+  subcatBottleView.stop(); subcatOverlay.hidden = true; subcatStack = []; subcatBody.replaceChildren();
+  const dirty = subcatHistoryDirty; subcatHistoryDirty = false;
+  const wasMonth = !monthOverlay.hidden, monthScroll = $('month-list').parentElement.scrollTop;
+  if (refresh && dirty && historyEl.classList.contains('open')) {
+    const scroll = historyList.scrollTop; showHistory(); historyList.scrollTop = scroll;
+    if (wasMonth) { renderMonth(); monthOverlay.hidden = false; $('month-list').parentElement.scrollTop = monthScroll; }
+  }
+  if (!monthOverlay.hidden) startMiniStages();
+  const target = subcatTrigger; subcatTrigger = null;
+  if (wasMonth) $('month-close').focus();
+  else if (target?.isConnected && !target.closest('[hidden]')) target.focus();
+  else if (historyEl.classList.contains('open')) $('month-open').focus();
+}
+function backSubcatView() { if (subcatStack.length > 1) { subcatStack.pop(); renderSubcatView(); $('subcat-back').focus(); } else closeSubcatPanel(); }
+function showSubcatGroup(month, name, color, trigger) { openSubcatView({ kind: 'parent', ctx: { month, name, color }, scroll: 0 }); if (trigger) subcatTrigger = trigger; }
+function openSubcatPicker(ids) {
+  const list = state.entries.filter(e => e.kind === 'spend' && ids.includes(String(e.id)));
+  if (!list.length) { toast('分類する記録を選んでね'); return; }
+  if (list.some(e => e.catId !== list[0].catId)) { toast('同じジャンルの記録を選んでね'); return; }
+  openSubcatView({ kind: 'picker', ids: list.map(e => String(e.id)), catId: list[0].catId, name: entryCategoryName(list[0]) });
+}
+function assignSubcat(view, id, createName = null) {
+  let name = null; if (createName != null) { name = subcatNameCheck(createName, view.catId); if (!name) return; id = newSubcatId(); }
+  if (id && !name && !state.subcats.some(s => s.id === id && s.catId === view.catId)) return;
+  const targets = state.entries.filter(e => e.kind === 'spend' && e.catId === view.catId && view.ids.includes(String(e.id)));
+  if (!subcatCommit(() => { if (name) state.subcats.push({ id, catId: view.catId, name }); targets.forEach(e => { e.subcatId = id || null; }); })) return;
+  targets.forEach(e => subcatSelected.delete(String(e.id))); updateSubcatBulkUI();
+  toast(targets.length + '件を' + (name || state.subcats.find(s => s.id === id)?.name || '未分類') + 'に分けたよ');
+  backSubcatView();
+}
+function renderSubcatView() {
+  const view = subcatStack.at(-1); if (!view) return; subcatBottleView.stop(); subcatBody.replaceChildren();
+  fitSubcatWarning();
+  $('subcat-back').textContent = subcatStack.length > 1 ? '‹ 戻る' : view.kind === 'parent' ? '‹ 月別ジャンルへ' : '‹ 履歴へ';
+  const title = $('subcat-title');
+  if (view.kind === 'parent') {
+    const { ctx } = view, entries = subcatEntries(ctx), total = entries.reduce((s, e) => s + e.amount, 0);
+    title.textContent = ctx.month.replace('-', '年') + '月 › ' + ctx.name;
+    subcatBody.append(subSummary(ctx.name + ' 全体', total, entries.length, ctx.color));
+    const actions = document.createElement('div'); actions.className = 'subcat-actions';
+    const catId = entries[0]?.catId || state.cats.find(c => c.name === ctx.name)?.id;
+    actions.append(subButton('＋ 内訳を追加・編集', () => openSubcatView({ kind: 'manage', catId, name: ctx.name })));
+    subcatBody.append(actions, subText('p', 'お店などの小瓶を押すと、その内訳の履歴が見られます。', 'subcat-note'));
+    const grid = document.createElement('div'); grid.className = 'subcat-grid';
+    for (const group of subcatGroups(ctx)) {
+      const b = subButton('', () => openSubcatView({ kind: 'entries', ctx, subId: group.id, selected: new Set(), scroll: 0 }), 'subcat-tile');
+      b.dataset.subcatId = group.id; b.setAttribute('aria-label', group.name + '、' + subAmount(group.amount) + '、' + group.count + '件');
+      b.append(subBottle(group.amount, ctx.color), subText('span', group.name, 'subcat-label'), subText('strong', subAmount(group.amount)), subText('small', group.count + '件'));
+      grid.appendChild(b);
+    }
+    subcatBody.appendChild(grid);
+  } else if (view.kind === 'entries') {
+    const name = state.subcats.find(s => s.id === view.subId)?.name || '未分類';
+    const entries = subcatEntries(view.ctx).filter(e => (entrySubcat(e)?.id || '') === view.subId).sort((a,b) => (b.iso || b.date).localeCompare(a.iso || a.date));
+    title.textContent = view.ctx.name + ' › ' + name;
+    for (const id of view.selected) if (!entries.some(e => String(e.id) === id)) view.selected.delete(id);
+    subcatBody.append(subText('p', view.ctx.month.replace('-', '年') + '月', 'subcat-note'), subSummary(name, entries.reduce((s,e)=>s+e.amount,0), entries.length, view.ctx.color));
+    const bulk = subButton('選択した記録を分類（' + view.selected.size + '件）', () => openSubcatPicker([...view.selected]), 'subcat-primary'); bulk.disabled = !view.selected.size; subcatBody.appendChild(bulk);
+    if (!entries.length) subcatBody.append(subText('p', 'この月の記録はありません。', 'subcat-note'));
+    for (const e of entries) {
+      const row = document.createElement('div'); row.className = 'subcat-record'; row.dataset.entryId = e.id;
+      const label = document.createElement('label'), check = document.createElement('input'); check.type = 'checkbox'; check.checked = view.selected.has(String(e.id)); check.setAttribute('aria-label', (e.name || name) + 'を選ぶ');
+      check.addEventListener('change', () => { if (check.checked) view.selected.add(String(e.id)); else view.selected.delete(String(e.id)); bulk.textContent = '選択した記録を分類（' + view.selected.size + '件）'; bulk.disabled = !view.selected.size; });
+      const info = document.createElement('span'); info.append(subText('span', e.name || entryCategoryName(e)), subText('small', e.date), subText('strong', subAmount(e.amount))); label.append(check, info);
+      row.append(label, subButton('内訳を変更', () => openSubcatPicker([String(e.id)]))); subcatBody.appendChild(row);
+    }
+  } else if (view.kind === 'picker') {
+    title.textContent = view.name + ' › 内訳を設定';
+    subcatBody.append(subText('p', view.ids.length + '件の記録を分けます。', 'subcat-note'));
+    const choices = document.createElement('div'); choices.className = 'subcat-choices';
+    for (const s of state.subcats.filter(s => s.catId === view.catId)) choices.appendChild(subButton(s.name, () => assignSubcat(view, s.id)));
+    choices.appendChild(subButton('未分類に戻す', () => assignSubcat(view, ''))); subcatBody.appendChild(choices);
+    const form = document.createElement('form'); form.className = 'subcat-add'; const input = document.createElement('input'); input.type = 'text'; input.maxLength = 24; input.placeholder = '新しい内訳（お店など）'; input.setAttribute('aria-label', '新しい内訳名');
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '追加して分類'; form.append(input, submit); form.addEventListener('submit', e => { e.preventDefault(); assignSubcat(view, '', input.value); }); subcatBody.appendChild(form);
+    subcatBody.append(subButton('内訳名の変更・統合・削除', () => openSubcatView({ kind: 'manage', catId: view.catId, name: view.name }), 'subcat-link'));
+  } else if (view.kind === 'manage') {
+    title.textContent = view.name + ' › 内訳を編集';
+    subcatBody.append(subText('p', '名前の変更は過去の記録にも反映します。削除した内訳の記録は「未分類」に戻ります。', 'subcat-note'));
+    const form = document.createElement('form'); form.className = 'subcat-add'; const input = document.createElement('input'); input.maxLength = 24; input.placeholder = '新しい内訳名'; input.setAttribute('aria-label','新しい内訳名');
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = '追加'; form.append(input, submit); form.addEventListener('submit', e => { e.preventDefault(); const name = subcatNameCheck(input.value, view.catId); if (name && subcatCommit(() => state.subcats.push({ id: newSubcatId(), catId: view.catId, name }))) { renderSubcatView(); toast('内訳を追加したよ'); } }); subcatBody.appendChild(form);
+    const siblings = state.subcats.filter(s => s.catId === view.catId);
+    for (const s of siblings) {
+      const row = document.createElement('div'); row.className = 'subcat-editor'; row.dataset.subcatId = s.id;
+      const edit = document.createElement('input'); edit.value = s.name; edit.maxLength = 24; edit.setAttribute('aria-label', s.name + 'の名前');
+      row.append(edit, subButton('名前を保存', () => { const name = subcatNameCheck(edit.value, s.catId, s.id); if (name && subcatCommit(() => { s.name = name; })) { renderSubcatView(); toast('内訳名を変更したよ'); } }));
+      const select = document.createElement('select'); select.setAttribute('aria-label', s.name + 'の統合先'); const empty = document.createElement('option'); empty.value = ''; empty.textContent = '統合先を選ぶ'; select.appendChild(empty);
+      for (const target of siblings.filter(t => t.id !== s.id)) { const o = document.createElement('option'); o.value = target.id; o.textContent = target.name; select.appendChild(o); }
+      const merge = subButton('統合', () => { const target = state.subcats.find(t => t.id === select.value && t.catId === s.catId && t.id !== s.id); if (!target) { toast('統合先を選んでね'); return; } if (!confirm(s.name + 'を' + target.name + 'へまとめますか？ 過去の記録も移ります。')) return; if (subcatCommit(() => { state.entries.forEach(e => { if (e.subcatId === s.id && e.catId === s.catId) e.subcatId = target.id; }); state.subcats = state.subcats.filter(t => t.id !== s.id); })) { subcatStack.forEach(v => { if (v.kind === 'entries' && v.subId === s.id) v.subId = target.id; }); renderSubcatView(); toast('内訳を統合したよ'); } });
+      row.append(select, merge, subButton('削除', () => { if (!confirm(s.name + 'を削除して、記録を「未分類」へ戻しますか？ 金額は変わりません。')) return; if (subcatCommit(() => { state.entries.forEach(e => { if (e.subcatId === s.id) e.subcatId = null; }); state.subcats = state.subcats.filter(t => t.id !== s.id); })) { subcatStack.forEach(v => { if (v.kind === 'entries' && v.subId === s.id) v.subId = ''; }); renderSubcatView(); toast('内訳を削除したよ'); } }, 'subcat-delete'));
+      subcatBody.appendChild(row);
+    }
+  }
+  subcatBody.scrollTop = view.scroll || 0;
+  subcatBottleView.setItems([...subcatBody.querySelectorAll('.subcat-bottle')].map(mini => ({ mini, amount: Number(mini.dataset.amount), color: mini.dataset.color })));
+}
+function updateSubcatBulkUI() {
+  historyEl.classList.toggle('subcat-selecting', subcatBulk);
+  $('subcat-bulk-toggle').textContent = subcatBulk ? '選択を終了' : 'まとめて分ける';
+  $('subcat-bulk-apply').hidden = !subcatBulk;
+  $('subcat-bulk-apply').disabled = !subcatSelected.size;
+  $('subcat-bulk-apply').textContent = '内訳を設定（' + subcatSelected.size + '件）';
+}
+function resetSubcatSelection() { subcatBulk = false; subcatSelected.clear(); updateSubcatBulkUI(); }
+function historySubcatLine(entry) {
+  const row = document.createElement('div'); row.className = 'history-subcat-line';
+  const label = document.createElement('label'); label.className = 'history-subcat-select'; const check = document.createElement('input'); check.type = 'checkbox'; check.checked = subcatSelected.has(String(entry.id)); check.setAttribute('aria-label', (entry.name || entryCategoryName(entry)) + 'をまとめて分類');
+  check.addEventListener('change', () => {
+    if (check.checked) {
+      const first = state.entries.find(e => subcatSelected.has(String(e.id)));
+      if (first && first.catId !== entry.catId) { check.checked = false; toast('同じジャンルの記録を選んでね'); return; }
+      subcatSelected.add(String(entry.id));
+    } else subcatSelected.delete(String(entry.id));
+    updateSubcatBulkUI();
+  });
+  label.append(check, document.createTextNode('選ぶ'));
+  row.append(label, subButton(entryCategoryName(entry) + ' › ' + (entrySubcat(entry)?.name || '内訳を設定'), () => openSubcatPicker([String(entry.id)]), 'history-subcat-button'));
+  return row;
+}
+function fitSubcatWarning() {
+  const warning = $('save-warning');
+  subcatOverlay.style.paddingTop = !subcatOverlay.hidden && !warning.hidden ? warning.getBoundingClientRect().bottom + 8 + 'px' : '';
+}
+window.addEventListener('resize', fitSubcatWarning);
+new MutationObserver(fitSubcatWarning).observe($('save-warning'), { attributes: true, attributeFilter: ['hidden'] });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMiniStages(); subcatBottleView.stop(); } else { startMiniStages(); subcatBottleView.start(); } });
+$('subcat-back').addEventListener('click', backSubcatView);
+$('subcat-close').addEventListener('click', () => closeSubcatPanel());
+subcatOverlay.addEventListener('click', e => { if (e.target === subcatOverlay) closeSubcatPanel(); });
+subcatOverlay.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const focusable = [...subcatOverlay.querySelectorAll('button:not([disabled]),input,select')].filter(el => el.getClientRects().length);
+  if (!focusable.length) return;
+  const first = focusable[0], last = focusable.at(-1);
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+$('subcat-bulk-toggle').addEventListener('click', () => { subcatBulk = !subcatBulk; subcatSelected.clear(); historyList.querySelectorAll('.history-subcat-select input').forEach(c => { c.checked = false; }); updateSubcatBulkUI(); });
+$('subcat-bulk-apply').addEventListener('click', () => openSubcatPicker([...subcatSelected]));
+
 $('day-close').addEventListener('click', closeDayVessel);
 dayOverlay.addEventListener('click', e => { if (e.target === dayOverlay) closeDayVessel(); });
 function positionHistoryReaction() {
@@ -4845,7 +5103,7 @@ function historyMatchesSearch(entry, tokens) {
   const md = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const mdText = md ? (Number(md[2]) + '/' + Number(md[3])) : '';
   const mdJa = md ? (Number(md[2]) + '月' + Number(md[3]) + '日') : '';
-  const hay = [String(entry.name || ''), catName, kindLabel, gasPlace, date, mdText, mdJa].join(' ').toLocaleLowerCase('ja');
+  const hay = [String(entry.name || ''), catName, entrySubcat(entry)?.name || '', kindLabel, gasPlace, date, mdText, mdJa].join(' ').toLocaleLowerCase('ja');
   const amountStr = String(entry.amount || '');
   const amountComma = fmtN(entry.amount || 0);
   return tokens.every(tok => {
@@ -4879,6 +5137,7 @@ function clearHistoryFilters() {
   historySearchOpen = false; historyMoreOpen = false; refreshHistoryMoreToggle(); refreshHistorySearchToggle(); refreshHistoryMonthOptions();
 }
 function showHistory(freshId) {
+  closeSubcatPanel(false);
   const wasOpen = historyEl.classList.contains('open');
   if ((historySearchText || '').trim() || historyKindFilter || historyMonthFilter) historySearchOpen = true; refreshHistoryMoreToggle(); refreshHistorySearchToggle();
   historyEl.style.visibility = '';
@@ -4910,6 +5169,9 @@ function showHistory(freshId) {
     return true;
   }).slice().sort((a, b) => (b.iso || b.date).localeCompare(a.iso || a.date) || Number(b.id) - Number(a.id));
   $('undo-last').disabled = !state.entries.length;
+  if (freshId != null) resetSubcatSelection();
+  for (const id of subcatSelected) if (!entries.some(e => e.kind === 'spend' && String(e.id) === id)) subcatSelected.delete(id);
+  updateSubcatBulkUI();
   const freshEntry = freshId == null ? null : entries.find(e => e.id === freshId);
   const showSpendCue = animate && freshEntry?.kind === 'spend' && freshEntry.id === spendCueEntryId;
   spendCueEntryId = null;
@@ -4985,6 +5247,8 @@ function showHistory(freshId) {
       paw.addEventListener('click', () => { entry.pawStamp = !entry.pawStamp; save(); paw.setAttribute('aria-pressed', String(entry.pawStamp)); if (entry.pawStamp && state.settings.anim) { paw.classList.add('stamp'); setTimeout(() => paw.classList.remove('stamp'), 400); } if (pawOnly && !entry.pawStamp) showHistory(); }); line.appendChild(paw);
     }
     info.appendChild(line);
+    if (entry.kind === 'spend') info.appendChild(historySubcatLine(entry));
+    item.dataset.entryId = String(entry.id);
     if (isGas && entry.gas) {
       const detail = document.createElement('div'); detail.className = 'history-gas';
       const g = entry.gas; let details = '¥' + g.price.toLocaleString('ja-JP') + '/L · ' + g.liters.toLocaleString('ja-JP') + 'L';
@@ -5019,6 +5283,7 @@ function showHistory(freshId) {
   if (skipChain && freshEntry?.kind === 'restraint') { rewardMonth = freshEntry.date.slice(0, 7); rewardAutoChest = true; rewardOverlay.hidden = false; renderReward(); }
 }
 function closeHistory() {
+  closeSubcatPanel(false); resetSubcatSelection();
   hideHistoryChest();
   if (historyReturnAnimation) { historyReturnAnimation.cancel(); historyReturnAnimation = null; }
   if (historyDeliveryAnimation) { historyDeliveryAnimation.cancel(); historyDeliveryAnimation = null; }
@@ -5391,6 +5656,7 @@ function applyAnimationSetting(enabled) {
   $('set-anim').checked = state.settings.anim;
   historyEl.classList.toggle('still', !state.settings.anim);
   if (stage) stage.setDirty();
+  stopMiniStages(); startMiniStages(); subcatBottleView.stop(); subcatBottleView.start();
   if (!$('star-shelf-overlay').hidden) renderStarShelf();
   if (historyEl.classList.contains('open')) {
     if (historyCatStage) { historyCatStage.pause(); historyCatStage.start(); }
@@ -5497,7 +5763,7 @@ if (DIAG) {
   };
   upd(); setInterval(upd, 400);
 }
-window.__KORO_VER = 'v21'; console.log('[koro] v21');
+window.__KORO_VER = 'v23'; console.log('[koro] v23');
 window.koro = {
   balance: () => state.balance,
   ballsValue: () => stage ? stage.ballsValue() : displayAmount(),
