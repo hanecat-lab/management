@@ -303,7 +303,39 @@
               position: relative; color: var(--ink); letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25);
               font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
               display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .bk-inside { transform: rotateY(180deg); background: #f1eadc; border-radius: 7px 2px 2px 7px; }
+  .bk-inside { transform: rotateY(180deg); background: #f1eadc; border-radius: 7px 2px 2px 7px; overflow: hidden; }
+  /* 見返し: 本の色から作った模様紙（小花の散らし） */
+  .bk-inside .ep { position: absolute; inset: 0;
+    background-image: radial-gradient(circle at 30% 30%, var(--ep-dot) 1.3px, transparent 1.8px),
+                      radial-gradient(circle at 80% 75%, var(--ep-dot2) 1px, transparent 1.5px), var(--cloth-04);
+    background-size: 13px 13px, 13px 13px, auto; background-color: var(--ep); background-blend-mode: normal, normal, multiply;
+    box-shadow: inset -14px 0 14px -10px rgba(0,0,0,.28); }   /* 右がノド（綴じ側） */
+  /* 蔵書票 */
+  .bk-inside .plate-ex { position: absolute; left: 18px; top: 18px; width: 128px; min-height: 78px; padding: 8px 9px 9px;
+    background: #f4ecd8; border: 3px double rgba(90,65,35,.45); color: var(--ink); transform: rotate(-1.2deg);
+    box-shadow: 0 1px 1px rgba(60,40,20,.15); }
+  .plate-ex .ex { font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: 8px; letter-spacing: .28em;
+    text-align: center; opacity: .7; border-bottom: 1px solid rgba(90,65,35,.3); padding-bottom: 3px; margin-bottom: 5px; }
+  .plate-ex .hand { font-family: "Klee", "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; font-size: 11px; line-height: 1.55;
+    color: #3a3350; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    min-height: 34px; background: repeating-linear-gradient(transparent 0 16px, rgba(90,65,35,.16) 16px 17px); }
+  /* 貸出カードとポケット */
+  .bk-inside .card { position: absolute; left: 34px; top: 118px; width: 132px; height: 160px; padding: 7px 8px;
+    background: #f8f3e6; color: var(--ink); transform: rotate(1.5deg); box-shadow: 0 1px 2px rgba(60,40,20,.25); }
+  .card .ct { font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: 9px; letter-spacing: .2em;
+    text-align: center; padding-bottom: 3px; border-bottom: 1px solid rgba(160,60,50,.45); }
+  .card .row { height: 16px; border-bottom: 1px solid rgba(90,120,160,.28); display: flex; align-items: flex-end;
+    padding: 0 2px 1px; }
+  .card .st { font-family: "Courier New", Courier, monospace; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    color: rgba(88,62,140,.78); }
+  .card .st.today { color: rgba(170,50,60,.85); }
+  .bk-inside .pocket { position: absolute; left: 26px; top: 222px; width: 148px; height: 62px;
+    background: linear-gradient(#e9dcc0, #e2d3b4); border-radius: 0 0 3px 3px;
+    box-shadow: 0 -1px 0 rgba(90,65,35,.25), 0 1px 2px rgba(60,40,20,.2); }
+  .pocket::before { content: ''; position: absolute; left: 50%; top: 0; width: 34px; height: 9px; margin-left: -17px;
+    background: rgba(90,65,35,.12); border-radius: 0 0 17px 17px; }   /* 指を入れる切り欠き */
+  .pocket span { position: absolute; left: 0; right: 0; top: 22px; text-align: center; font-size: 8px; letter-spacing: .3em;
+    color: rgba(59,42,30,.55); font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; }
 </style>
 </head>
 <body>
@@ -423,7 +455,7 @@ function loadCache() {
 function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
-                            folders: [], folderOf: {}, memos: {}, view: 'shelf' }, loadState());
+                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {} }, loadState());
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
 let openFolderId = null;   // 開いているフォルダー
@@ -765,7 +797,36 @@ function toggleView() {
 const BK_W = 210, BK_H = 300;   // 動かす本の基本の大きさ（拡大縮小して使う）
 // 動きの長さ（ミリ秒）。取り出す / 表紙を開く / 表紙を閉じる / 棚へ戻す
 const MS_PULL = 1500, MS_OPEN = 1600, MS_CLOSE_LID = 800, MS_CLOSE_BACK = 1000;
+const MS_STAMP = 380, MS_READ = 500;   // 日付印を押す / 開いた見開きを見せておく
 let fxAnims = [], fxDiag = null, fxSkipped = false;
+// 開いた日を記録する（同じ日は1件にまとめ、直近12日分を残す）
+function recordOpen(id) {
+  let arr = state.opens[id];
+  if (!arr) { const r = state.recent.find(x => x.id === id); arr = r ? [r.t] : []; }   // 以前の「最近」から1件引き継ぐ
+  const today = new Date().toDateString();
+  state.opens[id] = arr.filter(t => new Date(t).toDateString() !== today).concat(Date.now()).slice(-12);
+}
+function stampDate(t) { const d = new Date(t); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; }
+function rgbOf(c) { const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(c.replace(/\s/g, '')); return m ? [+m[1], +m[2], +m[3]] : [140, 140, 140]; }
+function mixRgb(c, base, w) { return c.map((v, i) => Math.round(v * w + base[i] * (1 - w))); }
+function insideHtml(a, c) {
+  const rgb = rgbOf(c), cream = [241, 234, 220];
+  const ep = mixRgb(rgb, cream, 0.28), dot = mixRgb(rgb, cream, 0.7), dot2 = mixRgb(rgb, [120, 100, 70], 0.5);
+  const f = folderById(state.folderOf[a.id]);
+  const note = state.memos[a.id] || (f ? f.name : '');
+  const days = (state.opens[a.id] || []).slice(-5);
+  const today = new Date().toDateString();
+  const rows = [];
+  for (let i = 0; i < 6; i++) {
+    const t = days[i];
+    const isToday = t && new Date(t).toDateString() === today;
+    rows.push(`<div class="row">${t ? `<span class="st${isToday ? ' today' : ''}" style="transform:rotate(${((hashOf(a.id + i) % 7) - 3) * 0.6}deg) translateX(${hashOf(a.id + 'x' + i) % 14}px)">${stampDate(t)}</span>` : ''}</div>`);
+  }
+  return `<div class="ep" style="--ep:rgb(${ep});--ep-dot:rgba(${dot},.55);--ep-dot2:rgba(${dot2},.35)"></div>
+    <div class="plate-ex"><div class="ex">EX LIBRIS</div><div class="hand">${esc(note)}</div></div>
+    <div class="card"><div class="ct">貸 出 カ ー ド</div>${rows.join('')}</div>
+    <div class="pocket"><span>BOOK POCKET</span></div>`;
+}
 function bookHtml(a, D, s0) {
   const c = bookColor(a), tc = bookTc(a), n = nameOf(a);
   const fs = Math.min(12 / s0, 34), ic = Math.min(22 / s0, 60);
@@ -780,7 +841,7 @@ function bookHtml(a, D, s0) {
     </div>
     <div class="bk-lid">
       <div class="bk-cover" style="--c:${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
-      <div class="bk-inside"></div>
+      <div class="bk-inside">${insideHtml(a, c)}</div>
     </div>
   </div>`;
 }
@@ -799,7 +860,9 @@ function fxGeometry(r) {
   return { s0, D, s1, cx, cy, start: T(r.right, r.top, 0, s0, 90),
            lift: T(r.right, r.top - 10, 36, s0, 90, -6),
            pulled: T(cx, cy - 40, 150, s1 * 0.88, 0, 0),
-           placed: T(cx, cy, 0, s1, 0, 14) };
+           placed: T(cx, cy, 0, s1, 0, 14),
+           opened: (() => { const s2 = Math.min(s1, innerWidth * 0.92 / (2 * BK_W));
+                            return T(innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, 0, s2, 0, 14); })() };
 }
 function fxStart(a, r) {
   const g = fxGeometry(r);
@@ -836,7 +899,17 @@ async function bookOpen(a, el) {
     { transform: g.pulled, offset: 0.72 },    // 抜き出しながら表紙の向きへ回す
     { transform: g.placed, offset: 1 },       // 机に置く
   ], opt(MS_PULL)), MS_PULL);
+  fxWait(bk.animate([{ transform: g.placed }, { transform: g.opened }], opt(MS_OPEN, 'ease-in-out')), MS_OPEN);
+  const st = lid.querySelector('.st.today');
+  if (st) {   // 表紙がほぼ開いたところで、今日の日付を押す
+    const base = st.style.transform;
+    st.style.opacity = '0';
+    fxWait(st.animate([{ opacity: 0, transform: base + ' scale(1.8)' }, { opacity: 1, transform: base + ' scale(.94)', offset: .7 },
+                       { opacity: 1, transform: base + ' scale(1)' }],
+                      { duration: MS_STAMP, delay: MS_OPEN * 0.75, easing: 'ease-in', fill: 'forwards' }), MS_STAMP + MS_OPEN * 0.75);
+  }
   await fxWait(lid.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-165deg)' }], opt(MS_OPEN, 'ease-in-out')), MS_OPEN);
+  await fxWait(bk.animate([{ transform: g.opened }, { transform: g.opened }], opt(MS_READ)), MS_READ);   // 見開きを少し見せる
 }
 async function bookClose(a) {
   const el = document.querySelector(`#list .app[data-id="${CSS.escape(a.id)}"]`);
@@ -846,7 +919,8 @@ async function bookClose(a) {
   const { g, bk, lid, desk } = fxStart(a, rr);
   if (el) el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
-  bk.style.transform = g.placed; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
+  bk.style.transform = g.opened; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
+  fxWait(bk.animate([{ transform: g.opened }, { transform: g.placed }], opt(MS_CLOSE_LID, 'ease-in-out')), MS_CLOSE_LID);
   await fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'ease-in-out')), MS_CLOSE_LID);
   fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], opt(380)), 380);
   if (visible) {
@@ -1140,6 +1214,7 @@ function openApp(id, fromEl) {
   if (!a) return;
   current = a;
   a.firstSeen = 0; saveCache();
+  recordOpen(id);
   state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);
   saveState();
   const wrap = document.getElementById('frameWrap');
