@@ -46,8 +46,9 @@
   #frameWrap { position: fixed; inset: 0; background: #000; z-index: 1000; display: none; }
   #frameWrap.show { display: block; }
   #frame { width: 100%; height: 100%; border: 0; display: block; }
-  #fbtns { position: fixed; z-index: 1001; display: flex; gap: 6px; }
-  #fbtns button { padding: 6px 10px; font-size: .8rem; background: rgba(0,0,0,.55); border-color: rgba(255,255,255,.4); }
+  #fbtns { position: fixed; z-index: 1001; display: flex; gap: 2px; }
+  #fbtns button { width: 24px; height: 24px; padding: 0; font-size: 12px; line-height: 22px; border-radius: 6px;
+                  background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.3); }
   #fbtns.tl { top: calc(env(safe-area-inset-top) + 6px); left: 6px; }
   #fbtns.tr { top: calc(env(safe-area-inset-top) + 6px); right: 6px; }
   #fbtns.br { bottom: calc(env(safe-area-inset-bottom) + 6px); right: 6px; }
@@ -104,6 +105,7 @@
     <button onclick="testCamera()">カメラ試験</button>
     <button onclick="testDownload()">保存試験</button>
     <button onclick="refreshChildDiag()">再読込</button>
+    <button onclick="logLayout('手動')">表示を記録</button>
   </div>
   <div id="childTestResult" style="margin-top:8px; font-size:.8rem"></div>
 </div>
@@ -239,7 +241,12 @@ let currentApp = null;
 function openFrame(app) {
   currentApp = app;
   document.getElementById('childTestResult').textContent = '';
-  frame.onload = () => { const d = refreshChildDiag(); addLog('イ: 開いた', Object.assign({ app: app.name }, d)); };
+  frame.onload = () => {
+    const d = refreshChildDiag(); addLog('イ: 開いた', Object.assign({ app: app.name }, d));
+    logLayout('読込直後');
+    setTimeout(() => logLayout('1秒後'), 1000);
+    setTimeout(() => logLayout('3秒後'), 3000);
+  };
   frame.src = app.url;
   document.getElementById('frameWrap').classList.add('show');
   document.getElementById('fbtns').style.display = 'flex';
@@ -257,9 +264,50 @@ function moveBtns() {
   const i = CORNERS.indexOf(el.className);
   el.className = CORNERS[(i + 1) % CORNERS.length];
 }
+// 表示位置の計測（上部が高く見える件の観測用）
+function r(el) { const b = el.getBoundingClientRect(); return Math.round(b.top) + '/' + Math.round(b.height); }
+function vv(win) { const v = win.visualViewport; return v ? Math.round(v.offsetTop) + '/' + Math.round(v.height) : 'なし'; }
+function unitPx(doc, unit) {
+  try {
+    const d = doc.createElement('div');
+    d.style.cssText = 'position:absolute;visibility:hidden;top:0;height:' + unit;
+    doc.body.appendChild(d); const h = Math.round(d.getBoundingClientRect().height); d.remove(); return h;
+  } catch (e) { return '×'; }
+}
+function hit(doc, y) {
+  const el = doc.elementFromPoint(20, y);
+  if (!el) return 'なし';
+  return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '')
+    + ' 「' + (el.textContent || '').trim().slice(0, 12) + '」 top=' + Math.round(el.getBoundingClientRect().top);
+}
+function layoutOf() {
+  const o = {
+    'ランチャー 高さ/スクロール': innerHeight + ' / ' + Math.round(scrollY),
+    'ランチャー visualViewport 上/高さ': vv(window),
+    '枠(iframe) 上/高さ': r(frame),
+  };
+  try {
+    const cw = frame.contentWindow, doc = cw.document, de = doc.documentElement, se = doc.scrollingElement || de;
+    Object.assign(o, {
+      '中 innerHeight / clientHeight': cw.innerHeight + ' / ' + de.clientHeight,
+      '中 全体の高さ(scrollHeight)': se.scrollHeight,
+      '中 スクロール量 window/要素': Math.round(cw.scrollY) + ' / ' + Math.round(se.scrollTop),
+      '中 visualViewport 上/高さ': vv(cw),
+      '中 body 上/高さ': r(doc.body),
+      '中 vh/dvh/svh/lvh': [unitPx(doc, '100vh'), unitPx(doc, '100dvh'), unitPx(doc, '100svh'), unitPx(doc, '100lvh')].join('/'),
+      '中 y=5 にある要素': hit(doc, 5),
+      '中 y=50 にある要素': hit(doc, 50),
+    });
+  } catch (e) { o['中を読めない'] = e.message; }
+  return o;
+}
+function logLayout(when) {
+  addLog('イ: 表示計測', Object.assign({ app: currentApp && currentApp.name, 時点: when }, layoutOf()));
+  if (when === '手動') { refreshChildDiag(); document.getElementById('childTestResult').textContent = '記録しました'; }
+}
 function refreshChildDiag() {
   let d;
-  try { d = diagOf(frame.contentWindow); }
+  try { d = Object.assign(diagOf(frame.contentWindow), layoutOf()); }
   catch (e) { d = { '中身を読めない': e.message }; }
   renderTable(document.getElementById('childDiag'), d);
   return d;
