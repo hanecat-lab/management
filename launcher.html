@@ -240,7 +240,7 @@ const DIAG = new URLSearchParams(location.search).has('diag');
 // ===== AUTO UPDATE（kakeibo.html / hyoka.html と同パターン） =====
 // auto-version.yml が push 時に APP_VERSION と VER_FILE を自動で書き換える。
 // 手動でこの数字を変更しないこと。
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 (function checkUpdate() {
   fetch(VER_FILE + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r) { return r.ok ? r.text() : null; })
