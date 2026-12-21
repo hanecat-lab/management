@@ -762,8 +762,10 @@ function toggleView() {
 
 // ===== 本を棚から取り出して机に置き、表紙を開く動き =====
 // 端末の「視差効果を減らす」設定は見ずに、常に動かす。
-const BK_W = 210, BK_H = 300;   // 動かす本の基本の大きさ（拡大縮小して使う）
-let fxAnims = [], fxDiag = null;
+const BK_W = 210, BK_H = 300;
+// 動きの長さ（ミリ秒）。取り出す / 表紙を開く / 閉じる（表紙を閉じる＋棚へ戻す の合計）
+const MS_PULL = 1500, MS_OPEN = 2000, MS_CLOSE_LID = 450, MS_CLOSE_BACK = 850;   // 動かす本の基本の大きさ（拡大縮小して使う）
+let fxAnims = [], fxDiag = null, fxSkipped = false;
 function bookHtml(a, D, s0) {
   const c = bookColor(a), tc = bookTc(a), n = nameOf(a);
   const fs = Math.min(12 / s0, 34), ic = Math.min(22 / s0, 60);
@@ -785,9 +787,10 @@ function bookHtml(a, D, s0) {
 function T(x, y, z, s, ry, rx) { return `translate3d(${x}px,${y}px,${z}px) scale(${s}) rotateX(${rx || 0}deg) rotateY(${ry}deg)`; }
 function fxWait(anim, ms) {   // 動きが進まない環境でも止まらないよう、時間で打ち切る
   fxAnims.push(anim);
+  if (fxSkipped) { try { anim.finish(); } catch (e) {} }   // 一度押したら、残りの段も飛ばす
   return Promise.race([anim.finished.catch(() => {}), new Promise(r => setTimeout(r, ms + 400))]);
 }
-function skipBookFx() { fxAnims.forEach(x => { try { x.finish(); } catch (e) {} }); }
+function skipBookFx() { fxSkipped = true; fxAnims.forEach(x => { try { x.finish(); } catch (e) {} }); }
 function fxGeometry(r) {
   const s0 = r.height / BK_H;
   const D = Math.max(10, r.width / s0);
@@ -803,7 +806,7 @@ function fxStart(a, r) {
   const fx = document.getElementById('bookFx');
   fx.innerHTML = '<div class="fx-desk"></div>' + bookHtml(a, g.D, g.s0);
   fx.classList.add('show');
-  fxAnims = [];
+  fxAnims = []; fxSkipped = false;
   if (DIAG) {   // 観測用: 動きの間のコマ数を数える
     fxDiag = { t0: performance.now(), frames: 0, running: true };
     const tick = () => { if (!fxDiag || !fxDiag.running) return; fxDiag.frames++; requestAnimationFrame(tick); };
@@ -832,8 +835,8 @@ async function bookOpen(a, el) {
     { transform: g.lift, offset: 0.16 },      // 指を掛けて上側を手前に傾ける
     { transform: g.pulled, offset: 0.72 },    // 抜き出しながら表紙の向きへ回す
     { transform: g.placed, offset: 1 },       // 机に置く
-  ], opt(580)), 580);
-  await fxWait(lid.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-165deg)' }], opt(260, 'ease-in-out')), 260);
+  ], opt(MS_PULL)), MS_PULL);
+  await fxWait(lid.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-165deg)' }], opt(MS_OPEN, 'ease-in-out')), MS_OPEN);
 }
 async function bookClose(a) {
   const el = document.querySelector(`#list .app[data-id="${CSS.escape(a.id)}"]`);
@@ -844,14 +847,14 @@ async function bookClose(a) {
   if (el) el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   bk.style.transform = g.placed; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
-  await fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(220, 'ease-in-out')), 220);
+  await fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'ease-in-out')), MS_CLOSE_LID);
   fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], opt(380)), 380);
   if (visible) {
     await fxWait(bk.animate([
       { transform: g.placed }, { transform: g.pulled, offset: 0.3 }, { transform: g.lift, offset: 0.82 }, { transform: g.start },
-    ], opt(420)), 420);
+    ], opt(MS_CLOSE_BACK)), MS_CLOSE_BACK);
   } else {
-    await fxWait(bk.animate([{ transform: g.placed, opacity: 1 }, { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], opt(300)), 300);
+    await fxWait(bk.animate([{ transform: g.placed, opacity: 1 }, { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], opt(MS_CLOSE_BACK)), MS_CLOSE_BACK);
   }
   if (el) el.style.visibility = '';
 }
