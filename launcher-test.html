@@ -110,6 +110,12 @@
     <button onclick="refreshChildDiag()">再読込</button>
     <button onclick="logLayout('手動')">表示を記録</button>
   </div>
+  <div style="margin-top:10px; font-size:.8rem; color:var(--text2)">帯の色の実験（押したあと、帯の色を答えてください）</div>
+  <div class="row" style="margin-top:6px">
+    <button onclick="barExp('背景をアプリの色に')">背景をアプリの色に</button>
+    <button onclick="barExp('theme-colorをアプリの色に')">theme-colorをアプリの色に</button>
+    <button onclick="barExp('元に戻す')">元に戻す</button>
+  </div>
   <div id="childTestResult" style="margin-top:8px; font-size:.8rem"></div>
 </div>
 
@@ -249,8 +255,8 @@ function openFrame(app) {
     detectFit();
     const d = refreshChildDiag(); addLog('イ: 開いた', Object.assign({ app: app.name }, d));
     logLayout('読込直後');
-    setTimeout(() => logLayout('1秒後'), 1000);
-    setTimeout(() => logLayout('3秒後'), 3000);
+    layoutTimers.push(setTimeout(() => logLayout('1秒後'), 1000));
+    layoutTimers.push(setTimeout(() => logLayout('3秒後'), 3000));
   };
   frame.src = app.url;
   document.getElementById('frameWrap').classList.add('show');
@@ -274,7 +280,43 @@ function detectFit() {
   const c = fitCache(); c[currentApp.url] = fit; localStorage.setItem(FIT_KEY, JSON.stringify(c));
   applyFit(fit);
 }
+// 帯（ステータスバー）の色の観測と実験
+let layoutTimers = [];
+function bgAt(doc, y) {
+  let el = doc.elementFromPoint(20, y);
+  while (el) {
+    const c = doc.defaultView.getComputedStyle(el).backgroundColor;
+    if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;
+    el = el.parentElement;
+  }
+  return 'なし';
+}
+function bgOf(el) { return el ? getComputedStyle(el).backgroundColor : 'なし'; }
+function childTopColor() { try { return bgAt(frame.contentDocument, 5); } catch (e) { return null; } }
+function barExp(name) {
+  const c = childTopColor();
+  let meta = document.querySelector('meta[name="theme-color"]');
+  document.documentElement.style.background = '';
+  document.body.style.background = '';
+  document.getElementById('frameWrap').style.background = '';
+  if (meta) meta.remove();
+  if (name === '背景をアプリの色に' && c) {
+    document.documentElement.style.background = c; document.body.style.background = c;
+    document.getElementById('frameWrap').style.background = c;
+  } else if (name === 'theme-colorをアプリの色に' && c) {
+    meta = document.createElement('meta'); meta.name = 'theme-color'; meta.content = c;
+    document.head.appendChild(meta);
+  }
+  window._barExp = { 実験: name, 色: c };
+  document.getElementById('childTestResult').innerHTML = `「${name}」を実行しました（${c}）。いま帯は何色ですか: `
+    + ['黒', 'アプリと同じ色', '白', 'その他'].map(a => `<button onclick="answerBar2('${a}')">${a}</button>`).join(' ');
+}
+function answerBar2(ans) {
+  addLog('イ: 帯の実験', Object.assign({ app: currentApp && currentApp.name }, window._barExp, { 帯: ans }));
+  document.getElementById('childTestResult').textContent = '記録しました';
+}
 function closeFrame() {
+  layoutTimers.forEach(clearTimeout); layoutTimers = [];
   frame.onload = null; frame.src = 'about:blank';
   document.getElementById('frameWrap').classList.remove('show');
   document.getElementById('fbtns').style.display = 'none';
@@ -310,7 +352,11 @@ function layoutOf() {
     '枠(iframe) 上/高さ': r(frame),
     'アプリの status-bar-style': statusStyleOf(),
     '上の扱い': document.getElementById('frameWrap').classList.contains('inset') ? 'ステータスバーの下から' : '画面の一番上から',
+    'ダークモード': String(matchMedia('(prefers-color-scheme: dark)').matches),
+    'ランチャー背景 html/body/枠の下地': bgOf(document.documentElement) + ' / ' + bgOf(document.body) + ' / ' + bgOf(document.getElementById('frameWrap')),
+    'ランチャー theme-color': (document.querySelector('meta[name="theme-color"]') || {}).content || 'なし',
   };
+  try { o['中 上端(y=5)の背景色'] = bgAt(frame.contentDocument, 5); } catch (e) {}
   try {
     const cw = frame.contentWindow, doc = cw.document, de = doc.documentElement, se = doc.scrollingElement || de;
     Object.assign(o, {
