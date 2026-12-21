@@ -157,6 +157,115 @@
   #diag.show { display: block; }
   #diag td { border-bottom: 1px solid var(--line); padding: 3px; vertical-align: top; word-break: break-all; }
   #diag td:first-child { color: var(--text2); white-space: nowrap; }
+
+  /* ===== 本棚の表示 ===== */
+  :root {
+    --wood-hi: #e2c6a2; --wood: #c9a079; --wood-lo: #a57d5a;   /* 棚板（明るい木）。色を変えるときはここ */
+    --back: #ebe3d5;                                            /* 棚の奥の板 */
+  }
+  .shelf {
+    --lh: 150px;   /* 1段の高さ（本が立つ部分） */
+    position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 3px; row-gap: 14px;
+    padding: 10px 10px 14px; margin: 0 -4px 6px;
+    border-left: 7px solid var(--wood); border-right: 7px solid var(--wood); border-radius: 3px;
+    background-color: var(--back);
+    background-image: repeating-linear-gradient(to bottom,
+      rgba(0,0,0,.16) 0, rgba(0,0,0,0) 9px, rgba(0,0,0,0) var(--lh),
+      var(--wood-hi) var(--lh), var(--wood-hi) calc(var(--lh) + 2px),
+      var(--wood) calc(var(--lh) + 2px), var(--wood) calc(var(--lh) + 11px),
+      var(--wood-lo) calc(var(--lh) + 11px), var(--wood-lo) calc(var(--lh) + 14px));
+    background-position: 0 10px;
+    box-shadow: inset 0 10px 14px -10px rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.12);
+  }
+  .shelf.covers { --lh: 112px; column-gap: 12px; padding-left: 14px; }
+  .shelf.covers > .cover { margin-top: 14px; }   /* 1段の高さを --lh にそろえる */
+  .ghost.spine { margin-top: 0 !important; }
+  .shelf-empty { width: 100%; height: var(--lh); display: flex; align-items: center; justify-content: center;
+                 color: var(--text2); font-size: .8rem; }
+  .spine {
+    --c: #8a9; --tc: #fff;
+    position: relative; flex: none; border-radius: 3px 3px 2px 2px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; overflow: visible;
+    background: linear-gradient(90deg, rgba(0,0,0,.3) 0, rgba(255,255,255,.2) 16%, rgba(255,255,255,0) 45%,
+                rgba(0,0,0,.06) 75%, rgba(0,0,0,.32) 100%), var(--c);
+    box-shadow: 1px 0 0 rgba(0,0,0,.18), 2px 0 3px rgba(0,0,0,.12);
+    color: var(--tc);
+  }
+  .spine::before, .spine::after { content: ''; position: absolute; left: 3px; right: 3px; height: 2px;
+                                  background: rgba(255,255,255,.35); border-radius: 1px; }
+  .spine::before { top: 5px; } .spine::after { bottom: 7px; }
+  .sp-ic { width: 22px; height: 22px; border-radius: 5px; margin-top: 12px; object-fit: cover; flex: none;
+           box-shadow: 0 0 0 1px rgba(255,255,255,.4); pointer-events: none; }
+  .sp-nm { flex: 1 1 0; min-height: 0; margin-bottom: 14px; writing-mode: vertical-rl; font-size: 12px; font-weight: 600; line-height: 1.1; margin-top: 7px;
+           overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+           letter-spacing: .04em; text-shadow: 0 1px 1px rgba(0,0,0,.15); }
+  .sp-nm.noicon { margin-top: 16px; }
+  .ribbon { position: absolute; top: -2px; right: 4px; width: 5px; height: 20px; background: #c43d2f;
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+  .cover {
+    --c: #8a9; --tc: #fff;
+    position: relative; flex: none; width: 74px; height: 98px; border-radius: 2px 5px 5px 2px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; padding: 10px 5px 0; gap: 6px;
+    background: linear-gradient(90deg, rgba(0,0,0,.28) 0, rgba(0,0,0,0) 9%, rgba(255,255,255,.12) 12%, rgba(255,255,255,0) 40%), var(--c);
+    box-shadow: 0 6px 8px -4px rgba(0,0,0,.35), inset -1px 0 0 rgba(255,255,255,.25);
+    transform: perspective(500px) rotateX(5deg); transform-origin: bottom; color: var(--tc);
+  }
+  .cover .cv-ic { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; pointer-events: none;
+                  box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .cover .cv-ic.letter { display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
+                         background: rgba(255,255,255,.18); }
+  .cover .cv-nm { font-size: 9px; line-height: 1.2; text-align: center; font-weight: 600; word-break: break-all;
+                  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .plate { display: flex; align-items: center; gap: 8px; margin: 18px 2px 8px; padding: 8px 12px; cursor: pointer;
+           background: linear-gradient(#fbf6ec, #efe5d3); border: 1px solid #d8c7aa; border-radius: 6px;
+           box-shadow: 0 1px 2px rgba(0,0,0,.12); font-size: .85rem; font-weight: 600; }
+  .plate small { flex: 1; font-weight: 400; color: var(--text2); font-size: .72rem; white-space: nowrap;
+                 overflow: hidden; text-overflow: ellipsis; }
+  .plate.add { justify-content: center; color: var(--text2); font-weight: 400; background: transparent;
+               border-style: dashed; box-shadow: none; }
+  .shelf-title { margin: 16px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
+  .desk { margin: 10px -4px; padding: 18px 10px 22px; border-radius: 6px;
+          background: linear-gradient(#b88f69, #a37b57); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 3px 6px rgba(0,0,0,.2);
+          display: flex; flex-direction: column; align-items: center; }
+  .flat { --c: #8a9; --tc: #fff; position: relative; height: 34px; border-radius: 2px; cursor: pointer;
+          display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--tc); font-size: .8rem; font-weight: 600;
+          background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,0) 40%, rgba(0,0,0,.18)), var(--c);
+          box-shadow: 0 2px 2px rgba(0,0,0,.25); }
+  .flat + .flat { margin-top: 1px; }
+  .flat img { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; pointer-events: none; }
+  .flat span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 本棚での編集モード：揺らさず、少し引き出した状態にする */
+  .editing .spine, .editing .cover, .editing .flat { animation: none; }
+  .editing .spine { transform: translateY(-8px); box-shadow: 0 10px 10px -6px rgba(0,0,0,.45); }
+  .spine .bd.fav { top: 4px; left: 50%; margin-left: -12px; }
+  .spine .bd.hide { top: 34px; left: 50%; right: auto; margin-left: -12px; }
+  .spine .bd.ren { top: auto; bottom: 12px; left: 50%; right: auto; margin-left: -12px; }
+  .spine.dragging, .cover.dragging { opacity: .35; }
+
+  /* ===== 本を取り出す動き ===== */
+  #bookFx { position: fixed; inset: 0; z-index: 1500; display: none; perspective: 1100px; overflow: hidden; }
+  #bookFx.show { display: block; }
+  .fx-desk { position: absolute; inset: 0; opacity: 0;
+             background: linear-gradient(to top, rgba(120,88,58,.6), rgba(120,88,58,.25) 45%, rgba(246,244,239,.55)); }
+  .bk { position: absolute; left: 0; top: 0; transform-style: preserve-3d; transform-origin: 0 0 0; }
+  .bk > div, .bk-lid > div { position: absolute; left: 0; top: 0; width: 100%; height: 100%; backface-visibility: hidden;
+                             -webkit-backface-visibility: hidden; }
+  .bk > .bk-lid { transform-style: preserve-3d; transform-origin: 0 50% 0; backface-visibility: visible; -webkit-backface-visibility: visible; }
+  .bk-page { background: linear-gradient(90deg, #e9e1d2, #fbf8f2 12%); border-radius: 0 4px 4px 0; }
+  .bk-edge { background: repeating-linear-gradient(90deg, #f6f1e6 0 2px, #e2d9c8 2px 3px); transform-origin: 0 50%; }
+  .bk-back { border-radius: 2px 6px 6px 2px; }
+  .bk-spine { transform-origin: 100% 50%; display: flex; flex-direction: column; align-items: center;
+              border-radius: 3px; }
+  .bk-cover { border-radius: 2px 7px 7px 2px; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 18px; padding: 20px;
+              box-shadow: inset 10px 0 12px -8px rgba(0,0,0,.4), inset -2px 0 0 rgba(255,255,255,.25); }
+  .bk-cover img, .bk-cover .letter { width: 52%; aspect-ratio: 1; border-radius: 18%; object-fit: cover;
+              box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+  .bk-cover .letter { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700;
+              background: rgba(255,255,255,.18); }
+  .bk-cover .t { font-size: 20px; font-weight: 700; text-align: center; line-height: 1.3; word-break: break-all;
+              display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .bk-inside { transform: rotateY(180deg); background: #f1eadc; border-radius: 7px 2px 2px 7px; }
 </style>
 </head>
 <body>
@@ -183,6 +292,7 @@
     <div class="col">
       <button onclick="closeSheet('menuBg'); setEditing(true)">並べ替え・整理する</button>
       <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
+      <button id="viewBtn" onclick="toggleView()"></button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
@@ -223,6 +333,7 @@
 
 <!-- アプリ表示 -->
 <div id="frameWrap"></div>
+<div id="bookFx" onclick="skipBookFx()"></div>
 <div id="fbtns" class="tl">
   <button onclick="closeApp()" title="ランチャーに戻る">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
@@ -274,7 +385,7 @@ function loadCache() {
 function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
-                            folders: [], folderOf: {}, memos: {} }, loadState());
+                            folders: [], folderOf: {}, memos: {}, view: 'shelf' }, loadState());
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
 let openFolderId = null;   // 開いているフォルダー
@@ -435,6 +546,7 @@ function currentTab() {
 function setTab(k) { state.tab = k; openFolderId = null; saveState(); render(); }
 
 function render() {
+  if (state.view !== 'grid') return renderShelf();
   normalizeOrder();
   document.body.classList.toggle('editing', editing);
   const tab = currentTab();
@@ -479,6 +591,226 @@ function render() {
   bindGrids();
   setStatus(refreshing ? document.getElementById('status').textContent : '');
 }
+// ===== 本棚の表示 =====
+function hashOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function bookColor(a) { return a.spine || colorOf(a.id); }
+function bookTc(a) { return a.spineTc || '#fff'; }
+function spine(a) {
+  const h = hashOf(a.id), n = nameOf(a);
+  const H = 126 + h % 24, W = 30 + (h >>> 7) % 12;   // 本ごとに高さと厚みを少し変える
+  const isNew = a.firstSeen && Date.now() - a.firstSeen < NEW_MS;
+  const fav = state.favs.includes(a.id);
+  return `<div class="app spine" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)};width:${W}px;height:${H}px;margin-top:${150 - H}px">
+    ${a.icon ? `<img class="sp-ic" src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.nextElementSibling.classList.add('noicon');this.remove()">` : ''}
+    <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>
+    ${isNew ? '<span class="ribbon"></span>' : ''}
+    <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
+    <button class="bd hide" data-act="hide">✕</button>
+    <button class="bd ren" data-act="ren">✎</button>
+  </div>`;
+}
+function cover(a) {
+  const n = nameOf(a);
+  const ic = a.icon ? `<img class="cv-ic" src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.outerHTML='<div class=&quot;cv-ic letter&quot;>${esc([...n][0] || '?')}</div>'">`
+                    : `<div class="cv-ic letter">${esc([...n][0] || '?')}</div>`;
+  return `<div class="app cover" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)}">${ic}
+    <div class="cv-nm">${esc(n)}</div>
+    <button class="bd fav" data-act="fav">★</button>
+    <button class="bd hide" data-act="hide">✕</button>
+    <button class="bd ren" data-act="ren">✎</button></div>`;
+}
+function flat(a) {
+  const h = hashOf(a.id);
+  return `<div class="app flat" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)};width:${68 + h % 26}%;margin-left:${(h >>> 5) % 14 - 7}%">
+    ${a.icon ? `<img src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.remove()">` : ''}<span>${esc(nameOf(a))}</span></div>`;
+}
+function shelf(apps, sortKey, emptyMsg) {
+  if (!apps.length) return emptyMsg ? `<div class="shelf"><div class="shelf-empty">${esc(emptyMsg)}</div></div>` : '';
+  return `<div class="shelf" data-sort="${sortKey || ''}">${apps.map(spine).join('')}</div>`;
+}
+function coverShelf(apps, sortKey) {
+  return `<div class="shelf covers" data-sort="${sortKey || ''}">${apps.map(cover).join('')}</div>`;
+}
+function renderShelf() {
+  normalizeOrder();
+  document.body.classList.toggle('editing', editing);
+  const tab = currentTab();
+  document.getElementById('tabs').innerHTML = tabsList().map(t =>
+    `<button class="tab${t.key === tab ? ' on' : ''}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
+  const list = document.getElementById('list');
+  const q = document.getElementById('q').value.trim();
+  const apps = visibleApps();
+  if (!Object.keys(cache.apps).length) {
+    list.innerHTML = `<div class="empty">${refreshing ? '一覧を集めています…' : '一覧がまだありません。↻ で更新してください'}</div>`;
+    return;
+  }
+  const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id]);
+  if (q) {
+    const nq = norm(q);
+    const hits = byOrder(apps.filter(a => {
+      const f = folderById(state.folderOf[a.id]);
+      return norm([nameOf(a), state.memos[a.id], a.path, a.repo, f && f.name].join(' ')).includes(nq);
+    }));
+    list.innerHTML = hits.length ? shelf(hits, null) : '<div class="empty">見つかりません</div>';
+  } else if (openFolderId && folderById(openFolderId)) {
+    const f = folderById(openFolderId);
+    list.innerHTML = `<div class="fhead"><button onclick="closeFolderView()">‹ 戻る</button><h1>📁 ${esc(f.name)}</h1><button onclick="editFolder()">✎</button></div>
+      <div class="fmemo">${f.memo ? esc(f.memo) : '用途メモはまだありません（✎ で書けます）'}</div>
+      <div class="frow"><button onclick="openPicker('${f.id}')">＋ アプリを選んで追加・外す</button><button onclick="deleteFolder()">フォルダーを削除</button></div>` +
+      shelf(appsInFolder(f.id), 'order', 'まだアプリが入っていません');
+  } else if (tab === 'fav') {
+    list.innerHTML = favs.length ? coverShelf(favs, 'fav')
+      : '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
+  } else if (tab === 'recent') {
+    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id]);
+    list.innerHTML = rec.length ? `<div class="desk">${rec.map(flat).join('')}</div>` : '<div class="empty">まだありません</div>';
+  } else if (tab === 'all') {
+    const loose = apps.filter(a => !folderById(state.folderOf[a.id]));
+    list.innerHTML =
+      (favs.length ? `<div class="shelf-title">★ よく使う</div>` + coverShelf(favs, 'fav') : '') +
+      state.folders.map(f => `<div class="plate" onclick="openFolderView('${f.id}')">📁 ${esc(f.name)}<small>${esc(f.memo || '')}</small>›</div>` +
+        shelf(appsInFolder(f.id), 'order', 'まだアプリが入っていません')).join('') +
+      `<div class="plate add" onclick="createFolder()">＋ フォルダー（棚）を作る</div>` +
+      cache.repos.map(r => {
+        const list = byOrder(loose.filter(a => a.repo === r));
+        return list.length ? `<div class="shelf-title">${esc(r)}</div>` + shelf(list, 'order') : '';
+      }).join('');
+  } else {
+    const r = tab.slice(5);
+    list.innerHTML = shelf(byOrder(apps.filter(a => a.repo === r)), 'order', '表示するアプリがありません');
+  }
+  bindGrids();
+  setStatus(refreshing ? document.getElementById('status').textContent : '');
+}
+// アイコンの平均色から背表紙の色を作る（1回だけ計算して覚える）
+let colorSaveTimer = null;
+function spineColor(img) {
+  const el = img.closest('.app'); if (!el) return;
+  const a = cache.apps[el.dataset.id]; if (!a || a.spine) return;
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 12;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 12, 12);
+    const d = g.getImageData(0, 0, 12, 12).data;
+    let r = 0, gg = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+    if (!n) return;
+    let [h, s, l] = rgbToHsl(r / n, gg / n, b / n);
+    s = Math.min(s, 0.55); l = Math.min(Math.max(l, 0.3), 0.66);   // 布表紙らしく、くすませて明るさをそろえる
+    a.spine = `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+    a.spineTc = l > 0.58 ? '#2b2b2b' : '#fff';
+  } catch (e) { return; }
+  document.querySelectorAll(`.app[data-id="${CSS.escape(a.id)}"]`).forEach(x => { x.style.setProperty('--c', a.spine); x.style.setProperty('--tc', a.spineTc); });
+  clearTimeout(colorSaveTimer); colorSaveTimer = setTimeout(saveCache, 800);
+}
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function toggleView() {
+  state.view = state.view === 'grid' ? 'shelf' : 'grid';
+  saveState(); closeSheet('menuBg'); render();
+}
+
+// ===== 本を棚から取り出して机に置き、表紙を開く動き =====
+// 端末の「視差効果を減らす」設定は見ずに、常に動かす。
+const BK_W = 210, BK_H = 300;   // 動かす本の基本の大きさ（拡大縮小して使う）
+let fxAnims = [], fxDiag = null;
+function bookHtml(a, D, s0) {
+  const c = bookColor(a), tc = bookTc(a), n = nameOf(a);
+  const fs = Math.min(12 / s0, 34), ic = Math.min(22 / s0, 60);
+  const iconBig = a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<div class="letter">${esc([...n][0] || '?')}</div>`;
+  return `<div class="bk" style="width:${BK_W}px;height:${BK_H}px">
+    <div class="bk-back" style="background:${c};transform:translateZ(${-D}px) rotateY(180deg)"></div>
+    <div class="bk-edge" style="left:${BK_W - 3}px;width:${D}px;top:4px;height:${BK_H - 8}px;transform:rotateY(90deg)"></div>
+    <div class="bk-page" style="transform:translateZ(-1px)"></div>
+    <div class="bk-spine" style="left:${-D}px;width:${D}px;background:linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.2) 16%, rgba(255,255,255,0) 45%, rgba(0,0,0,.32)), ${c};color:${tc};transform:rotateY(-90deg)">
+      ${a.icon ? `<img src="${esc(a.icon)}" alt="" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
+      <div style="writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;margin-top:${7 / s0}px;max-height:${BK_H - 60 / s0}px;overflow:hidden;white-space:nowrap">${esc(n)}</div>
+    </div>
+    <div class="bk-lid">
+      <div class="bk-cover" style="background:linear-gradient(90deg, rgba(0,0,0,.25), rgba(0,0,0,0) 8%), ${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
+      <div class="bk-inside"></div>
+    </div>
+  </div>`;
+}
+function T(x, y, z, s, ry, rx) { return `translate3d(${x}px,${y}px,${z}px) scale(${s}) rotateX(${rx || 0}deg) rotateY(${ry}deg)`; }
+function fxWait(anim, ms) {   // 動きが進まない環境でも止まらないよう、時間で打ち切る
+  fxAnims.push(anim);
+  return Promise.race([anim.finished.catch(() => {}), new Promise(r => setTimeout(r, ms + 400))]);
+}
+function skipBookFx() { fxAnims.forEach(x => { try { x.finish(); } catch (e) {} }); }
+function fxGeometry(r) {
+  const s0 = r.height / BK_H;
+  const D = Math.max(10, r.width / s0);
+  const s1 = Math.min(innerWidth * 0.62, 250) / BK_W;
+  const cx = innerWidth / 2 - BK_W * s1 / 2, cy = innerHeight * 0.44 - BK_H * s1 / 2;
+  return { s0, D, s1, cx, cy, start: T(r.right, r.top, 0, s0, 90),
+           lift: T(r.right, r.top - 10, 36, s0, 90, -6),
+           pulled: T(cx, cy - 40, 150, s1 * 0.88, 0, 0),
+           placed: T(cx, cy, 0, s1, 0, 14) };
+}
+function fxStart(a, r) {
+  const g = fxGeometry(r);
+  const fx = document.getElementById('bookFx');
+  fx.innerHTML = '<div class="fx-desk"></div>' + bookHtml(a, g.D, g.s0);
+  fx.classList.add('show');
+  fxAnims = [];
+  if (DIAG) {   // 観測用: 動きの間のコマ数を数える
+    fxDiag = { t0: performance.now(), frames: 0, running: true };
+    const tick = () => { if (!fxDiag || !fxDiag.running) return; fxDiag.frames++; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  return { g, fx, bk: fx.querySelector('.bk'), lid: fx.querySelector('.bk-lid'), desk: fx.querySelector('.fx-desk') };
+}
+function fxEnd(kind) {
+  const fx = document.getElementById('bookFx');
+  fx.classList.remove('show'); fx.innerHTML = ''; fxAnims = [];
+  if (fxDiag) {
+    const ms = performance.now() - fxDiag.t0; fxDiag.running = false;
+    window.lastFx = `${kind}: ${Math.round(fxDiag.frames * 1000 / ms)}fps / ${Math.round(ms)}ms`;
+    setStatus('本の動き ' + window.lastFx);
+    fxDiag = null;
+  }
+}
+async function bookOpen(a, el) {
+  const r = el.getBoundingClientRect();
+  const { g, bk, lid, desk } = fxStart(a, r);
+  el.style.visibility = 'hidden';
+  const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  fxWait(desk.animate([{ opacity: 0 }, { opacity: 1 }], opt(420, 'ease-out')), 420);
+  await fxWait(bk.animate([
+    { transform: g.start, offset: 0 },
+    { transform: g.lift, offset: 0.16 },      // 指を掛けて上側を手前に傾ける
+    { transform: g.pulled, offset: 0.72 },    // 抜き出しながら表紙の向きへ回す
+    { transform: g.placed, offset: 1 },       // 机に置く
+  ], opt(580)), 580);
+  await fxWait(lid.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-165deg)' }], opt(260, 'ease-in-out')), 260);
+}
+async function bookClose(a) {
+  const el = document.querySelector(`#list .app[data-id="${CSS.escape(a.id)}"]`);
+  const r = el ? el.getBoundingClientRect() : null;
+  const visible = r && r.width && r.bottom > 0 && r.top < innerHeight;
+  const rr = visible ? r : { right: innerWidth / 2 + 18, top: innerHeight * 0.4, width: 36, height: 140 };
+  const { g, bk, lid, desk } = fxStart(a, rr);
+  if (el) el.style.visibility = 'hidden';
+  const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+  bk.style.transform = g.placed; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
+  await fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(220, 'ease-in-out')), 220);
+  fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], opt(380)), 380);
+  if (visible) {
+    await fxWait(bk.animate([
+      { transform: g.placed }, { transform: g.pulled, offset: 0.3 }, { transform: g.lift, offset: 0.82 }, { transform: g.start },
+    ], opt(420)), 420);
+  } else {
+    await fxWait(bk.animate([{ transform: g.placed, opacity: 1 }, { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], opt(300)), 300);
+  }
+  if (el) el.style.visibility = '';
+}
+
 function section(title, apps, sortKey) {
   if (!apps.length) return '';
   return (title ? `<h2>${esc(title)}</h2>` : '') +
@@ -582,7 +914,7 @@ function onUp() {
   if (p.moved || p.long) return;
   if (p.id === 'addfolder') createFolder();
   else if (p.id.startsWith('folder:')) openFolderView(p.id.slice(7));
-  else if (!editing) openApp(p.id);
+  else if (!editing) openApp(p.id, p.el);
 }
 function onCancel() {
   const p = press; endPress();
@@ -735,6 +1067,7 @@ function openMetaLog() {
 }
 function openMenu() {
   document.getElementById('metaLogBtn').style.display = DIAG ? '' : 'none';
+  document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id]).length + ')';
   document.getElementById('menuInfo').textContent = 'アプリ ' + Object.keys(cache.apps).length + ' 件 ・ ver ' + APP_VERSION;
   document.getElementById('menuBg').classList.add('show');
@@ -754,7 +1087,7 @@ function unhide(id) { delete state.hidden[id]; saveState(); render(); openHidden
 
 // ===== アプリを開く（ランチャーの中に全画面で表示） =====
 let current = null;
-function openApp(id) {
+function openApp(id, fromEl) {
   const a = cache.apps[id];
   if (!a) return;
   current = a;
@@ -769,11 +1102,23 @@ function openApp(id) {
   f.src = a.url;
   wrap.appendChild(f);
   wrap.classList.add('show');
-  const b = document.getElementById('fbtns');
-  b.className = (state.pos || 'tl') + ' show';
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
+  const showButtons = () => { document.getElementById('fbtns').className = (state.pos || 'tl') + ' show'; };
+  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) {
+    // 本を取り出して表紙を開く間に、裏でアプリを読み込んでおく
+    wrap.style.transition = 'none'; wrap.style.opacity = '0';
+    bookOpen(a, fromEl).then(() => {
+      wrap.style.transition = 'opacity .2s'; wrap.style.opacity = '1';
+      showButtons();
+      setTimeout(() => { fxEnd('開く'); fromEl.style.visibility = ''; }, 200);
+    });
+  } else {
+    wrap.style.transition = 'none'; wrap.style.opacity = '1';
+    showButtons();
+  }
 }
 function closeApp() {
+  const a = current;
   const wrap = document.getElementById('frameWrap');
   wrap.innerHTML = '';   // iframe を消してカメラ等も止める
   wrap.classList.remove('show');
@@ -781,6 +1126,7 @@ function closeApp() {
   document.getElementById('diag').classList.remove('show');
   current = null;
   render();
+  if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す
 }
 const CORNERS = ['tl', 'tr', 'br', 'bl'];
 function moveBtns() {
@@ -801,6 +1147,8 @@ function diagRows() {
     'ランチャー standalone': String(navigator.standalone),
     'ダークモード': String(matchMedia('(prefers-color-scheme: dark)').matches),
     'ランチャー 高さ': innerHeight,
+    '視差効果を減らす(端末設定)': String(matchMedia('(prefers-reduced-motion: reduce)').matches) + '（ランチャーは無視して動かす）',
+    '直前の本の動き': window.lastFx || 'まだなし',
     '枠 上/高さ': f ? Math.round(f.getBoundingClientRect().top) + '/' + Math.round(f.getBoundingClientRect().height) : 'なし',
   };
   try {
