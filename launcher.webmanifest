@@ -1,0 +1,11 @@
+{
+  "name": "ランチャー",
+  "short_name": "ランチャー",
+  "start_url": "launcher.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

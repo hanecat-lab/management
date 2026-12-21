@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<!-- ============================================================
+  ランチャー（launcher.html）
+  GitHub Pages 上の単体HTMLアプリを自動で集め、ホーム画面のように並べて開く。
+  - 一覧: hanecat-lab の Pages 有効リポジトリから .html を GitHub API で集める
+  - 開き方: ランチャーの中に全画面で重ねて表示（iframe）。🏠で戻る、⇄でボタン位置を変える
+  - ステータスバーは default。帯の色は起動時の背景色（--bg）で決まり、後から変えられない
+  - ?diag=1 を付けると ℹ︎（表示状態の確認）が出る
+  ルール:
+    - 実データ(エクスポートJSON/CSV)はリポジトリにコミットしない
+      （バックアップは非公開リポジトリ care-data-backup へ）
+============================================================ -->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="launcher.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>ランチャー</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --card: #ffffff;
+    --text: #2b2b2b;
+    --text2: #7a7a7a;
+    --line: #e4e0d6;
+    --accent: #2f6f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    color: var(--text); min-height: 100vh; font-size: 14px;
+    padding: 0 12px calc(24px + env(safe-area-inset-bottom));
+    padding-top: env(safe-area-inset-top);
+  }
+  button {
+    background: var(--card); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; font-size: .85rem; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* 上部 */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 10px 0 6px; }
+  .bar { display: flex; gap: 6px; align-items: center; }
+  .bar input {
+    flex: 1; min-width: 0; font-size: 16px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text);
+  }
+  .bar button { padding: 8px 10px; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; border-radius: 999px; padding: 6px 12px; font-size: .8rem; }
+  .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .status { font-size: .72rem; color: var(--text2); min-height: 1em; padding-top: 4px; }
+  .editbar { display: none; align-items: center; justify-content: space-between; gap: 8px;
+             background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: .8rem; }
+  .editing .editbar { display: flex; }
+
+  /* 一覧 */
+  h2 { font-size: .8rem; color: var(--text2); margin: 16px 2px 8px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 6px; }
+  .empty { color: var(--text2); font-size: .85rem; padding: 24px 4px; text-align: center; }
+  .app {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer;
+  }
+  .ic {
+    width: 60px; height: 60px; border-radius: 14px; overflow: hidden; background: var(--card);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 700; color: #fff;
+  }
+  .ic img { width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; pointer-events: none; }
+  .nm {
+    font-size: 11px; line-height: 1.25; text-align: center; max-width: 80px; word-break: break-all;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .new { position: absolute; top: -3px; right: 6px; background: #e8590c; color: #fff; font-size: 9px;
+         font-weight: 700; border-radius: 6px; padding: 1px 4px; }
+  .favmark { position: absolute; top: 44px; left: 8px; font-size: 11px; }
+  .bd { display: none; position: absolute; width: 24px; height: 24px; border-radius: 50%; padding: 0;
+        font-size: 12px; line-height: 22px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .editing .bd { display: block; }
+  .bd.fav { top: -6px; left: 0; }
+  .bd.hide { top: -6px; right: 0; }
+  .bd.ren { top: 44px; right: 0; }
+  .editing .app { touch-action: none; animation: wig .28s ease-in-out infinite alternate; }
+  .editing .app:nth-child(2n) { animation-delay: .14s; }
+  @keyframes wig { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+  .app.dragging { opacity: .35; animation: none; }
+  .ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .9; transform: scale(1.08); }
+
+  /* シート（設定・非表示一覧） */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 100; display: none; }
+  .sheet-bg.show { display: block; }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 80vh; overflow: auto;
+    background: var(--bg); border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .sheet h3 { font-size: 1rem; margin-bottom: 12px; }
+  .sheet .col { display: flex; flex-direction: column; gap: 8px; }
+  .sheet .col button { text-align: left; padding: 12px; }
+  .hrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hrow .ic { width: 36px; height: 36px; border-radius: 9px; font-size: 16px; }
+  .hrow span { flex: 1; font-size: .85rem; word-break: break-all; }
+  .footer { text-align: center; font-size: .7rem; color: var(--text2); margin-top: 16px; }
+
+  /* アプリ表示（iframe） */
+  #frameWrap { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; }
+  #frameWrap.show { display: block; }
+  #frameWrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #fbtns { position: fixed; z-index: 1001; display: none; gap: 2px; }
+  #fbtns.show { display: flex; }
+  #fbtns button { width: 24px; height: 24px; padding: 0; font-size: 12px; line-height: 22px; border-radius: 6px;
+                  background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.3); }
+  #fbtns.tl { top: calc(env(safe-area-inset-top) + 6px); left: 6px; }
+  #fbtns.tr { top: calc(env(safe-area-inset-top) + 6px); right: 6px; }
+  #fbtns.br { bottom: calc(env(safe-area-inset-bottom) + 6px); right: 6px; }
+  #fbtns.bl { bottom: calc(env(safe-area-inset-bottom) + 6px); left: 6px; }
+  #diag { position: fixed; z-index: 1002; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 40px);
+          max-height: 70vh; overflow: auto; background: rgba(255,255,255,.97); border: 1px solid var(--accent);
+          border-radius: 8px; padding: 10px; display: none; font-size: .75rem; }
+  #diag.show { display: block; }
+  #diag td { border-bottom: 1px solid var(--line); padding: 3px; vertical-align: top; word-break: break-all; }
+  #diag td:first-child { color: var(--text2); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="bar">
+    <input type="search" id="q" placeholder="アプリを探す" oninput="render()">
+    <button onclick="refresh(true)" title="一覧を更新">↻</button>
+    <button onclick="openMenu()" title="設定">⚙︎</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="editbar"><span>ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前</span><button class="primary" onclick="setEditing(false)">完了</button></div>
+  <div class="status" id="status"></div>
+</div>
+
+<div id="list"></div>
+
+<div class="footer">ver <span id="app-ver"></span></div>
+
+<!-- 設定シート -->
+<div class="sheet-bg" id="menuBg" onclick="if(event.target===this)closeSheet('menuBg')">
+  <div class="sheet">
+    <h3>設定</h3>
+    <div class="col">
+      <button onclick="closeSheet('menuBg'); setEditing(true)">並べ替え・整理する</button>
+      <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
+      <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
+      <button onclick="exportData()">📤 設定のバックアップ</button>
+      <button onclick="document.getElementById('import-file').click()">📥 設定の復元</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      <button onclick="closeSheet('menuBg')">閉じる</button>
+    </div>
+    <div class="footer" id="menuInfo"></div>
+  </div>
+</div>
+
+<!-- 非表示一覧 -->
+<div class="sheet-bg" id="hiddenBg" onclick="if(event.target===this)closeSheet('hiddenBg')">
+  <div class="sheet">
+    <h3>非表示のアプリ</h3>
+    <div id="hiddenList"></div>
+    <div style="margin-top:12px"><button onclick="closeSheet('hiddenBg')">閉じる</button></div>
+  </div>
+</div>
+
+<!-- アプリ表示 -->
+<div id="frameWrap"></div>
+<div id="fbtns" class="tl">
+  <button onclick="closeApp()" title="ランチャーに戻る">🏠</button>
+  <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
+  <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
+</div>
+<div id="diag"><table id="diagTable"></table></div>
+
+<script>
+// ===== 基本設定 =====
+const APP_NAME = 'ランチャー';
+const APP_KEY  = 'launcher_v1';          // 並び順・名前・非表示など（バックアップ対象）
+const CACHE_KEY = 'launcher_cache_v1';   // 集めた一覧と名前・アイコン（バックアップ対象外）
+const VER_FILE = 'launcher-ver.txt';
+const OWNER = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : 'hanecat-lab';
+const EXCLUDE_NAMES = ['app-template.html'];   // 一覧に入れないファイル名（ランチャー自身も除外）
+const REFRESH_MS = 60 * 60 * 1000;             // 自動で集め直す間隔（GitHub API の回数制限対策）
+const NEW_MS = 7 * 24 * 60 * 60 * 1000;        // NEW を付ける期間
+const DIAG = new URLSearchParams(location.search).has('diag');
+
+// ===== AUTO UPDATE（kakeibo.html / hyoka.html と同パターン） =====
+// auto-version.yml が push 時に APP_VERSION と VER_FILE を自動で書き換える。
+// 手動でこの数字を変更しないこと。
+const APP_VERSION = 1;
+(function checkUpdate() {
+  fetch(VER_FILE + '?t=' + Date.now(), { cache: 'no-store' })
+    .then(function(r) { return r.ok ? r.text() : null; })
+    .then(function(t) {
+      var n = parseInt(t);
+      if (n && n > APP_VERSION && sessionStorage.getItem(APP_KEY + '_vreload') !== String(n)) {
+        sessionStorage.setItem(APP_KEY + '_vreload', String(n));
+        location.replace(location.pathname + '?v=' + n + (DIAG ? '&diag=1' : ''));
+      }
+    })
+    .catch(function() {});
+})();
+document.getElementById('app-ver').textContent = APP_VERSION;
+
+// ===== localStorage 保存・読込 =====
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(APP_KEY)) || {}; }
+  catch (e) { return {}; }
+}
+function saveState(s) { localStorage.setItem(APP_KEY, JSON.stringify(s || state)); }
+function loadCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
+  catch (e) { return {}; }
+}
+function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
+
+let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '' }, loadState());
+let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
+let editing = false;
+
+// ===== 一覧を集める =====
+async function gh(path) {
+  const res = await fetch('https://api.github.com' + path, { headers: { Accept: 'application/vnd.github+json' } });
+  if (res.status === 403 || res.status === 429) throw new Error('GitHub の問い合わせ上限に達しました。しばらくしてから更新してください');
+  if (!res.ok) throw new Error('GitHub から一覧を取得できません（' + res.status + '）');
+  return res.json();
+}
+function baseOf(repo) { return repo.toLowerCase() === (OWNER + '.github.io').toLowerCase() ? '/' : '/' + repo + '/'; }
+
+let refreshing = false;
+async function refresh(force) {
+  if (refreshing) return;
+  if (!force && Date.now() - cache.checkedAt < REFRESH_MS) return;
+  refreshing = true; setStatus('一覧を更新しています…');
+  try {
+    const repos = (await gh('/users/' + OWNER + '/repos?per_page=100&type=owner'))
+      .filter(r => r.has_pages && !r.archived)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const firstTime = Object.keys(cache.apps).length === 0;
+    const found = {};
+    for (const r of repos) {
+      const tree = await gh('/repos/' + OWNER + '/' + r.name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1');
+      for (const t of tree.tree || []) {
+        if (t.type !== 'blob' || !/\.html?$/i.test(t.path)) continue;
+        if (t.path.split('/').some(seg => seg.startsWith('.') || seg === 'node_modules')) continue;
+        const name = t.path.split('/').pop();
+        if (EXCLUDE_NAMES.includes(name)) continue;
+        const url = baseOf(r.name) + t.path.split('/').map(encodeURIComponent).join('/');
+        if (url === location.pathname) continue;
+        const id = r.name + '/' + t.path;
+        const old = cache.apps[id];
+        found[id] = {
+          id, repo: r.name, path: t.path, url, sha: t.sha,
+          title: old ? old.title : '',
+          icon: old ? old.icon : '',
+          metaSha: old ? old.metaSha : '',
+          firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
+        };
+      }
+    }
+    cache.apps = found;
+    cache.repos = repos.map(r => r.name).filter(n => Object.values(found).some(a => a.repo === n));
+    cache.checkedAt = Date.now();
+    saveCache(); render();
+    // 名前・アイコンの読み取り（ファイルが変わったものだけ）
+    const need = Object.values(found).filter(a => a.metaSha !== a.sha);
+    let done = 0;
+    await pool(need, 4, async a => {
+      await fetchMeta(a);
+      a.metaSha = a.sha; done++;
+      if (done % 8 === 0 || done === need.length) { saveCache(); render(); setStatus('名前とアイコンを読み取り中… ' + done + '/' + need.length); }
+    });
+    saveCache(); render();
+    setStatus('');
+  } catch (e) {
+    setStatus(e.message);
+  } finally {
+    refreshing = false;
+  }
+}
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { await fn(items[i++]); } }));
+}
+async function fetchMeta(a) {
+  // ファイルの先頭だけ読んで <title> と apple-touch-icon を探す（見つからなければ少し広げる）
+  for (const size of [16383, 131071]) {
+    let res;
+    try { res = await fetch(a.url, { headers: { Range: 'bytes=0-' + size }, cache: 'no-store' }); } catch (e) { return; }
+    if (!res.ok) return;
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const link = doc.querySelector('link[rel~="apple-touch-icon"]') || doc.querySelector('link[rel~="icon"]');
+    if (link && link.getAttribute('href')) {
+      const href = link.getAttribute('href');
+      if (/^data:/.test(href)) a.icon = href;
+      else { const u = new URL(href, location.origin + a.url); a.icon = u.origin === location.origin ? u.pathname + u.search : u.href; }
+    }
+    const t = doc.querySelector('title');
+    if (t && t.textContent.trim()) { a.title = t.textContent.trim(); return; }
+    if (res.status === 200) return;  // 全体を読んでも無い
+  }
+}
+
+// ===== 表示 =====
+function setStatus(msg) {
+  const last = cache.checkedAt ? '最終更新 ' + new Date(cache.checkedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  document.getElementById('status').textContent = msg || last;
+}
+function nameOf(a) { return state.names[a.id] || a.title || a.path.split('/').pop().replace(/\.html?$/i, ''); }
+function visibleApps() { return Object.values(cache.apps).filter(a => !state.hidden[a.id]); }
+function normalizeOrder() {
+  const ids = Object.keys(cache.apps);
+  const known = new Set(state.order);
+  ids.sort((x, y) => x.localeCompare(y)).forEach(id => { if (!known.has(id)) state.order.push(id); });
+}
+function byOrder(list) {
+  const pos = new Map(state.order.map((id, i) => [id, i]));
+  return list.sort((x, y) => (pos.get(x.id) ?? 1e9) - (pos.get(y.id) ?? 1e9));
+}
+function tabsList() {
+  const t = [{ key: 'fav', label: '★ よく使う' }, { key: 'recent', label: '最近' }, { key: 'all', label: 'すべて' }];
+  cache.repos.forEach(r => t.push({ key: 'repo:' + r, label: r }));
+  return t;
+}
+// 開いた時のタブは起動時に1回だけ決める（★を付けた途端に表示が切り替わらないように）
+const startTab = state.favs.some(id => cache.apps[id] && !state.hidden[id]) ? 'fav' : 'all';
+function currentTab() {
+  const keys = tabsList().map(t => t.key);
+  if (state.tab && keys.includes(state.tab)) return state.tab;
+  return startTab;
+}
+function setTab(k) { state.tab = k; saveState(); render(); }
+
+function render() {
+  normalizeOrder();
+  document.body.classList.toggle('editing', editing);
+  const tab = currentTab();
+  document.getElementById('tabs').innerHTML = tabsList().map(t =>
+    `<button class="tab${t.key === tab ? ' on' : ''}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
+
+  const list = document.getElementById('list');
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const apps = visibleApps();
+  if (!Object.keys(cache.apps).length) {
+    list.innerHTML = `<div class="empty">${refreshing ? '一覧を集めています…' : '一覧がまだありません。↻ で更新してください'}</div>`;
+    return;
+  }
+  if (q) {
+    const hits = byOrder(apps.filter(a => (nameOf(a) + ' ' + a.path + ' ' + a.repo).toLowerCase().includes(q)));
+    list.innerHTML = section('', hits, null) || '<div class="empty">見つかりません</div>';
+  } else if (tab === 'fav') {
+    const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id]);
+    list.innerHTML = section('', favs, 'fav') || '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
+  } else if (tab === 'recent') {
+    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id]);
+    list.innerHTML = section('', rec, null) || '<div class="empty">まだありません</div>';
+  } else if (tab === 'all') {
+    list.innerHTML = cache.repos.map(r => section(r, byOrder(apps.filter(a => a.repo === r)), 'order')).join('');
+  } else {
+    const r = tab.slice(5);
+    list.innerHTML = section('', byOrder(apps.filter(a => a.repo === r)), 'order') || '<div class="empty">表示するアプリがありません</div>';
+  }
+  bindGrids();
+  setStatus(refreshing ? document.getElementById('status').textContent : '');
+}
+function section(title, apps, sortKey) {
+  if (!apps.length) return '';
+  return (title ? `<h2>${esc(title)}</h2>` : '') +
+    `<div class="grid" data-sort="${sortKey || ''}">${apps.map(tile).join('')}</div>`;
+}
+function tile(a) {
+  const n = nameOf(a);
+  const isNew = a.firstSeen && Date.now() - a.firstSeen < NEW_MS;
+  const fav = state.favs.includes(a.id);
+  const fallback = `<span style="background:${colorOf(a.id)};width:100%;height:100%;display:flex;align-items:center;justify-content:center">${esc([...n][0] || '?')}</span>`;
+  const icon = a.icon
+    ? `<img src="${esc(a.icon)}" alt="" draggable="false" onerror="this.outerHTML=this.parentNode.dataset.fb">`
+    : fallback;
+  return `<div class="app" data-id="${esc(a.id)}">
+    <div class="ic" data-fb="${esc(fallback)}">${icon}</div>
+    <div class="nm">${esc(n)}</div>
+    ${isNew ? '<span class="new">NEW</span>' : ''}
+    ${fav && !editing ? '<span class="favmark">★</span>' : ''}
+    <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
+    <button class="bd hide" data-act="hide">✕</button>
+    <button class="bd ren" data-act="ren">✎</button>
+  </div>`;
+}
+function colorOf(s) {
+  let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360}, 35%, 55%)`;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+// ===== 操作（タップ・長押し・並べ替え） =====
+function bindGrids() {
+  document.querySelectorAll('#list .app').forEach(el => {
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('contextmenu', e => e.preventDefault());
+  });
+}
+let press = null;
+function onDown(e) {
+  const el = e.currentTarget;
+  const act = e.target.closest('[data-act]');
+  if (act && editing) { e.preventDefault(); doAction(act.dataset.act, el.dataset.id); return; }
+  press = { el, id: el.dataset.id, x: e.clientX, y: e.clientY, moved: false, drag: null, pid: e.pointerId };
+  if (!editing) press.timer = setTimeout(() => { if (press && !press.moved) { press.long = true; setEditing(true); } }, 500);
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
+}
+function onMove(e) {
+  if (!press) return;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  if (!press.moved && Math.hypot(dx, dy) > 8) {
+    press.moved = true; clearTimeout(press.timer);
+    const grid = press.el.parentElement;
+    if (editing && grid.dataset.sort && !document.getElementById('q').value.trim()) startDrag(e);
+  }
+  if (press.drag) {
+    e.preventDefault();
+    const g = press.drag.ghost;
+    g.style.left = (e.clientX - press.drag.ox) + 'px'; g.style.top = (e.clientY - press.drag.oy) + 'px';
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const target = over && over.closest('.app');
+    if (target && target !== press.el && target.parentElement === press.el.parentElement) {
+      const r = target.getBoundingClientRect();
+      const after = e.clientX > r.left + r.width / 2;
+      target.parentElement.insertBefore(press.el, after ? target.nextSibling : target);
+    }
+  }
+}
+function startDrag(e) {
+  const r = press.el.getBoundingClientRect();
+  const ghost = press.el.cloneNode(true);
+  ghost.classList.add('ghost'); ghost.style.width = r.width + 'px';
+  ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+  document.body.appendChild(ghost);
+  press.el.classList.add('dragging');
+  press.drag = { ghost, ox: e.clientX - r.left, oy: e.clientY - r.top };
+}
+function onUp() {
+  const p = press; endPress();
+  if (!p) return;
+  if (p.drag) {
+    p.drag.ghost.remove(); p.el.classList.remove('dragging');
+    const grid = p.el.parentElement;
+    const ids = [...grid.querySelectorAll('.app')].map(x => x.dataset.id);
+    if (grid.dataset.sort === 'fav') state.favs = reorderWithin(state.favs, ids);
+    else state.order = reorderWithin(state.order, ids);
+    saveState(); render();
+    return;
+  }
+  if (!p.moved && !p.long && !editing) openApp(p.id);
+}
+function onCancel() {
+  const p = press; endPress();
+  if (p && p.drag) { p.drag.ghost.remove(); render(); }
+}
+function endPress() {
+  if (press) clearTimeout(press.timer);
+  press = null;
+  window.removeEventListener('pointermove', onMove);
+  window.removeEventListener('pointerup', onUp);
+  window.removeEventListener('pointercancel', onCancel);
+}
+// list の中で ids が占めていた位置に、ids を新しい順で入れ直す
+function reorderWithin(list, ids) {
+  const set = new Set(ids);
+  const slots = []; list.forEach((id, i) => { if (set.has(id)) slots.push(i); });
+  const out = list.slice();
+  slots.forEach((slot, k) => { out[slot] = ids[k]; });
+  return out;
+}
+function setEditing(on) { editing = on; render(); }
+function doAction(act, id) {
+  if (act === 'fav') {
+    state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : state.favs.concat(id);
+  } else if (act === 'hide') {
+    state.hidden[id] = true;
+  } else if (act === 'ren') {
+    const a = cache.apps[id];
+    const v = prompt('表示名（空にすると自動の名前に戻ります）', nameOf(a));
+    if (v === null) return;
+    if (v.trim()) state.names[id] = v.trim(); else delete state.names[id];
+  }
+  saveState(); render();
+}
+
+// ===== シート =====
+function openMenu() {
+  document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id]).length + ')';
+  document.getElementById('menuInfo').textContent = 'アプリ ' + Object.keys(cache.apps).length + ' 件 ・ ver ' + APP_VERSION;
+  document.getElementById('menuBg').classList.add('show');
+}
+function closeSheet(id) { document.getElementById(id).classList.remove('show'); }
+function openHidden() {
+  const ids = Object.keys(state.hidden).filter(id => cache.apps[id]);
+  document.getElementById('hiddenList').innerHTML = ids.length ? ids.map(id => {
+    const a = cache.apps[id];
+    return `<div class="hrow"><div class="ic" style="background:${colorOf(id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}</div>
+      <span>${esc(nameOf(a))}<br><small style="color:var(--text2)">${esc(a.repo + '/' + a.path)}</small></span>
+      <button onclick="unhide('${esc(id).replace(/'/g, "\\'")}')">戻す</button></div>`;
+  }).join('') : '<div class="empty">ありません</div>';
+  document.getElementById('hiddenBg').classList.add('show');
+}
+function unhide(id) { delete state.hidden[id]; saveState(); render(); openHidden(); }
+
+// ===== アプリを開く（ランチャーの中に全画面で表示） =====
+let current = null;
+function openApp(id) {
+  const a = cache.apps[id];
+  if (!a) return;
+  current = a;
+  a.firstSeen = 0; saveCache();
+  state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);
+  saveState();
+  const wrap = document.getElementById('frameWrap');
+  wrap.innerHTML = '';
+  const f = document.createElement('iframe');   // 開くたびに作り直し、履歴が積み重ならないようにする
+  f.setAttribute('allow', 'camera; microphone; fullscreen; autoplay; display-capture; clipboard-read; clipboard-write; geolocation; screen-wake-lock');
+  f.setAttribute('allowfullscreen', '');
+  f.src = a.url;
+  wrap.appendChild(f);
+  wrap.classList.add('show');
+  const b = document.getElementById('fbtns');
+  b.className = (state.pos || 'tl') + ' show';
+  document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
+}
+function closeApp() {
+  const wrap = document.getElementById('frameWrap');
+  wrap.innerHTML = '';   // iframe を消してカメラ等も止める
+  wrap.classList.remove('show');
+  document.getElementById('fbtns').className = state.pos || 'tl';
+  document.getElementById('diag').classList.remove('show');
+  current = null;
+  render();
+}
+const CORNERS = ['tl', 'tr', 'br', 'bl'];
+function moveBtns() {
+  state.pos = CORNERS[(CORNERS.indexOf(state.pos) + 1) % CORNERS.length];
+  saveState();
+  document.getElementById('fbtns').className = state.pos + ' show';
+}
+
+// ===== 観測用（?diag=1） =====
+function toggleDiag() {
+  const box = document.getElementById('diag');
+  if (!box.classList.contains('show')) document.getElementById('diagTable').innerHTML = diagRows();
+  box.classList.toggle('show');
+}
+function diagRows() {
+  const f = document.querySelector('#frameWrap iframe');
+  const o = {
+    'ランチャー standalone': String(navigator.standalone),
+    'ダークモード': String(matchMedia('(prefers-color-scheme: dark)').matches),
+    'ランチャー 高さ': innerHeight,
+    '枠 上/高さ': f ? Math.round(f.getBoundingClientRect().top) + '/' + Math.round(f.getBoundingClientRect().height) : 'なし',
+  };
+  try {
+    const cw = f.contentWindow, doc = cw.document;
+    const m = doc.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    Object.assign(o, {
+      'URL': cw.location.href,
+      'アプリの status-bar-style': m ? m.content : 'なし',
+      '中 innerHeight': cw.innerHeight,
+      '中 スクロール量': Math.round(cw.scrollY),
+      '中 standalone': String(cw.navigator.standalone),
+    });
+  } catch (e) { o['中を読めない'] = e.message; }
+  return Object.entries(o).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+}
+
+// ===== バックアップ（エクスポート／インポート） =====
+// エクスポートしたJSONは非公開リポジトリ care-data-backup に保存する。
+// このリポジトリにはコミットしないこと。
+function exportData() {
+  var blob = new Blob([JSON.stringify(loadState(), null, 1)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = APP_NAME + '_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importData(ev) {
+  var file = ev.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    try {
+      var data = JSON.parse(reader.result);
+      if (!confirm('現在の設定を取り込んだ内容で上書きします。よろしいですか？')) return;
+      saveState(data);
+      location.reload();
+    } catch (e) { alert('読み込みに失敗しました: ' + e.message); }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+// ===== 起動 =====
+document.getElementById('fbtns').className = state.pos || 'tl';
+render();
+refresh(false);
+</script>
+
+</body>
+</html>
