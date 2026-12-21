@@ -162,6 +162,10 @@
   :root {
     --wood-hi: #e2c6a2; --wood: #c9a079; --wood-lo: #a57d5a;   /* 棚板（明るい木）。色を変えるときはここ */
     --back: #ebe3d5;                                            /* 棚の奥の板 */
+    --cloth-04: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.18' numOctaves='2' seed='3' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.18 0.9' numOctaves='2' seed='8' result='b'/%3E%3CfeBlend in='a' in2='b' mode='multiply'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");   /* 背の布目 */
+    --cloth-07: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.18' numOctaves='2' seed='3' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.18 0.9' numOctaves='2' seed='8' result='b'/%3E%3CfeBlend in='a' in2='b' mode='multiply'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");   /* 表紙の布目 */
+    --gilt: rgba(176,150,92,.75);   /* くすんだ金の線 */
+    --ink: #3b2a1e;                 /* 濃茶の文字 */
   }
   .shelf {
     --lh: 150px;   /* 1段の高さ（本が立つ部分） */
@@ -186,19 +190,22 @@
     --c: #8a9; --tc: #fff;
     position: relative; flex: none; border-radius: 3px 3px 2px 2px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; overflow: visible;
-    background: linear-gradient(90deg, rgba(0,0,0,.3) 0, rgba(255,255,255,.2) 16%, rgba(255,255,255,0) 45%,
-                rgba(0,0,0,.06) 75%, rgba(0,0,0,.32) 100%), var(--c);
+    /* 左端が最も暗く、左から10px付近に柔らかい明るみ、右端は中程度に暗い（光沢なし） */
+    background: var(--cloth-04),
+                linear-gradient(90deg, rgba(0,0,0,.36) 0, rgba(0,0,0,.16) 3px, rgba(255,255,255,.08) 10px,
+                rgba(255,255,255,0) 17px, rgba(0,0,0,0) 62%, rgba(0,0,0,.18) 100%), var(--c);
+    background-blend-mode: multiply, normal;
     box-shadow: 1px 0 0 rgba(0,0,0,.18), 2px 0 3px rgba(0,0,0,.12);
     color: var(--tc);
   }
-  .spine::before, .spine::after { content: ''; position: absolute; left: 3px; right: 3px; height: 2px;
-                                  background: rgba(255,255,255,.35); border-radius: 1px; }
+  .spine::before, .spine::after { content: ''; position: absolute; left: 3px; right: 3px; height: 1px;
+                                  background: var(--gilt); }
   .spine::before { top: 5px; } .spine::after { bottom: 7px; }
   .sp-ic { width: 22px; height: 22px; border-radius: 5px; margin-top: 12px; object-fit: cover; flex: none;
-           box-shadow: 0 0 0 1px rgba(255,255,255,.4); pointer-events: none; }
+           pointer-events: none; filter: saturate(.82) sepia(.12); opacity: .9; }   /* 刷られた絵のように馴染ませる */
   .sp-nm { flex: 1 1 0; min-height: 0; margin-bottom: 14px; writing-mode: vertical-rl; font-size: 12px; font-weight: 600; line-height: 1.1; margin-top: 7px;
            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-           letter-spacing: .04em; text-shadow: 0 1px 1px rgba(0,0,0,.15); }
+           letter-spacing: .04em; }
   .sp-nm.noicon { margin-top: 16px; }
   .ribbon { position: absolute; top: -2px; right: 4px; width: 5px; height: 20px; background: #c43d2f;
             clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
@@ -206,15 +213,29 @@
     --c: #8a9; --tc: #fff;
     position: relative; flex: none; width: 74px; height: 98px; border-radius: 2px 5px 5px 2px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; padding: 10px 5px 0; gap: 6px;
-    background: linear-gradient(90deg, rgba(0,0,0,.28) 0, rgba(0,0,0,0) 9%, rgba(255,255,255,.12) 12%, rgba(255,255,255,0) 40%), var(--c);
-    box-shadow: 0 6px 8px -4px rgba(0,0,0,.35), inset -1px 0 0 rgba(255,255,255,.25);
+    /* 布目 / 左14pxの溝とその右の柔らかい影 / 四辺をわずかに暗くして中央をふくらませる */
+    background: var(--cloth-07),
+                linear-gradient(90deg, rgba(0,0,0,.2) 0, rgba(0,0,0,.08) 12px, rgba(0,0,0,.32) 13px, rgba(0,0,0,.32) 14px,
+                  rgba(255,255,255,.1) 14px, rgba(255,255,255,.1) 15px, rgba(0,0,0,.14) 15px, rgba(0,0,0,0) 24px),
+                radial-gradient(ellipse at 55% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.14) 100%), var(--c);
+    background-blend-mode: multiply, normal, normal;
+    box-shadow: 0 6px 8px -4px rgba(0,0,0,.35);
     transform: perspective(500px) rotateX(5deg); transform-origin: bottom; color: var(--tc);
   }
-  .cover .cv-ic { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; pointer-events: none;
-                  box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  /* 二重線の型押しフレーム（内側12px） */
+  .cover::after { content: ''; position: absolute; inset: 12px; border: 3px double rgba(40,25,10,.2); border-radius: 1px;
+                  box-shadow: 0 1px 0 rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.1); pointer-events: none; }
+  .cover > * { position: relative; z-index: 1; }
+  .cover > .bd { position: absolute; z-index: 2; }
+  /* アイコンはクリーム色の紙ラベルに刷った絵（影なし）。ラベルは box-shadow の広がりで描き、大きさと位置は変えない */
+  .cover .cv-ic { width: 46px; height: 46px; border-radius: 3px; object-fit: cover; pointer-events: none;
+                  background: #efe6d2; filter: saturate(.82) sepia(.12);
+                  box-shadow: 0 0 0 3px #efe6d2, 0 0 0 3.5px rgba(80,60,35,.22); }
   .cover .cv-ic.letter { display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
-                         background: rgba(255,255,255,.18); }
+                         color: var(--ink); filter: none; }
   .cover .cv-nm { font-size: 9px; line-height: 1.2; text-align: center; font-weight: 600; word-break: break-all;
+                  font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
+                  color: var(--ink); letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25);
                   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .plate { display: flex; align-items: center; gap: 8px; margin: 18px 2px 8px; padding: 8px 12px; cursor: pointer;
            background: linear-gradient(#fbf6ec, #efe5d3); border: 1px solid #d8c7aa; border-radius: 6px;
@@ -255,15 +276,32 @@
   .bk-edge { background: repeating-linear-gradient(90deg, #f6f1e6 0 2px, #e2d9c8 2px 3px); transform-origin: 0 50%; }
   .bk-back { border-radius: 2px 6px 6px 2px; }
   .bk-spine { transform-origin: 100% 50%; display: flex; flex-direction: column; align-items: center;
-              border-radius: 3px; }
+              border-radius: 3px;
+              background: var(--cloth-04),
+                linear-gradient(90deg, rgba(0,0,0,.36) 0, rgba(0,0,0,.16) calc(3px / var(--k)), rgba(255,255,255,.08) calc(10px / var(--k)),
+                rgba(255,255,255,0) calc(17px / var(--k)), rgba(0,0,0,0) 62%, rgba(0,0,0,.18) 100%), var(--c);
+              background-blend-mode: multiply, normal; }
+  .bk-spine::before, .bk-spine::after { content: ''; position: absolute; left: calc(3px / var(--k)); right: calc(3px / var(--k));
+              height: calc(1px / var(--k)); background: var(--gilt); }
+  .bk-spine::before { top: calc(5px / var(--k)); } .bk-spine::after { bottom: calc(7px / var(--k)); }
+  .bk-spine img { filter: saturate(.82) sepia(.12); opacity: .9; }
   .bk-cover { border-radius: 2px 7px 7px 2px; display: flex; flex-direction: column; align-items: center;
               justify-content: center; gap: 18px; padding: 20px;
-              box-shadow: inset 10px 0 12px -8px rgba(0,0,0,.4), inset -2px 0 0 rgba(255,255,255,.25); }
-  .bk-cover img, .bk-cover .letter { width: 52%; aspect-ratio: 1; border-radius: 18%; object-fit: cover;
-              box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+              background: var(--cloth-07),
+                linear-gradient(90deg, rgba(0,0,0,.2) 0, rgba(0,0,0,.08) 12px, rgba(0,0,0,.32) 13px, rgba(0,0,0,.32) 14px,
+                  rgba(255,255,255,.1) 14px, rgba(255,255,255,.1) 15px, rgba(0,0,0,.14) 15px, rgba(0,0,0,0) 30px),
+                radial-gradient(ellipse at 55% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.14) 100%), var(--c);
+              background-blend-mode: multiply, normal, normal; }
+  .bk-cover::after { content: ''; position: absolute; inset: 12px; border: 3px double rgba(40,25,10,.2); border-radius: 1px;
+              box-shadow: 0 1px 0 rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.1); pointer-events: none; }
+  .bk-cover img, .bk-cover .letter { width: 52%; aspect-ratio: 1; border-radius: 4px; object-fit: cover;
+              position: relative; background: #efe6d2; filter: saturate(.82) sepia(.12);
+              box-shadow: 0 0 0 7px #efe6d2, 0 0 0 8px rgba(80,60,35,.22); }
   .bk-cover .letter { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700;
-              background: rgba(255,255,255,.18); }
+              color: var(--ink); filter: none; }
   .bk-cover .t { font-size: 20px; font-weight: 700; text-align: center; line-height: 1.3; word-break: break-all;
+              position: relative; color: var(--ink); letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25);
+              font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
               display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .bk-inside { transform: rotateY(180deg); background: #f1eadc; border-radius: 7px 2px 2px 7px; }
 </style>
@@ -593,8 +631,15 @@ function render() {
 }
 // ===== 本棚の表示 =====
 function hashOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function bookColor(a) { return a.spine || colorOf(a.id); }
-function bookTc(a) { return a.spineTc || '#fff'; }
+function bookColor(a) { return fadeColor(a.spine || colorOf(a.id)); }
+function bookTc(a) { return (a.spineTc || '#fff') === '#fff' ? '#fff' : 'var(--ink)'; }   // 暗い文字は真っ黒でなく濃茶
+function fadeColor(c) {
+  const m = /hsl\(\s*([\d.]+),\s*([\d.]+)%,\s*([\d.]+)%/.exec(c); if (!m) return c;
+  const h = +m[1] / 360, s = +m[2] / 100 * 0.82, l = +m[3] / 100;   // 彩度を18%下げる
+  const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  const g = [128, 114, 96], w = 0.12;   // 灰茶を12%混ぜる
+  return `rgb(${[f(0), f(8), f(4)].map((v, i) => Math.round(v * 255 * (1 - w) + g[i] * w)).join(',')})`;
+}
 function spine(a) {
   const h = hashOf(a.id), n = nameOf(a);
   const H = 126 + h % 24, W = 30 + (h >>> 7) % 12;   // 本ごとに高さと厚みを少し変える
@@ -699,7 +744,7 @@ function spineColor(img) {
     a.spine = `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
     a.spineTc = l > 0.58 ? '#2b2b2b' : '#fff';
   } catch (e) { return; }
-  document.querySelectorAll(`.app[data-id="${CSS.escape(a.id)}"]`).forEach(x => { x.style.setProperty('--c', a.spine); x.style.setProperty('--tc', a.spineTc); });
+  document.querySelectorAll(`.app[data-id="${CSS.escape(a.id)}"]`).forEach(x => { x.style.setProperty('--c', bookColor(a)); x.style.setProperty('--tc', bookTc(a)); });
   clearTimeout(colorSaveTimer); colorSaveTimer = setTimeout(saveCache, 800);
 }
 function rgbToHsl(r, g, b) {
@@ -727,12 +772,12 @@ function bookHtml(a, D, s0) {
     <div class="bk-back" style="background:${c};transform:translateZ(${-D}px) rotateY(180deg)"></div>
     <div class="bk-edge" style="left:${BK_W - 3}px;width:${D}px;top:4px;height:${BK_H - 8}px;transform:rotateY(90deg)"></div>
     <div class="bk-page" style="transform:translateZ(-1px)"></div>
-    <div class="bk-spine" style="left:${-D}px;width:${D}px;background:linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.2) 16%, rgba(255,255,255,0) 45%, rgba(0,0,0,.32)), ${c};color:${tc};transform:rotateY(-90deg)">
+    <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};color:${tc};transform:rotateY(-90deg)">
       ${a.icon ? `<img src="${esc(a.icon)}" alt="" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
       <div style="writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;margin-top:${7 / s0}px;max-height:${BK_H - 60 / s0}px;overflow:hidden;white-space:nowrap">${esc(n)}</div>
     </div>
     <div class="bk-lid">
-      <div class="bk-cover" style="background:linear-gradient(90deg, rgba(0,0,0,.25), rgba(0,0,0,0) 8%), ${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
+      <div class="bk-cover" style="--c:${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
       <div class="bk-inside"></div>
     </div>
   </div>`;
