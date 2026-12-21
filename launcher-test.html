@@ -46,6 +46,9 @@
   #frameWrap { position: fixed; inset: 0; background: #000; z-index: 1000; display: none; }
   #frameWrap.show { display: block; }
   #frame { width: 100%; height: 100%; border: 0; display: block; }
+  /* 上の余白を自分で取らないアプリ用: ステータスバーの下から表示する */
+  #frameWrap.inset { background: var(--bg); }
+  #frameWrap.inset #frame { margin-top: env(safe-area-inset-top); height: calc(100% - env(safe-area-inset-top)); }
   #fbtns { position: fixed; z-index: 1001; display: flex; gap: 2px; }
   #fbtns button { width: 24px; height: 24px; padding: 0; font-size: 12px; line-height: 22px; border-radius: 6px;
                   background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.3); }
@@ -241,7 +244,9 @@ let currentApp = null;
 function openFrame(app) {
   currentApp = app;
   document.getElementById('childTestResult').textContent = '';
+  applyFit(fitCache()[app.url]);
   frame.onload = () => {
+    detectFit();
     const d = refreshChildDiag(); addLog('イ: 開いた', Object.assign({ app: app.name }, d));
     logLayout('読込直後');
     setTimeout(() => logLayout('1秒後'), 1000);
@@ -250,6 +255,24 @@ function openFrame(app) {
   frame.src = app.url;
   document.getElementById('frameWrap').classList.add('show');
   document.getElementById('fbtns').style.display = 'flex';
+}
+// アプリが black-translucent（ステータスバーの裏まで自分で使う）かを調べ、
+// そうでなければ直接開いた時と同じくステータスバーの下から表示する
+const FIT_KEY = 'launcher_test_fit';
+function fitCache() { try { return JSON.parse(localStorage.getItem(FIT_KEY)) || {}; } catch (e) { return {}; } }
+function statusStyleOf() {
+  try {
+    const m = frame.contentDocument.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    return m ? m.getAttribute('content') : 'なし';
+  } catch (e) { return '読めない'; }
+}
+function applyFit(fit) { document.getElementById('frameWrap').classList.toggle('inset', fit === 'inset'); }
+function detectFit() {
+  const s = statusStyleOf();
+  if (s === '読めない') return;
+  const fit = s === 'black-translucent' ? 'full' : 'inset';
+  const c = fitCache(); c[currentApp.url] = fit; localStorage.setItem(FIT_KEY, JSON.stringify(c));
+  applyFit(fit);
 }
 function closeFrame() {
   frame.onload = null; frame.src = 'about:blank';
@@ -285,6 +308,8 @@ function layoutOf() {
     'ランチャー 高さ/スクロール': innerHeight + ' / ' + Math.round(scrollY),
     'ランチャー visualViewport 上/高さ': vv(window),
     '枠(iframe) 上/高さ': r(frame),
+    'アプリの status-bar-style': statusStyleOf(),
+    '上の扱い': document.getElementById('frameWrap').classList.contains('inset') ? 'ステータスバーの下から' : '画面の一番上から',
   };
   try {
     const cw = frame.contentWindow, doc = cw.document, de = doc.documentElement, se = doc.scrollingElement || de;
