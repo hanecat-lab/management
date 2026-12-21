@@ -183,6 +183,7 @@
       <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
+      <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
       <button onclick="exportData()">📤 設定のバックアップ</button>
       <button onclick="document.getElementById('import-file').click()">📥 設定の復元</button>
       <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
@@ -235,7 +236,7 @@ const OWNER = location.hostname.endsWith('.github.io') ? location.hostname.split
 const EXCLUDE_NAMES = ['app-template.html'];   // 一覧に入れないファイル名（ランチャー自身も除外）
 const REFRESH_MS = 60 * 60 * 1000;             // 自動で集め直す間隔（GitHub API の回数制限対策）
 const NEW_MS = 7 * 24 * 60 * 60 * 1000;        // NEW を付ける期間
-const META_VER = 2;                            // 名前・アイコンの読み取り方を変えたら上げる（全件を読み直す）
+const META_VER = 3;                            // 名前・アイコンの読み取り方を変えたら上げる（全件を読み直す）
 const DIAG = new URLSearchParams(location.search).has('diag');
 
 // ===== AUTO UPDATE（kakeibo.html / hyoka.html と同パターン） =====
@@ -351,35 +352,44 @@ async function pool(items, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { await fn(items[i++]); } }));
 }
+const META_CAP = 1024 * 1024;   // 1ファイルで読む上限
 async function fetchMeta(a) {
-  // 先頭 16KB → 128KB → 全体 の順に読み、<title> とアイコンの指定がそろった時点でやめる。
-  // HTML に直接埋め込まれたアイコン（data:）は途中で切れると読めないので、その時も先を読む。
-  // 戻り値: 読み取りが最後まで通ったら true（通信や HTTP のエラーなら false）
-  let title = '', icon = '';
-  for (const size of [16383, 131071, 0]) {
-    let res, text;
+  // 先頭 16KB → 128KB → 1MB の順に読み、<title> とアイコンの指定がそろうか、</head> まで読めたらやめる。
+  // 戻り値: 読み取りが通ったら true（通信や HTTP のエラーなら false）。結果は a.metaLog に残す（?diag=1 で見られる）
+  const log = { at: Date.now() };
+  a.metaLog = log;
+  let text = '', bytes = 0, reason = '';
+  for (const size of [16384, 131072, META_CAP]) {
+    let res;
     try {
-      res = await fetch(a.url, size ? { headers: { Range: 'bytes=0-' + size }, cache: 'no-store' } : { cache: 'no-store' });
-      if (!res.ok) return false;
+      res = await fetch(a.url, { headers: { Range: 'bytes=0-' + (size - 1) }, cache: 'no-store' });
+      log.status = res.status;
+      if (!res.ok) { log.err = 'HTTP ' + res.status; return false; }
       text = await res.text();
-    } catch (e) { return false; }
-    const doc = new DOMParser().parseFromString(text, 'text/html');
-    const link = doc.querySelector('link[rel~="apple-touch-icon"]') || doc.querySelector('link[rel~="icon"]');
-    if (link && link.getAttribute('href')) {
-      const href = link.getAttribute('href');
-      if (/^data:/.test(href)) icon = href;
-      else { const u = new URL(href, location.origin + a.url); icon = u.origin === location.origin ? u.pathname + u.search : u.href; }
-    }
-    const t = doc.querySelector('title');
-    if (t && t.textContent.trim()) title = t.textContent.trim();
-    const partial = res.status === 206;
-    // アイコンの指定が書きかけで切れている（<link の途中で読み終わり、要素として読めない）
-    const lastLink = text.lastIndexOf('<link');
-    const iconCut = partial && !link && lastLink >= 0 && text.indexOf('>', lastLink) < 0;
-    if (!partial || (title && !iconCut)) break;
+    } catch (e) { log.err = '通信エラー: ' + e.message; return false; }
+    bytes += text.length;
+    const headEnd = text.search(/<\/head\s*>/i);
+    const scope = headEnd >= 0 ? text.slice(0, headEnd) : text;
+    const hasTitle = /<\/title\s*>/i.test(scope);
+    const hasIcon = /<link\b[^>]*\brel\s*=\s*["']?[^"'>]*icon[^>]*>/i.test(scope);
+    if (hasTitle && hasIcon) { reason = '名前とアイコンがそろった'; break; }
+    if (headEnd >= 0) { reason = '</head> まで読んだ'; break; }
+    if (res.status === 200) { reason = 'ファイル全体を読んだ'; break; }
+    reason = size === META_CAP ? '上限 1MB' : '';
   }
-  a.title = title;
+  const headEnd = text.search(/<\/head\s*>/i);
+  const doc = new DOMParser().parseFromString(headEnd >= 0 ? text.slice(0, headEnd) : text, 'text/html');
+  let icon = '';
+  const link = doc.querySelector('link[rel~="apple-touch-icon"]') || doc.querySelector('link[rel~="icon"]');
+  if (link && link.getAttribute('href')) {
+    const href = link.getAttribute('href');
+    if (/^data:/.test(href)) icon = href;
+    else { const u = new URL(href, location.origin + a.url); icon = u.origin === location.origin ? u.pathname + u.search : u.href; }
+  }
+  const t = doc.querySelector('title');
+  a.title = t && t.textContent.trim() ? t.textContent.trim() : '';
   a.icon = icon;
+  Object.assign(log, { bytes, reason, title: !!a.title, icon: icon ? (/^data:/.test(icon) ? '埋め込み' : 'ファイル') : 'なし' });
   return true;
 }
 
@@ -706,7 +716,21 @@ function saveAppInfo() {
 }
 
 // ===== シート =====
+// 読み取り結果（?diag=1 の時だけ ⚙︎ に出る）
+function openMetaLog() {
+  const rows = Object.values(cache.apps).map(a => ({ a, l: a.metaLog || {} }))
+    .sort((x, y) => ((y.l.err || !y.a.icon) ? 1 : 0) - ((x.l.err || !x.a.icon) ? 1 : 0));
+  document.getElementById('editBody').innerHTML = `<h3>読み取り結果</h3>
+    <div style="font-size:.72rem;color:var(--text2);margin-bottom:8px">アイコン欄の画像が × のものは、指定先の画像が読めていません。上ほど問題のあるもの。</div>` +
+    rows.map(({ a, l }) => `<div class="prow">
+      <div class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.outerHTML='×'">` : ''}</div>
+      <span>${esc(nameOf(a))}<br><small>${esc(a.repo + '/' + a.path)}</small><br>
+      <small>${l.err ? '⚠ ' + esc(l.err) : l.at ? `${Math.round((l.bytes || 0) / 1024)}KB読んだ・${esc(l.reason || '')}・名前${l.title ? '○' : '×'}・アイコン:${esc(l.icon || '')}` : '未記録（読み直し前）'}${a.icon && !/^data:/.test(a.icon) ? '<br>' + esc(a.icon) : ''}</small></span></div>`).join('') +
+    `<div class="acts"><button onclick="closeSheet('editBg')">閉じる</button></div>`;
+  document.getElementById('editBg').classList.add('show');
+}
 function openMenu() {
+  document.getElementById('metaLogBtn').style.display = DIAG ? '' : 'none';
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id]).length + ')';
   document.getElementById('menuInfo').textContent = 'アプリ ' + Object.keys(cache.apps).length + ' 件 ・ ver ' + APP_VERSION;
   document.getElementById('menuBg').classList.add('show');
