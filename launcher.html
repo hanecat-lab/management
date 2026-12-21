@@ -118,6 +118,8 @@
     background: var(--bg); border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   }
   .sheet h3 { font-size: 1rem; margin-bottom: 12px; }
+  /* シート内で、一覧をスクロールしても上に残す部分（見出しと検索欄） */
+  .sticky-head { position: sticky; top: 0; z-index: 2; background: var(--bg); margin-top: -16px; padding-top: 16px; }
   .sheet .col { display: flex; flex-direction: column; gap: 8px; }
   .sheet .col button { text-align: left; padding: 12px; }
   .hrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -210,8 +212,10 @@
 <!-- フォルダーに入れるアプリを選ぶ -->
 <div class="sheet-bg" id="pickBg" onclick="if(event.target===this)closeSheet('pickBg')">
   <div class="sheet">
-    <h3 id="pickTitle"></h3>
-    <input type="search" id="pickQ" placeholder="アプリを探す" oninput="filterPicker()">
+    <div class="sticky-head">
+      <h3 id="pickTitle"></h3>
+      <input type="search" id="pickQ" placeholder="アプリを探す" oninput="filterPicker()">
+    </div>
     <div id="pickList"></div>
     <div class="acts"><button onclick="closeSheet('pickBg')">キャンセル</button><button class="primary" onclick="savePicker()">決定</button></div>
   </div>
