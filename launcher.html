@@ -93,6 +93,22 @@
   @keyframes wig { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
   .app.dragging { opacity: .35; animation: none; }
   .ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .9; transform: scale(1.08); }
+  .memo { font-size: 10px; color: var(--text2); max-width: 80px; text-align: center; margin-top: -3px;
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* フォルダー */
+  .folder .ic { background: rgba(47,111,94,.14); box-shadow: none; display: grid; grid-template-columns: 1fr 1fr;
+                gap: 4px; padding: 7px; }
+  .folder .ic .mini { width: 100%; height: 100%; border-radius: 4px; overflow: hidden; font-size: 9px;
+                      display: flex; align-items: center; justify-content: center; color: #fff; }
+  .folder .ic .mini img { width: 100%; height: 100%; object-fit: cover; }
+  .addf .ic { background: transparent; border: 2px dashed var(--line); box-shadow: none; color: var(--text2);
+              font-size: 28px; font-weight: 400; }
+  .editing .addf { animation: none; }
+  .fhead { display: flex; align-items: center; gap: 8px; margin: 12px 0 4px; }
+  .fhead h1 { font-size: 1.1rem; flex: 1; word-break: break-all; }
+  .fmemo { font-size: .8rem; color: var(--text2); white-space: pre-wrap; margin: 2px 2px 10px; }
+  .frow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 
   /* シート（設定・非表示一覧） */
   .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 100; display: none; }
@@ -108,6 +124,18 @@
   .hrow .ic { width: 36px; height: 36px; border-radius: 9px; font-size: 16px; }
   .hrow span { flex: 1; font-size: .85rem; word-break: break-all; }
   .footer { text-align: center; font-size: .7rem; color: var(--text2); margin-top: 16px; }
+  .sheet label { font-size: .75rem; color: var(--text2); display: block; margin-bottom: 4px; }
+  .sheet input[type=text], .sheet input[type=search], .sheet textarea, .sheet select {
+    width: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--text); margin-bottom: 10px; font-family: inherit; }
+  .sheet textarea { min-height: 80px; resize: vertical; }
+  .sheet .acts { display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0;
+                 background: var(--bg); padding-top: 10px; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .prow input { width: 20px; height: 20px; flex: none; }
+  .prow .ic { width: 36px; height: 36px; border-radius: 9px; font-size: 16px; flex: none; }
+  .prow span { flex: 1; font-size: .85rem; word-break: break-all; }
+  .prow small { color: var(--text2); }
 
   /* アプリ表示（iframe） */
   #frameWrap { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; }
@@ -138,7 +166,7 @@
     <button onclick="openMenu()" title="設定">⚙︎</button>
   </div>
   <div class="tabs" id="tabs"></div>
-  <div class="editbar"><span>ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前</span><button class="primary" onclick="setEditing(false)">完了</button></div>
+  <div class="editbar"><span>ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前・メモ・フォルダー</span><button class="primary" onclick="setEditing(false)">完了</button></div>
   <div class="status" id="status"></div>
 </div>
 
@@ -152,6 +180,7 @@
     <h3>設定</h3>
     <div class="col">
       <button onclick="closeSheet('menuBg'); setEditing(true)">並べ替え・整理する</button>
+      <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button onclick="exportData()">📤 設定のバックアップ</button>
@@ -169,6 +198,21 @@
     <h3>非表示のアプリ</h3>
     <div id="hiddenList"></div>
     <div style="margin-top:12px"><button onclick="closeSheet('hiddenBg')">閉じる</button></div>
+  </div>
+</div>
+
+<!-- 編集シート（アプリ情報・フォルダー） -->
+<div class="sheet-bg" id="editBg" onclick="if(event.target===this)closeSheet('editBg')">
+  <div class="sheet" id="editBody"></div>
+</div>
+
+<!-- フォルダーに入れるアプリを選ぶ -->
+<div class="sheet-bg" id="pickBg" onclick="if(event.target===this)closeSheet('pickBg')">
+  <div class="sheet">
+    <h3 id="pickTitle"></h3>
+    <input type="search" id="pickQ" placeholder="アプリを探す" oninput="filterPicker()">
+    <div id="pickList"></div>
+    <div class="acts"><button onclick="closeSheet('pickBg')">キャンセル</button><button class="primary" onclick="savePicker()">決定</button></div>
   </div>
 </div>
 
@@ -223,9 +267,11 @@ function loadCache() {
 }
 function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
 
-let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '' }, loadState());
+let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
+                            folders: [], folderOf: {}, memos: {} }, loadState());
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
+let openFolderId = null;   // 開いているフォルダー
 
 // ===== 一覧を集める =====
 async function gh(path) {
@@ -315,6 +361,13 @@ function setStatus(msg) {
   const last = cache.checkedAt ? '最終更新 ' + new Date(cache.checkedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('status').textContent = msg || last;
 }
+// 検索用: 全角半角をそろえ、カタカナをひらがなにして小文字にする
+function norm(s) {
+  return String(s || '').normalize('NFKC').toLowerCase()
+    .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+function folderById(fid) { return state.folders.find(f => f.id === fid); }
+function appsInFolder(fid) { return byOrder(visibleApps().filter(a => state.folderOf[a.id] === fid)); }
 function nameOf(a) { return state.names[a.id] || a.title || a.path.split('/').pop().replace(/\.html?$/i, ''); }
 function visibleApps() { return Object.values(cache.apps).filter(a => !state.hidden[a.id]); }
 function normalizeOrder() {
@@ -338,7 +391,7 @@ function currentTab() {
   if (state.tab && keys.includes(state.tab)) return state.tab;
   return startTab;
 }
-function setTab(k) { state.tab = k; saveState(); render(); }
+function setTab(k) { state.tab = k; openFolderId = null; saveState(); render(); }
 
 function render() {
   normalizeOrder();
@@ -355,8 +408,18 @@ function render() {
     return;
   }
   if (q) {
-    const hits = byOrder(apps.filter(a => (nameOf(a) + ' ' + a.path + ' ' + a.repo).toLowerCase().includes(q)));
+    const nq = norm(q);
+    const hits = byOrder(apps.filter(a => {
+      const f = folderById(state.folderOf[a.id]);
+      return norm([nameOf(a), state.memos[a.id], a.path, a.repo, f && f.name].join(' ')).includes(nq);
+    }));
     list.innerHTML = section('', hits, null) || '<div class="empty">見つかりません</div>';
+  } else if (openFolderId && folderById(openFolderId)) {
+    const f = folderById(openFolderId);
+    list.innerHTML = `<div class="fhead"><button onclick="closeFolderView()">‹ 戻る</button><h1>📁 ${esc(f.name)}</h1><button onclick="editFolder()">✎</button></div>
+      <div class="fmemo">${f.memo ? esc(f.memo) : '用途メモはまだありません（✎ で書けます）'}</div>
+      <div class="frow"><button onclick="openPicker('${f.id}')">＋ アプリを選んで追加・外す</button><button onclick="deleteFolder()">フォルダーを削除</button></div>` +
+      (section('', appsInFolder(f.id), 'order') || '<div class="empty">まだアプリが入っていません</div>');
   } else if (tab === 'fav') {
     const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id]);
     list.innerHTML = section('', favs, 'fav') || '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
@@ -364,7 +427,10 @@ function render() {
     const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id]);
     list.innerHTML = section('', rec, null) || '<div class="empty">まだありません</div>';
   } else if (tab === 'all') {
-    list.innerHTML = cache.repos.map(r => section(r, byOrder(apps.filter(a => a.repo === r)), 'order')).join('');
+    const loose = apps.filter(a => !folderById(state.folderOf[a.id]));   // フォルダーに入っていないアプリ
+    list.innerHTML = `<h2>フォルダー</h2><div class="grid" data-sort="folders">${state.folders.map(folderTile).join('')}
+        <div class="app addf" data-id="addfolder"><div class="ic">＋</div><div class="nm">フォルダーを作る</div></div></div>` +
+      cache.repos.map(r => section(r, byOrder(loose.filter(a => a.repo === r)), 'order')).join('');
   } else {
     const r = tab.slice(5);
     list.innerHTML = section('', byOrder(apps.filter(a => a.repo === r)), 'order') || '<div class="empty">表示するアプリがありません</div>';
@@ -388,12 +454,19 @@ function tile(a) {
   return `<div class="app" data-id="${esc(a.id)}">
     <div class="ic" data-fb="${esc(fallback)}">${icon}</div>
     <div class="nm">${esc(n)}</div>
+    ${state.memos[a.id] ? `<div class="memo">${esc(state.memos[a.id])}</div>` : ''}
     ${isNew ? '<span class="new">NEW</span>' : ''}
     ${fav && !editing ? '<span class="favmark">★</span>' : ''}
     <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
     <button class="bd hide" data-act="hide">✕</button>
     <button class="bd ren" data-act="ren">✎</button>
   </div>`;
+}
+function folderTile(f) {
+  const inside = appsInFolder(f.id);
+  const minis = inside.slice(0, 4).map(a => `<div class="mini" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" draggable="false" onerror="this.remove()">` : esc([...nameOf(a)][0] || '')}</div>`).join('');
+  return `<div class="app folder" data-id="folder:${esc(f.id)}"><div class="ic">${minis}</div>
+    <div class="nm">${esc(f.name)}</div><div class="memo">${inside.length}件</div></div>`;
 }
 function colorOf(s) {
   let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
@@ -425,7 +498,7 @@ function onMove(e) {
   if (!press.moved && Math.hypot(dx, dy) > 8) {
     press.moved = true; clearTimeout(press.timer);
     const grid = press.el.parentElement;
-    if (editing && grid.dataset.sort && !document.getElementById('q').value.trim()) startDrag(e);
+    if (editing && grid.dataset.sort && press.id !== 'addfolder' && !document.getElementById('q').value.trim()) startDrag(e);
   }
   if (press.drag) {
     e.preventDefault();
@@ -457,11 +530,18 @@ function onUp() {
     const grid = p.el.parentElement;
     const ids = [...grid.querySelectorAll('.app')].map(x => x.dataset.id);
     if (grid.dataset.sort === 'fav') state.favs = reorderWithin(state.favs, ids);
+    else if (grid.dataset.sort === 'folders') {
+      const fids = ids.filter(x => x.startsWith('folder:')).map(x => x.slice(7));
+      state.folders = fids.map(folderById).filter(Boolean).concat(state.folders.filter(f => !fids.includes(f.id)));
+    }
     else state.order = reorderWithin(state.order, ids);
     saveState(); render();
     return;
   }
-  if (!p.moved && !p.long && !editing) openApp(p.id);
+  if (p.moved || p.long) return;
+  if (p.id === 'addfolder') createFolder();
+  else if (p.id.startsWith('folder:')) openFolderView(p.id.slice(7));
+  else if (!editing) openApp(p.id);
 }
 function onCancel() {
   const p = press; endPress();
@@ -489,12 +569,113 @@ function doAction(act, id) {
   } else if (act === 'hide') {
     state.hidden[id] = true;
   } else if (act === 'ren') {
-    const a = cache.apps[id];
-    const v = prompt('表示名（空にすると自動の名前に戻ります）', nameOf(a));
-    if (v === null) return;
-    if (v.trim()) state.names[id] = v.trim(); else delete state.names[id];
+    openAppInfo(id); return;
   }
   saveState(); render();
+}
+
+// ===== フォルダー =====
+function createFolder() {
+  const name = prompt('フォルダー名（例: 仕事、お金、写真）');
+  if (!name || !name.trim()) return null;
+  const f = { id: 'f' + Date.now().toString(36), name: name.trim(), memo: '' };
+  state.folders.push(f); saveState();
+  openFolderView(f.id);
+  openPicker(f.id);
+  return f;
+}
+function openFolderView(fid) {
+  openFolderId = fid; state.tab = 'all'; saveState();
+  document.getElementById('q').value = '';
+  render(); window.scrollTo(0, 0);
+}
+function closeFolderView() { openFolderId = null; render(); }
+function editFolder() {
+  const f = folderById(openFolderId); if (!f) return;
+  document.getElementById('editBody').innerHTML = `<h3>フォルダーの名前と用途メモ</h3>
+    <label>名前</label><input type="text" id="efName" value="${esc(f.name)}">
+    <label>用途メモ（何に使うフォルダーか）</label><textarea id="efMemo">${esc(f.memo || '')}</textarea>
+    <div class="acts"><button onclick="closeSheet('editBg')">キャンセル</button><button class="primary" onclick="saveFolder()">保存</button></div>`;
+  document.getElementById('editBg').classList.add('show');
+}
+function saveFolder() {
+  const f = folderById(openFolderId); if (!f) return;
+  const n = document.getElementById('efName').value.trim();
+  if (n) f.name = n;
+  f.memo = document.getElementById('efMemo').value.trim();
+  saveState(); closeSheet('editBg'); render();
+}
+function deleteFolder() {
+  const f = folderById(openFolderId); if (!f) return;
+  if (!confirm(`フォルダー「${f.name}」を削除しますか？\n中のアプリは消えず、フォルダーの外に戻ります。`)) return;
+  state.folders = state.folders.filter(x => x.id !== f.id);
+  Object.keys(state.folderOf).forEach(id => { if (state.folderOf[id] === f.id) delete state.folderOf[id]; });
+  openFolderId = null; saveState(); render();
+}
+// フォルダーに入れるアプリを選ぶ（1つのアプリは1つのフォルダーにだけ入る）
+let pickFolderId = null;
+function openPicker(fid) {
+  const f = folderById(fid); if (!f) return;
+  pickFolderId = fid;
+  document.getElementById('pickTitle').textContent = `「${f.name}」に入れるアプリを選ぶ`;
+  document.getElementById('pickQ').value = '';
+  const apps = byOrder(visibleApps()).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
+  document.getElementById('pickList').innerHTML = apps.map(a => {
+    const cur = folderById(state.folderOf[a.id]);
+    const note = cur && cur.id !== fid ? `<br><small>「${esc(cur.name)}」から移動します</small>` : '';
+    const hay = norm([nameOf(a), state.memos[a.id], a.path, a.repo].join(' '));
+    return `<label class="prow" data-hay="${esc(hay)}"><input type="checkbox" value="${esc(a.id)}"${cur && cur.id === fid ? ' checked' : ''}>
+      <div class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}</div>
+      <span>${esc(nameOf(a))}${state.memos[a.id] ? `<br><small>${esc(state.memos[a.id])}</small>` : ''}<br><small>${esc(a.repo)}</small>${note}</span></label>`;
+  }).join('') || '<div class="empty">アプリがありません</div>';
+  document.getElementById('pickBg').classList.add('show');
+}
+function filterPicker() {
+  const q = norm(document.getElementById('pickQ').value.trim());
+  document.querySelectorAll('#pickList .prow').forEach(r => { r.style.display = !q || r.dataset.hay.includes(q) ? '' : 'none'; });
+}
+function savePicker() {
+  document.querySelectorAll('#pickList input[type=checkbox]').forEach(cb => {
+    if (cb.checked) state.folderOf[cb.value] = pickFolderId;
+    else if (state.folderOf[cb.value] === pickFolderId) delete state.folderOf[cb.value];
+  });
+  saveState(); closeSheet('pickBg'); render();
+}
+// アプリの名前・用途メモ・フォルダー
+let infoId = null;
+function openAppInfo(id) {
+  const a = cache.apps[id]; if (!a) return;
+  infoId = id;
+  const cur = state.folderOf[id] || '';
+  document.getElementById('editBody').innerHTML = `<h3>アプリの情報</h3>
+    <label>表示名（空にすると自動の名前「${esc(a.title || a.path)}」に戻ります）</label>
+    <input type="text" id="eaName" value="${esc(state.names[id] || '')}" placeholder="${esc(a.title || a.path)}">
+    <label>用途メモ（何に使うアプリか）</label><textarea id="eaMemo">${esc(state.memos[id] || '')}</textarea>
+    <label>フォルダー</label><select id="eaFolder">
+      <option value="">なし</option>
+      ${state.folders.map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}
+      <option value="__new">＋ 新しいフォルダーを作る</option>
+    </select>
+    <div style="font-size:.7rem;color:var(--text2)">${esc(a.repo + '/' + a.path)}</div>
+    <div class="acts"><button onclick="closeSheet('editBg')">キャンセル</button><button class="primary" onclick="saveAppInfo()">保存</button></div>`;
+  document.getElementById('editBg').classList.add('show');
+}
+function saveAppInfo() {
+  const id = infoId;
+  const n = document.getElementById('eaName').value.trim();
+  if (n) state.names[id] = n; else delete state.names[id];
+  const m = document.getElementById('eaMemo').value.trim();
+  if (m) state.memos[id] = m; else delete state.memos[id];
+  let fid = document.getElementById('eaFolder').value;
+  if (fid === '__new') {
+    const name = prompt('新しいフォルダー名');
+    if (name && name.trim()) {
+      const f = { id: 'f' + Date.now().toString(36), name: name.trim(), memo: '' };
+      state.folders.push(f); fid = f.id;
+    } else fid = state.folderOf[id] || '';
+  }
+  if (fid) state.folderOf[id] = fid; else delete state.folderOf[id];
+  saveState(); closeSheet('editBg'); render();
 }
 
 // ===== シート =====
