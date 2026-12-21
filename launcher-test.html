@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <title>ランチャー試作</title>
 <style>
-  :root { --bg:#101418; --bg2:#1a2027; --text:#e8edf2; --text2:#8b98a5; --accent:#4dabf7; --ok:#51cf66; --ng:#ff6b6b; }
+  :root { --bg:#f6f4ef; --bg2:#ffffff; --text:#2b2b2b; --text2:#7a7a7a; --accent:#2f6f5e; --ok:#51cf66; --ng:#ff6b6b; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
@@ -43,7 +43,7 @@
   pre { white-space: pre-wrap; word-break: break-all; font-size: .72rem; max-height: 220px; overflow: auto; }
 
   /* イ: iframe 表示 */
-  #frameWrap { position: fixed; inset: 0; background: #000; z-index: 1000; display: none; }
+  #frameWrap { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; }
   #frameWrap.show { display: block; }
   #frame { width: 100%; height: 100%; border: 0; display: block; }
   /* 上の余白を自分で取らないアプリ用: ステータスバーの下から表示する */
@@ -65,6 +65,15 @@
 <body>
 
 <h1>ランチャー試作</h1>
+
+<div class="box" style="margin-bottom:12px">
+  <div style="font-size:.85rem">この画面の上の帯（時計の行）は何色ですか</div>
+  <div class="row" style="margin-top:6px">
+    <button onclick="answerHomeBar('黒')">黒</button>
+    <button onclick="answerHomeBar('明るい色')">明るい色</button>
+    <button onclick="answerHomeBar('その他')">その他</button>
+  </div>
+</div>
 
 <div id="returnBox" class="box ret" style="display:none; margin-bottom:12px"></div>
 
@@ -315,6 +324,9 @@ function answerBar2(ans) {
   addLog('イ: 帯の実験', Object.assign({ app: currentApp && currentApp.name }, window._barExp, { 帯: ans }));
   document.getElementById('childTestResult').textContent = '記録しました';
 }
+function answerHomeBar(ans) {
+  addLog('ランチャー画面の帯', { 帯: ans, 背景: getComputedStyle(document.body).backgroundColor, frameWrap: getComputedStyle(document.getElementById('frameWrap')).backgroundColor });
+}
 function closeFrame() {
   layoutTimers.forEach(clearTimeout); layoutTimers = [];
   frame.onload = null; frame.src = 'about:blank';
@@ -427,7 +439,7 @@ renderLog();
 renderSelfDiag().then(d => {
   if (!sessionStorage.getItem('launcher_test_booted')) {
     sessionStorage.setItem('launcher_test_booted', '1');
-    addLog('起動', { standalone: d['standalone(iOS)'], displayMode: d['display-mode standalone'], scope: d['manifest scope'], セーフエリア: d['セーフエリア 上/下'] });
+    addLog('起動', { standalone: d['standalone(iOS)'], displayMode: d['display-mode standalone'], scope: d['manifest scope'], セーフエリア: d['セーフエリア 上/下'], 起動時の背景: getComputedStyle(document.body).backgroundColor });
   }
 });
 window.addEventListener('pageshow', checkReturn);
