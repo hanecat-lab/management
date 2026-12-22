@@ -332,6 +332,8 @@
               height: calc(1px / var(--k)); background: var(--gilt); }
   .bk-spine::before { top: calc(5px / var(--k)); } .bk-spine::after { bottom: calc(7px / var(--k)); }
   .bk-spine img { filter: saturate(.82) sepia(.12); opacity: .9; }
+  .bk-spf { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column;
+            align-items: center; gap: 5px; }   /* 棚の背表紙（.app.spine）と同じ並べ方 */
   .bk-cover { border-radius: 2px 7px 7px 2px; display: flex; flex-direction: column; align-items: center;
               justify-content: center; gap: 18px; padding: 20px;
               background: var(--cloth-07),
@@ -896,16 +898,19 @@ function pageHtml(a, c, mode) {
 }
 function bookHtml(a, D, s0, mode, dust) {
   const c = bookColor(a), tc = bookTc(a), n = nameOf(a);
-  const fs = Math.min(12 / s0, 34), ic = Math.min(22 / s0, 60);
   const iconBig = a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<div class="letter">${esc([...n][0] || '?')}</div>`;
   return `<div class="bk" style="width:${BK_W}px;height:${BK_H}px">
     <div class="bk-back" style="background:${c};transform:translateZ(${-D}px) rotateY(180deg)"></div>
     <div class="bk-edge" style="left:${BK_W - 3}px;width:${D}px;top:4px;height:${BK_H - 8}px;transform:rotateY(90deg)"></div>
     <div class="bk-page" style="transform:translateZ(-1px)">${pageHtml(a, c, mode)}</div>
-    <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};gap:${5 / s0}px;color:${tc};transform:rotateY(-90deg)">
-      ${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="const t=this.parentNode.querySelector(':scope > div');if(t)t.style.marginTop='${16 / s0}px';this.remove()" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
+    <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};color:${tc};transform:rotateY(-90deg)">
+      <!-- 背の文字とアイコンは、棚の背表紙と同じ大きさ（12px）で組み、縮小を打ち消して置く。
+           大きく描いて縮めると、英数字は文字の大きさで字間が変わり、収まった瞬間に題名がずれるため -->
+      <div class="bk-spf" style="width:${D * s0}px;height:${BK_H * s0}px;transform:scale(${1 / s0})">
+        ${a.icon ? `<img class="sp-ic" src="${esc(a.icon)}" alt="" onerror="const t=this.nextElementSibling;if(t)t.classList.add('noicon');this.remove()">` : ''}
+        <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>
+      </div>
       ${dustHtml(dust)}
-      <div style="flex:1 1 0;min-height:0;margin-bottom:${14 / s0}px;writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;line-height:1.1;letter-spacing:.04em;margin-top:${(a.icon ? 7 : 16) / s0}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(n)}</div>
     </div>
     <div class="bk-lid">
       <div class="bk-cover" style="--c:${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
@@ -1032,7 +1037,7 @@ function diagSpine(bk, el, s0) {
   try {
     const textLen = node => { if (!node || !node.firstChild) return 0; const rg = document.createRange(); rg.selectNodeContents(node);
       const r = rg.getBoundingClientRect(); return Math.round(Math.max(r.width, r.height) * 10) / 10; };
-    const fxT = [...bk.querySelectorAll('.bk-spine > div')].pop(), realT = el.querySelector('.sp-nm');
+    const fxT = bk.querySelector('.bk-spine .sp-nm'), realT = el.querySelector('.sp-nm');
     const a = textLen(fxT), b = textLen(realT);
     window.lastSpine = `動く本 ${a}px / 棚 ${b}px（差 ${Math.round((b - a) * 10) / 10}px）・文字 ${parseFloat(getComputedStyle(fxT).fontSize).toFixed(1)}px×${s0.toFixed(2)} / ${getComputedStyle(realT).fontSize}`;
   } catch (e) { window.lastSpine = '測れませんでした: ' + e.message; }
