@@ -57,6 +57,9 @@
   .tab { white-space: nowrap; border-radius: 999px; padding: 6px 12px; font-size: .8rem; }
   .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .status { font-size: .72rem; color: var(--text2); min-height: 1em; padding-top: 4px; }
+  .bknote { min-height: 0; color: #a5362a; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .bklist { max-height: 30vh; overflow: auto; font-size: .72rem; color: var(--text2); background: #faf6ee; border-radius: 6px; padding: 6px 8px; }
+  .bklist div { display: flex; justify-content: space-between; gap: 8px; }
   .editbar { display: none; align-items: center; justify-content: space-between; gap: 8px;
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: .8rem; }
   .editing .editbar { display: flex; }
@@ -420,6 +423,7 @@
   <div class="tabs" id="tabs"></div>
   <div class="editbar"><span id="editHint">ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前・メモ・フォルダー</span><button class="primary" onclick="setEditing(false)">完了</button></div>
   <div class="status" id="status"></div>
+  <div class="status bknote" id="bkNote" onclick="openFullBackup()"></div>
 </div>
 
 <div id="list"></div>
@@ -438,6 +442,7 @@
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
+      <button id="fullBkBtn" onclick="closeSheet('menuBg'); openFullBackup()">📦 全アプリのデータを書き出す・読み込む</button>
       <button onclick="exportData()">📤 設定のバックアップ</button>
       <button onclick="document.getElementById('import-file').click()">📥 設定の復元</button>
       <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
@@ -806,6 +811,7 @@ function render() {
   }
   bindGrids();
   setStatus(refreshing ? document.getElementById('status').textContent : '');
+  updateBackupNote();
 }
 // ===== 本棚の表示 =====
 function hashOf(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -911,6 +917,7 @@ function renderShelf() {
   }
   bindGrids();
   setStatus(refreshing ? document.getElementById('status').textContent : '');
+  updateBackupNote();
 }
 // アイコンの平均色から背表紙の色を作る（1回だけ計算して覚える）
 let colorSaveTimer = null;
@@ -1411,6 +1418,8 @@ function openMenu() {
   document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id)).length + ')';
   document.getElementById('secretBtn').style.display = secretFolder() ? 'none' : '';   // 作った後は出さない
+  const bd = daysSinceBackup();
+  document.getElementById('fullBkBtn').textContent = '📦 全アプリのデータを書き出す・読み込む' + (state.lastFullBackup ? `（前回 ${bd}日前）` : '（まだ書き出していません）');
   document.getElementById('menuInfo').textContent = 'アプリ ' + Object.keys(cache.apps).length + ' 件 ・ ver ' + APP_VERSION;
   document.getElementById('menuBg').classList.add('show');
 }
@@ -1637,6 +1646,83 @@ function importData(ev) {
       saveState(data);
       location.reload();
     } catch (e) { alert('読み込みに失敗しました: ' + e.message); }
+  };
+  reader.readAsText(file);
+  ev.target.value = '';
+}
+
+// ===== 全アプリのデータをまとめて書き出す・読み込む =====
+// アプリはどれも同じ hanecat-lab.github.io の上にあるので、ランチャーの中で使ったアプリの localStorage はここから全部読める。
+// 写真・動画の一時データ（IndexedDB）は大きすぎるので対象外にする。
+const FULL_BK_KIND = 'hanecat-apps-backup';
+const FULL_BK_DAYS = 30;   // この日数書き出していなければ、一覧の上で知らせる
+function backupKeys() {   // 書き出す鍵。ランチャーの一覧のキャッシュは集め直せるので入れない
+  const ks = [];
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== CACHE_KEY) ks.push(k); }
+  return ks.sort();
+}
+function daysSinceBackup() {
+  const base = state.lastFullBackup || state.opensSince || Date.now();
+  return Math.floor((Date.now() - base) / 86400000);
+}
+function updateBackupNote() {
+  const el = document.getElementById('bkNote'); if (!el) return;
+  const hasAppData = backupKeys().some(k => k !== APP_KEY);
+  const d = daysSinceBackup();
+  el.textContent = hasAppData && d >= FULL_BK_DAYS
+    ? (state.lastFullBackup ? `📦 全アプリのデータを ${d}日 書き出していません` : '📦 全アプリのデータをまだ書き出していません') : '';
+}
+const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + 'KB' : (n / 1024 / 1024).toFixed(1) + 'MB';
+async function openFullBackup() {
+  const ks = backupKeys();
+  const sizes = ks.map(k => [k, new Blob([localStorage.getItem(k) || '']).size]).sort((x, y) => y[1] - x[1]);
+  const total = sizes.reduce((t, x) => t + x[1], 0);
+  let dbs = [], usage = '';
+  try { if (indexedDB.databases) dbs = (await indexedDB.databases()).map(d => d.name).filter(Boolean); } catch (e) {}
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.usage) usage = kb(e.usage); } } catch (e) {}
+  document.getElementById('editBody').innerHTML = `<h3>全アプリのデータ</h3>
+    <div style="font-size:.8rem">ランチャーの中で使ったアプリの記録・設定を、1つのファイルにまとめます。<br>
+      前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
+    <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）</label>
+    <div class="bklist">${sizes.map(([k, n]) => `<div><span>${esc(k)}</span><span>${kb(n)}</span></div>`).join('') || 'ありません'}</div>
+    <label>書き出さないもの: 写真・動画などの一時データ（大きすぎるため）</label>
+    <div class="bklist">${dbs.length ? dbs.map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
+      ${usage ? `<div style="margin-top:4px"><span>この端末でランチャー全体が使っている容量</span><span>約${usage}</span></div>` : ''}</div>
+    <div style="font-size:.72rem;color:#a5362a;margin-top:6px">中身は実際の記録です。公開の場所には置かず、ファイルアプリか非公開の care-data-backup に保存してください。</div>
+    <div class="acts"><button onclick="closeSheet('editBg')">閉じる</button>
+      <button onclick="document.getElementById('fullImport').click()">読み込む</button>
+      <button class="primary" onclick="exportAll()">書き出す</button></div>
+    <input type="file" id="fullImport" accept=".json,application/json" style="display:none" onchange="importAll(event)">`;
+  document.getElementById('editBg').classList.add('show');
+}
+function exportAll() {
+  const items = {}; backupKeys().forEach(k => { items[k] = localStorage.getItem(k); });
+  const now = new Date();
+  const data = { kind: FULL_BK_KIND, version: 1, exportedAt: now.toISOString(), origin: location.origin, count: Object.keys(items).length, items };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  const p2 = n => String(n).padStart(2, '0');
+  a.download = `all-apps-backup_${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}_${p2(now.getHours())}${p2(now.getMinutes())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  state.lastFullBackup = Date.now(); saveState();
+  closeSheet('editBg'); updateBackupNote();
+  setStatus(`📦 ${data.count}件を書き出しました`);
+}
+function importAll(ev) {
+  const file = ev.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (e) { alert('ファイルを読めませんでした: ' + e.message); return; }
+    if (!data || data.kind !== FULL_BK_KIND || !data.items || typeof data.items !== 'object') { alert('「全アプリのデータ」のファイルではありません'); return; }
+    const keys = Object.keys(data.items).filter(k => typeof data.items[k] === 'string' && k !== CACHE_KEY);
+    const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '日時不明';
+    if (!confirm(`${when} に書き出した ${keys.length}件 を読み込みます。\n\n同じ名前の記録は、ファイルの内容で上書きされます。ファイルにない記録はそのまま残ります。\n心配なときは、先に今のデータを書き出してください。\n\n読み込みますか？`)) return;
+    let ok = 0; const failed = [];
+    keys.forEach(k => { try { localStorage.setItem(k, data.items[k]); ok++; } catch (e) { failed.push(k); } });
+    alert(failed.length ? `${ok}件を読み込みました。容量が足りず ${failed.length}件 は読み込めませんでした:\n${failed.join('\n')}` : `${ok}件を読み込みました。画面を読み直します`);
+    location.reload();
   };
   reader.readAsText(file);
   ev.target.value = '';
