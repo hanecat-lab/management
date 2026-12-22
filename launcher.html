@@ -268,6 +268,8 @@
                  overflow: hidden; text-overflow: ellipsis; }
   .plate.add { justify-content: center; color: var(--text2); font-weight: 400; background: transparent;
                border-style: dashed; box-shadow: none; }
+  .loose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
+  .loose-head button { flex: none; min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid #d8c7aa; background: #fffaf0; color: var(--ink); font-size: .74rem; }
   .shelf-title { margin: 16px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
   /* 編集モードでフォルダーの順を1段ずつ動かす札 */
   .plate .fmv { display: flex; gap: 4px; }
@@ -782,6 +784,14 @@ function byOrder(list) {
   const pos = new Map(state.order.map((id, i) => [id, i]));
   return list.sort((x, y) => (pos.get(x.id) ?? 1e9) - (pos.get(y.id) ?? 1e9));
 }
+// フォルダーに入れていないアプリ。ふだんは1つにまとめ、ボタンでリポジトリ別に分けられる
+function looseHtml(loose, block) {
+  if (!loose.length) return '';
+  const repos = cache.repos.filter(r => loose.some(a => a.repo === r)), split = !!state.splitRepos;
+  return `<div class="loose-head"><span>フォルダーに入れていないアプリ</span>${repos.length > 1 ? `<button onclick="toggleRepos()">${split ? 'ひとつにまとめる' : 'リポジトリ別に分ける'}</button>` : ''}</div>` +
+    (split ? repos.map(r => block(r, byOrder(loose.filter(a => a.repo === r)))).join('') : block('', byOrder(loose.slice())));
+}
+function toggleRepos() { state.splitRepos = !state.splitRepos; saveState(); render(); }
 function tabsList() {
   const t = [{ key: 'fav', label: '★ よく使う' }, { key: 'recent', label: '最近' }, { key: 'all', label: 'すべて' }];
   cache.repos.forEach(r => t.push({ key: 'repo:' + r, label: r }));
@@ -836,7 +846,7 @@ function render() {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));   // フォルダーに入っていないアプリ
     list.innerHTML = `<h2>フォルダー</h2><div class="grid" data-sort="folders">${publicFolders().map(folderTile).join('')}
         <div class="app addf" data-id="addfolder"><div class="ic">＋</div><div class="nm">フォルダーを作る</div></div></div>` +
-      cache.repos.map(r => section(r, byOrder(loose.filter(a => a.repo === r)), 'order')).join('');
+      looseHtml(loose, (t, l) => (t ? `<h2>${esc(t)}</h2>` : '') + section('', l, 'order'));
   } else {
     const r = tab.slice(5);
     list.innerHTML = section('', byOrder(apps.filter(a => a.repo === r)), 'order') || '<div class="empty">表示するアプリがありません</div>';
@@ -946,10 +956,7 @@ function renderShelf() {
           : '›'}</div>` +
         shelf(appsInFolder(f.id), 'order', 'まだアプリが入っていません')).join('') +
       `<div class="plate add" onclick="createFolder()">＋ フォルダー（棚）を作る</div>` +
-      cache.repos.map(r => {
-        const list = byOrder(loose.filter(a => a.repo === r));
-        return list.length ? `<div class="shelf-title">${esc(r)}</div>` + shelf(list, 'order') : '';
-      }).join('');
+      looseHtml(loose, (t, l) => (t ? `<div class="shelf-title">${esc(t)}</div>` : '') + shelf(l, 'order'));
   } else {
     const r = tab.slice(5);
     list.innerHTML = shelf(byOrder(apps.filter(a => a.repo === r)), 'order', '表示するアプリがありません');
