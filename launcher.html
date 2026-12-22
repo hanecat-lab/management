@@ -260,6 +260,11 @@
   .plate.add { justify-content: center; color: var(--text2); font-weight: 400; background: transparent;
                border-style: dashed; box-shadow: none; }
   .shelf-title { margin: 16px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
+  /* 編集モードでフォルダーの順を1段ずつ動かす札 */
+  .plate .fmv { display: flex; gap: 4px; }
+  .plate .fmv button { width: 34px; height: 30px; padding: 0; border-radius: 4px; border: 1px solid #d8c7aa; background: #fffaf0;
+                       color: var(--ink); font-size: .8rem; }
+  .plate .fmv button:disabled { opacity: .3; }
   .desk { margin: 10px -4px; padding: 18px 10px 22px; border-radius: 6px;
           background: linear-gradient(#b88f69, #a37b57); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 3px 6px rgba(0,0,0,.2);
           display: flex; flex-direction: column; align-items: center; }
@@ -402,7 +407,7 @@
 
 <div class="top">
   <div class="bar">
-    <input type="search" id="q" placeholder="アプリを探す" oninput="render()">
+    <input type="search" id="q" placeholder="アプリを探す" oninput="render()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <button onclick="refresh(true)" title="一覧を更新">↻</button>
     <button onclick="openMenu()" title="設定">⚙︎</button>
   </div>
@@ -422,6 +427,7 @@
     <div class="col">
       <button onclick="closeSheet('menuBg'); setEditing(true)">並べ替え・整理する</button>
       <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
+      <button id="secretBtn" onclick="closeSheet('menuBg'); createSecret()">🔒 シークレットフォルダーを作る</button>
       <button id="viewBtn" onclick="toggleView()"></button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
@@ -656,9 +662,72 @@ function norm(s) {
     .replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
 function folderById(fid) { return state.folders.find(f => f.id === fid); }
-function appsInFolder(fid) { return byOrder(visibleApps().filter(a => state.folderOf[a.id] === fid)); }
+function appsInFolder(fid) { return byOrder(visibleApps(true).filter(a => state.folderOf[a.id] === fid)); }
+// ===== シークレットフォルダー: 検索欄に合言葉を入れた時だけ出す。それ以外はどこにも出さない =====
+function secretFolder() { return state.folders.find(f => f.secret); }
+function publicFolders() { return state.folders.filter(f => !f.secret); }
+function isSecret(id) { const f = folderById(state.folderOf[id]); return !!(f && f.secret); }
+function secretOpen() {
+  const q = document.getElementById('q').value.trim();
+  return !!(secretFolder() && state.secretWord && q && norm(q) === norm(state.secretWord));
+}
+function lockSecret() { if (secretOpen()) document.getElementById('q').value = ''; }
+function secretHtml(asShelf) {
+  const f = secretFolder(), apps = appsInFolder(f.id);
+  return `<div class="fhead"><button onclick="lockSecret();render()">‹ 閉じる</button><h1>🔒 ${esc(f.name)}</h1><button onclick="editSecret()">✎</button></div>
+    <div class="fmemo">検索欄を消す・アプリから戻る・ランチャーを閉じると、また隠れます</div>
+    <div class="frow"><button onclick="openPicker('${f.id}')">＋ アプリを選んで追加・外す</button><button onclick="deleteSecret()">シークレットをやめる</button></div>` +
+    (asShelf ? shelf(apps, 'order', 'まだアプリが入っていません') : (section('', apps, 'order') || '<div class="empty">まだアプリが入っていません</div>'));
+}
+function createSecret() {
+  if (secretFolder()) return;
+  const w = prompt('シークレットフォルダーの合言葉を決めてください。\n検索欄にこの合言葉を入れた時だけ、フォルダーが現れます。');
+  if (!w || w.trim().length < 2) { if (w !== null) alert('合言葉は2文字以上にしてください'); return; }
+  if (prompt('確認のため、もう一度入れてください') !== w) { alert('合言葉が一致しませんでした。もう一度作り直してください'); return; }
+  const f = { id: 'f' + Date.now().toString(36), name: 'シークレット', memo: '', secret: true };
+  state.folders.push(f); state.secretWord = w.trim(); saveState();
+  openFolderId = null; editing = false;
+  document.getElementById('q').value = w.trim();
+  render(); window.scrollTo(0, 0);
+  openPicker(f.id);
+}
+function editSecret() {
+  const f = secretFolder(); if (!f || !secretOpen()) return;
+  document.getElementById('editBody').innerHTML = `<h3>シークレットフォルダー</h3>
+    <label>名前</label><input type="text" id="esName" value="${esc(f.name)}">
+    <label>合言葉（変える時だけ入れる）</label><input type="text" id="esWord" placeholder="今の合言葉のまま" autocomplete="off" autocapitalize="off">
+    <div class="acts"><button onclick="closeSheet('editBg')">キャンセル</button><button class="primary" onclick="saveSecret()">保存</button></div>`;
+  document.getElementById('editBg').classList.add('show');
+}
+function saveSecret() {
+  const f = secretFolder(); if (!f) return;
+  const n = document.getElementById('esName').value.trim(); if (n) f.name = n;
+  const w = document.getElementById('esWord').value.trim();
+  if (w && w.length < 2) { alert('合言葉は2文字以上にしてください'); return; }
+  if (w) { state.secretWord = w; document.getElementById('q').value = w; }
+  saveState(); closeSheet('editBg'); render();
+}
+function deleteSecret() {
+  const f = secretFolder(); if (!f) return;
+  if (!confirm('シークレットフォルダーをやめますか？\n中のアプリは消えず、ふつうの棚に戻って誰でも見える状態になります。')) return;
+  state.folders = state.folders.filter(x => x.id !== f.id);
+  Object.keys(state.folderOf).forEach(id => { if (state.folderOf[id] === f.id) delete state.folderOf[id]; });
+  delete state.secretWord;
+  document.getElementById('q').value = '';
+  saveState(); render();
+}
+// ランチャーを裏に回したら、すぐ隠す
+document.addEventListener('visibilitychange', () => { if (document.hidden && secretOpen()) { lockSecret(); render(); } });
+// フォルダーの順を1段動かす（シークレットは数えない）
+function moveFolder(fid, dir) {
+  const pub = publicFolders(), i = pub.findIndex(f => f.id === fid), j = i + dir;
+  if (i < 0 || j < 0 || j >= pub.length) return;
+  const a = state.folders.indexOf(pub[i]), b = state.folders.indexOf(pub[j]);
+  [state.folders[a], state.folders[b]] = [state.folders[b], state.folders[a]];
+  saveState(); render();
+}
 function nameOf(a) { return state.names[a.id] || a.title || a.path.split('/').pop().replace(/\.html?$/i, ''); }
-function visibleApps() { return Object.values(cache.apps).filter(a => !state.hidden[a.id]); }
+function visibleApps(withSecret) { return Object.values(cache.apps).filter(a => !state.hidden[a.id] && (withSecret || !isSecret(a.id))); }
 function normalizeOrder() {
   const ids = Object.keys(cache.apps);
   const known = new Set(state.order);
@@ -674,7 +743,7 @@ function tabsList() {
   return t;
 }
 // 開いた時のタブは起動時に1回だけ決める（★を付けた途端に表示が切り替わらないように）
-const startTab = state.favs.some(id => cache.apps[id] && !state.hidden[id]) ? 'fav' : 'all';
+const startTab = state.favs.some(id => cache.apps[id] && !state.hidden[id] && !isSecret(id)) ? 'fav' : 'all';
 function currentTab() {
   const keys = tabsList().map(t => t.key);
   if (state.tab && keys.includes(state.tab)) return state.tab;
@@ -697,7 +766,9 @@ function render() {
     list.innerHTML = `<div class="empty">${refreshing ? '一覧を集めています…' : '一覧がまだありません。↻ で更新してください'}</div>`;
     return;
   }
-  if (q) {
+  if (secretOpen()) {
+    list.innerHTML = secretHtml(false);
+  } else if (q) {
     const nq = norm(q);
     const hits = byOrder(apps.filter(a => {
       const f = folderById(state.folderOf[a.id]);
@@ -711,14 +782,14 @@ function render() {
       <div class="frow"><button onclick="openPicker('${f.id}')">＋ アプリを選んで追加・外す</button><button onclick="deleteFolder()">フォルダーを削除</button></div>` +
       (section('', appsInFolder(f.id), 'order') || '<div class="empty">まだアプリが入っていません</div>');
   } else if (tab === 'fav') {
-    const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id]);
+    const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
     list.innerHTML = section('', favs, 'fav') || '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
   } else if (tab === 'recent') {
-    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id]);
+    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
     list.innerHTML = section('', rec, null) || '<div class="empty">まだありません</div>';
   } else if (tab === 'all') {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));   // フォルダーに入っていないアプリ
-    list.innerHTML = `<h2>フォルダー</h2><div class="grid" data-sort="folders">${state.folders.map(folderTile).join('')}
+    list.innerHTML = `<h2>フォルダー</h2><div class="grid" data-sort="folders">${publicFolders().map(folderTile).join('')}
         <div class="app addf" data-id="addfolder"><div class="ic">＋</div><div class="nm">フォルダーを作る</div></div></div>` +
       cache.repos.map(r => section(r, byOrder(loose.filter(a => a.repo === r)), 'order')).join('');
   } else {
@@ -789,8 +860,10 @@ function renderShelf() {
     list.innerHTML = `<div class="empty">${refreshing ? '一覧を集めています…' : '一覧がまだありません。↻ で更新してください'}</div>`;
     return;
   }
-  const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id]);
-  if (q) {
+  const favs = state.favs.map(id => cache.apps[id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
+  if (secretOpen()) {
+    list.innerHTML = secretHtml(true);
+  } else if (q) {
     const nq = norm(q);
     const hits = byOrder(apps.filter(a => {
       const f = folderById(state.folderOf[a.id]);
@@ -807,13 +880,15 @@ function renderShelf() {
     list.innerHTML = favs.length ? coverShelf(favs, 'fav')
       : '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
   } else if (tab === 'recent') {
-    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id]);
+    const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
     list.innerHTML = rec.length ? `<div class="desk">${rec.map(flat).join('')}</div>` : '<div class="empty">まだありません</div>';
   } else if (tab === 'all') {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));
     list.innerHTML =
       (favs.length ? `<div class="shelf-title">★ よく使う</div>` + coverShelf(favs, 'fav') : '') +
-      state.folders.map(f => `<div class="plate" onclick="openFolderView('${f.id}')">📁 ${esc(f.name)}<small>${esc(f.memo || '')}</small>›</div>` +
+      publicFolders().map((f, i, all) => `<div class="plate" onclick="openFolderView('${f.id}')">📁 ${esc(f.name)}<small>${esc(f.memo || '')}</small>${editing
+          ? `<span class="fmv"><button onclick="event.stopPropagation();moveFolder('${f.id}',-1)"${i ? '' : ' disabled'}>▲</button><button onclick="event.stopPropagation();moveFolder('${f.id}',1)"${i < all.length - 1 ? '' : ' disabled'}>▼</button></span>`
+          : '›'}</div>` +
         shelf(appsInFolder(f.id), 'order', 'まだアプリが入っていません')).join('') +
       `<div class="plate add" onclick="createFolder()">＋ フォルダー（棚）を作る</div>` +
       cache.repos.map(r => {
@@ -1247,7 +1322,7 @@ function openPicker(fid) {
   pickFolderId = fid;
   document.getElementById('pickTitle').textContent = `「${f.name}」に入れるアプリを選ぶ`;
   document.getElementById('pickQ').value = '';
-  const apps = byOrder(visibleApps()).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
+  const apps = byOrder(visibleApps(secretOpen())).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
   document.getElementById('pickList').innerHTML = apps.map(a => {
     const cur = folderById(state.folderOf[a.id]);
     const note = cur && cur.id !== fid ? `<br><small>「${esc(cur.name)}」から移動します</small>` : '';
@@ -1281,7 +1356,7 @@ function openAppInfo(id) {
     <label>用途メモ（何に使うアプリか）</label><textarea id="eaMemo">${esc(state.memos[id] || '')}</textarea>
     <label>フォルダー</label><select id="eaFolder">
       <option value="">なし</option>
-      ${state.folders.map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}
+      ${state.folders.filter(f => !f.secret || secretOpen() || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${f.secret ? '🔒 ' : ''}${esc(f.name)}</option>`).join('')}
       <option value="__new">＋ 新しいフォルダーを作る</option>
     </select>
     <div style="font-size:.7rem;color:var(--text2)">${esc(a.repo + '/' + a.path)}</div>
@@ -1324,13 +1399,14 @@ function openMetaLog() {
 function openMenu() {
   document.getElementById('metaLogBtn').style.display = DIAG ? '' : 'none';
   document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
-  document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id]).length + ')';
+  document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id)).length + ')';
+  document.getElementById('secretBtn').style.display = secretFolder() ? 'none' : '';   // 作った後は出さない
   document.getElementById('menuInfo').textContent = 'アプリ ' + Object.keys(cache.apps).length + ' 件 ・ ver ' + APP_VERSION;
   document.getElementById('menuBg').classList.add('show');
 }
 function closeSheet(id) { document.getElementById(id).classList.remove('show'); }
 function openHidden() {
-  const ids = Object.keys(state.hidden).filter(id => cache.apps[id]);
+  const ids = Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id));
   document.getElementById('hiddenList').innerHTML = ids.length ? ids.map(id => {
     const a = cache.apps[id];
     return `<div class="hrow"><div class="ic" style="background:${colorOf(id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}</div>
@@ -1452,7 +1528,7 @@ function launchApp(a, viaBook) {
   current = a;
   a.firstSeen = 0; saveCache();
   recordOpen(id);
-  state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);
+  if (!isSecret(id)) state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);   // シークレットは「最近」に残さない
   saveState();
   const wrap = document.getElementById('frameWrap');
   wrap.innerHTML = '';
@@ -1483,6 +1559,7 @@ function closeApp() {
   document.getElementById('fbtns').className = state.pos || 'tl';
   document.getElementById('diag').classList.remove('show');
   current = null;
+  lockSecret();   // アプリから戻ったらシークレットは隠す
   render();
   if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す
 }
