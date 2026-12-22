@@ -1076,6 +1076,7 @@ const BK_W = 210, BK_H = 300;   // 動かす本の基本の大きさ（拡大縮
 // 動きの長さ（ミリ秒）。取り出す / 表紙を開く / 表紙を閉じる / 棚へ戻す
 const MS_PULL = 1500, MS_OPEN = 1600, MS_CLOSE_LID = 800, MS_CLOSE_BACK = 1000;
 const MS_STAMP = 380;   // 日付印を押す
+const MS_SHOW = 450;    // アプリが浮かび上がる
 let fxAnims = [], fxDiag = null, fxSkipped = false;
 // 開いた日を記録する（同じ日は1件にまとめ、直近12日分を残す）
 function recordOpen(id) {
@@ -1722,9 +1723,14 @@ async function useBook() {
   await new Promise(r => setTimeout(r, 250));
   bookState = null;
   const wrap = document.getElementById('frameWrap');
-  wrap.style.transition = 'opacity .2s'; wrap.style.opacity = '1';
-  document.getElementById('fbtns').className = (state.pos || 'tl') + ' show';
-  setTimeout(() => { fxEnd('開く'); bs.el.style.visibility = ''; }, 200);
+  // 本・机・部屋の光より手前で、アプリをゆっくり浮かび上がらせる。覆いきってから本を片付けるので、消える瞬間は見えない
+  wrap.style.zIndex = '1600'; fxSkipped = false;   // 本を開く動きを飛ばしていても、ここは飛ばさない
+  const show = wrap.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MS_SHOW, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+  await fxWait(show, MS_SHOW);
+  wrap.style.opacity = '1'; wrap.style.willChange = ''; show.cancel();
+  const btns = document.getElementById('fbtns');
+  btns.className = (state.pos || 'tl') + ' show'; fxEnd('開く'); bs.el.style.visibility = ''; wrap.style.zIndex = '';
+  btns.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
 }
 async function shelveBook() {
   const bs = bookState; if (!bs || bs.phase !== 'spread') return;
@@ -1770,7 +1776,7 @@ function launchApp(a, viaBook) {
   wrap.appendChild(f);
   wrap.classList.add('show');
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
-  wrap.style.transition = 'none'; wrap.style.opacity = viaBook ? '0' : '1';
+  wrap.style.transition = 'none'; wrap.style.opacity = viaBook ? '0' : '1'; wrap.style.zIndex = ''; wrap.style.willChange = viaBook ? 'opacity' : '';
   if (!viaBook) document.getElementById('fbtns').className = (state.pos || 'tl') + ' show';
   return loaded;
 }
