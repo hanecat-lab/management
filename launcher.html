@@ -294,29 +294,11 @@
 
   /* ===== 棚に住む猫 =====  棚の空いた所（.cat-lane）にいる */
   .cat-lane { position: absolute; pointer-events: none; clip-path: inset(-70px 0 -40px 0); -webkit-user-select: none; user-select: none; }
-  .cat-in { position: absolute; bottom: -3px; width: 66px; height: 55px; }
-  .cat-in.flip { transform: scaleX(-1); }
+  .cat-in { position: absolute; left: 0; bottom: -3px; width: 66px; height: 55px; will-change: transform; }
   .cat { display: block; width: 66px; height: 55px; overflow: visible; }
   .cat path, .cat ellipse { pointer-events: auto; cursor: pointer; }
-  .cat .ct-tail { animation: ctTail 3.4s ease-in-out infinite alternate; transform-origin: 82px 90px;
-                  animation-delay: var(--tp, 0s); }   /* 姿が替わっても、しっぽの揺れは途切れさせない */
-  .ct-turnA, .ct-turnB, .ct-stand, .ct-crouch, .ct-front { animation: ctTurn .16s ease-out; transform-origin: 50% 94%; }
-  .ct-sleep .ct-tail, .ct-wake .ct-tail { transform-origin: 102px 90px; animation-duration: 4.6s; }
-  .cat .ct-tail.up { transform-origin: 100px 66px; animation-duration: 1.1s; }
-  .ct-sleep .ct-body { animation: ctBreath 2.6s ease-in-out infinite alternate; transform-origin: 70px 94px; }
-  .ct-look .ct-open { animation: ctBlink 2.4s linear infinite; transform-origin: 0 -2.6px; }
-  .ct-walk .ct-l1, .ct-walk .ct-l2 { transform-box: fill-box; transform-origin: 50% 0; animation: ctLeg .36s ease-in-out infinite alternate; }
-  .ct-walk .ct-l2 { animation-direction: alternate-reverse; }
-  .cat-in.purr { animation: ctPurr .12s linear infinite alternate; }
   .cat-in .goro { position: absolute; left: 40px; top: -8px; font: 9px "Hiragino Mincho ProN", serif; color: #6b5a48; white-space: nowrap; animation: ctGoro 2.2s ease-out forwards; }
-  @keyframes ctTail { from { transform: rotate(2deg); } to { transform: rotate(-9deg); } }
-  @keyframes ctTurn { from { transform: scale(.96, 1.015); } to { transform: none; } }
-  @keyframes ctBreath { from { transform: scaleY(1); } to { transform: scaleY(1.035); } }
-  @keyframes ctBlink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.08); } }
-  @keyframes ctLeg { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
-  @keyframes ctPurr { from { transform: translateX(-.3px); } to { transform: translateX(.3px); } }
   @keyframes ctGoro { 0% { opacity: 0; transform: translateY(4px); } 20%, 70% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px); } }
-  body:has(#fbtns.show) .cat * { animation-play-state: paused; }   /* アプリを使っている間は止める */
 
   /* ===== 本を取り出す動き ===== */
   /* 書斎の光: 時刻で朝の日差し・夕方の西日・夜のランプに移ろう。操作は受けない */
@@ -1800,65 +1782,97 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) upda
 
 // ===== 棚に住む猫（白黒のハチワレ） =====
 // 本に重ならないよう、棚の最後の段の空いた所にだけいる。なでると目を細め、しっぽを押すと次の棚へ歩く。
-function catSvg(pose) {
-  const B = 'url(#ctB)', W = 'url(#ctW)', K = '#2b2625', w0 = '#f8f2e8', PINK = '#d99a8c';
-  const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const HEAD = 'M-19 -4 C-21 -15 -20 -24 -18 -26 C-13 -24.5 -8 -20.5 -6 -17.5 H6 C8 -20.5 13 -24.5 18 -26 C20 -24 21 -15 19 -4 C20 8 12 14 0 14 C-12 14 -20 8 -19 -4 Z';
-  // 顔: 額から八の字に分かれる白。eyes は open / shut
-  const face = (x, y, s, eyes, rot) => `<g transform="translate(${x} ${y}) rotate(${rot || 0}) scale(${s})"><g class="ct-head">
-    <path d="${HEAD}" fill="${B}"/><path d="M-16.6 -14 L-16.4 -21.5 L-10.4 -17.4 Z M16.6 -14 L16.4 -21.5 L10.4 -17.4 Z" fill="${PINK}" opacity=".75"/>
-    <path d="M0 -11 C1.6 -5 4 -.6 8.5 2 C12 4 16 4.4 19.2 3.4 C17.5 10.6 10 14 0 14 C-10 14 -17.5 10.6 -19.2 3.4 C-16 4.4 -12 4 -8.5 2 C-4 -.6 -1.6 -5 0 -11 Z" fill="${W}"/>
-    <g class="ct-open"${eyes === 'shut' ? ' style="display:none"' : ''}><ellipse cx="-8.6" cy="-2.6" rx="3.3" ry="3.5" fill="#d8b552"/><ellipse cx="8.6" cy="-2.6" rx="3.3" ry="3.5" fill="#d8b552"/><ellipse cx="-8.6" cy="-2.6" rx="1.5" ry="2.8" fill="#1a1514"/><ellipse cx="8.6" cy="-2.6" rx="1.5" ry="2.8" fill="#1a1514"/><circle cx="-7.8" cy="-3.9" r=".8" fill="#fff"/><circle cx="9.4" cy="-3.9" r=".8" fill="#fff"/></g>
-    <g class="ct-shut"${eyes === 'shut' ? '' : ' style="display:none"'}>${line('M-12 -2.8 Q-8.8 .4 -5.6 -2.4 M5.6 -2.4 Q8.8 .4 12 -2.8', '#d9ccba', 1.5)}</g>
-    <path d="M-2 4 H2 L0 6.2 Z" fill="${PINK}"/>${line('M0 6.2 Q-1.7 9 -4.4 7.9 M0 6.2 Q1.7 9 4.4 7.9', '#5b4a42', 1)}
-    ${line('M-13 6 L-23 4.6 M-13 8 L-22.5 9 M13 6 L23 4.6 M13 8 L22.5 9', '#8d7f72', .6)}</g></g>`;
-  // 斜め左を向いた顔（振り返る途中）
-  const faceTurn = (x, y) => `<g transform="translate(${x} ${y}) rotate(-3)"><clipPath id="ctH"><path d="${HEAD}"/></clipPath>
-    <path d="${HEAD}" fill="${B}"/><path d="M-17.4 -14 L-17 -21.5 L-12.6 -17.6 Z M14.6 -14.5 L15.6 -21.5 L8.6 -17.4 Z" fill="${PINK}" opacity=".75"/>
-    <path clip-path="url(#ctH)" d="M-6.5 -11 C-5 -5 -3 -.6 1.5 2 C5 4 9.5 4.6 13 8.6 C9 14 2 15 -2 15 C-12 15 -20 11 -22 3 C-17.5 3.8 -14.5 3 -12.5 1.6 C-9.5 -.6 -7.6 -5 -6.5 -11 Z" fill="${W}"/>
-    <ellipse cx="-14.4" cy="-2.6" rx="2.3" ry="3.4" fill="#d8b552"/><ellipse cx="2.2" cy="-2.6" rx="3.2" ry="3.5" fill="#d8b552"/><ellipse cx="-15" cy="-2.6" rx="1.1" ry="2.7" fill="#1a1514"/><ellipse cx="1.4" cy="-2.6" rx="1.5" ry="2.8" fill="#1a1514"/><circle cx="2.2" cy="-3.9" r=".8" fill="#fff"/>
-    <path d="M-9.6 4 H-6 L-7.9 6.2 Z" fill="${PINK}"/>${line('M-7.9 6.2 Q-9.4 8.8 -11.6 7.8 M-7.9 6.2 Q-6.2 9 -3.6 7.9', '#5b4a42', 1)}
-    ${line('M-16 6 L-24 4.8 M-15.5 8 L-23.5 9.2 M5 6 L15 4.4 M5 8 L14.6 9', '#8d7f72', .6)}</g>`;
-  const leg = (cls, x1, y1, x2, y2, w) => `<g class="${cls}">${line(`M${x1} ${y1} L${x2} ${y2}`, K, w)}${line(`M${x1 + (x2 - x1) * .72} ${y1 + (y2 - y1) * .72} L${x2} ${y2}`, w0, w)}</g>`;
-  const defs = `<defs><linearGradient id="ctB" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#5c5350"/><stop offset=".45" stop-color="#38312f"/><stop offset="1" stop-color="#241f1e"/></linearGradient>
-    <linearGradient id="ctW" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#e4d8c6"/></linearGradient></defs>`;
-  // 棚板の上で横へ巻くしっぽ（先だけ白い）
-  const tail = (d, tip, w) => `<g class="ct-tail">${line(d, K, w)}${line(tip, w0, w)}</g>`;
-  let g = '';
-  if (pose === 'turnB') {   // 横向き
-    g = tail('M78 89.5 C92 94 105 92 107.5 83.5 C109 77.5 103.5 74.5 100.5 78', 'M107.2 84.5 C109 77.5 103.5 74.5 100.5 78', 6) +
-      `<path d="M50 44 C44 52 40.5 62 41 74 C41.4 82 42 88 42 94 H77 C85.6 93.6 88.6 88 87 79 C85 64 77 50 67 43 Z" fill="${B}"/>
-      <path d="M50 44 C44 52 40.5 62 41 74 C41.4 82 42 88 42 94 H51 C55.6 86 57.4 77 56.4 68 C55.6 60 55 52 58 44 Z" fill="${W}"/>
-      <path d="M38.6 94 C37.8 89.8 41 87.4 45.4 87.4 C49.8 87.4 52.8 90 52.2 94 Z M61 94 C60.4 90.4 64 88.6 68.4 88.6 C72.8 88.6 76 90.6 75.6 94 Z" fill="#fffaf1"/>` + faceTurn(56, 36);
-  } else if (pose === 'back' || pose === 'turnA' || pose === 'look' || pose === 'front' || pose === 'purr') {   // front: 向き直る途中。しっぽは体に隠れる
-    const body = 'M60 42 C78 46 90 66 88 84 C87 92 82 94 74 94 H46 C38 94 33 92 32 84 C30 66 42 46 60 42 Z';
-    g = (pose === 'front' ? '' : tail('M78 89.5 C92 94 105 92 107.5 83.5 C109 77.5 103.5 74.5 100.5 78', 'M107.2 84.5 C109 77.5 103.5 74.5 100.5 78', 6)) + `<path d="${body}" fill="${B}"/>` +
-      `<path d="M35 94 C34.4 90.4 38 89 41.4 89.4 C45 89.8 47 92 46.6 94 Z M85 94 C85.6 90.4 82 89 78.6 89.4 C75 89.8 73 92 73.4 94 Z" fill="${W}"/>` +
-      (pose === 'turnA' ? faceTurn(59, 36) : pose !== 'back' ?   // 前を向いた姿: 胸からお腹まで白く、前足を手前にそろえる
-        `<path d="M49 46 C53 51 67 51 71 46 C75 55 78 68 76.5 80 C75.6 88 73 94 70 94 H50 C47 94 44.4 88 43.5 80 C42 68 45 55 49 46 Z" fill="${W}"/>
-        <path d="M46.6 94 C45.6 89.6 48.6 86.8 53 86.8 C57.4 86.8 60 89.6 59.4 94 Z M60.6 94 C60 89.6 62.6 86.8 67 86.8 C71.4 86.8 74.4 89.6 73.4 94 Z" fill="#fffaf1" stroke="#cdbda6" stroke-width=".9" stroke-linejoin="round"/>` + face(60, 37, 1, pose === 'purr' ? 'shut' : 'open', -5) :
-        `<g class="ct-head"><path d="${HEAD}" transform="translate(60 35)" fill="${B}"/><path d="M44 21 L44 15 L49.4 18.6 Z M76 21 L76 15 L70.6 18.6 Z" fill="#6f6460" opacity=".6"/>` +
-        `<path d="M41.4 37 C42 44 47 47.6 52 48.4 C47.4 45 44 41.6 41.4 37 Z M78.6 37 C78 44 73 47.6 68 48.4 C72.6 45 76 41.6 78.6 37 Z" fill="${W}"/></g>`);
-  } else if (pose === 'sleep' || pose === 'wake') {
-    g = tail('M100 89.5 C110 94 117.5 88 115.5 81.5 C114.2 77.6 109.6 78 109 81.5', 'M116 85 C116.4 77.4 110 76.8 109 81.5', 5.6) + `<g class="ct-body"><path d="M34 80 C40 66 60 60 82 63 C102 66 110 78 108 94 H34 Z" fill="${B}"/>`  + '</g>' +
-      `<path d="M44 94 C43 90 47 88 52 88.2 C57 88.4 60 91 59.6 94 Z M56 94 C55.6 91 59 89.4 63.4 89.6 C67.6 89.8 70 91.8 69.6 94 Z" fill="${W}"/>` + face(31, 80, 1, pose === 'wake' ? 'open' : 'shut', -3);
-  } else if (pose === 'stretch') {
-    g = `<g class="ct-tail up">${line('M102 64 C112 56 111 42 105 33', K, 6.6)}${line('M108.6 40 L105 33', w0, 6.6)}</g>` + leg('', 96, 74, 95, 91, 8) + leg('', 104, 72, 106, 91, 8) +
-      `<path d="M32 90 C38 76 62 62 86 57 C102 54 112 64 107 78 C100 86 70 88 48 93 C38 95 30 95 32 90 Z" fill="${B}"/><path d="M44 93.4 C58 90 78 87 95 83 C78 84 58 85 44 93.4 Z" fill="${W}"/>` +
-      leg('', 46, 90, 14, 91.4, 6.6) + face(35, 78, .92, 'shut', 4);
-  } else if (pose === 'crouch') {   // 腰を下ろす途中
-    g = tail('M88 89.5 C99 94 110 91.5 112 83 C113 77 108 74 105 77.5', 'M111.6 84 C113 77 108 74 105 77.5', 6) + leg('', 58, 74, 58, 91, 7.2) +
-      `<path d="M43 56 C52 49 66 53 77 61 C89 69 97 81 95.4 89.4 C94.6 93.4 91 94 86 94 H70 C64 90 60 84 52 81.6 C43 79 39.6 66 43 56 Z" fill="${B}"/>
-      <path d="M43 56 C39.6 66 43 79 52 81.6 C56 76 55.6 66 50 57 Z" fill="${W}"/><path d="M72 94 C71.4 90.4 75 88.6 79.4 88.6 C83.8 88.6 87 90.6 86.6 94 Z" fill="#fffaf1"/>` + leg('', 49, 76, 48, 91, 7.6) + face(44, 47, .97, 'open', -2);
-  } else if (pose === 'walk' || pose === 'stand') {
-    g = `<g transform="translate(0 4.5)"><g class="ct-tail up">${line('M99 63 C112 60 115 46 108 34', K, 6.6)}${line('M111.4 41 L108 34', w0, 6.6)}</g>` + leg('ct-l2', 50, 76, 50, 86.6, 7.2) + leg('ct-l1', 90, 76, 90, 86.6, 7.2) +
-      `<path d="M36 62 C46 53 86 52 99 58 C107 63 107 76 99 80 H46 C35 79 31 69 36 62 Z" fill="${B}"/><path d="M42 78 C56 74 82 75 96 80.6 C84 84 54 84 42 78 Z" fill="${W}"/>` +
-      leg('ct-l1', 56, 77, 56, 86.6, 7.6) + leg('ct-l2', 98, 75, 98, 86.6, 7.6) + face(33, 54, .95, 'open', 0) + '</g>';
+// 絵を差し替えるのではなく、輪郭・顔の向き・しっぽ・足を数値で持ち、毎コマ少しずつ目標の姿へ寄せて描く（動きが途切れない）。
+// 座標は 120×100、足元は y=94。どの姿も左向きで書き、右向きは mirror で作る。
+// b: 体の輪郭10点 / w: 白い胸・お腹8点（体の外にある分は隠れる）/ t: しっぽ / h: 頭[x,y,傾き,大きさ,向き(0正面 -25斜め左 -180背中),目の開き]
+// l: 足4本（左前・右前・左後・右後）[付け根x,y, 足先x,y, 太さ, 黒い脚の濃さ, 白い足先の太さ, 靴下の長さ, 縁の濃さ, 体より手前か] / m: しっぽの揺れの中心・幅、息の大きさ
+const CAT_SIT = [51,45, 41,57, 33,75, 36,92.5, 50,94, 70,94, 84,92.5, 87,75, 79,57, 69,45];
+const CAT_TAIL = [78,89.5, 92,94, 105,92, 107.5,83.5, 109,77.5, 103.5,74.5, 100.5,78];
+const CAT_POSE = {
+  back: { b: CAT_SIT, w: [46,43, 33,58, 25,76, 27,95, 28,95, 28,78, 35,59, 47,43], t: CAT_TAIL, h: [60,35.5,0,1,-180,1], m: [-3.5,5.5,.5],
+    l: [[40,86,40,91,7,0,0,0,0,1], [80,86,80,91,7,0,0,0,0,1], [41,88,40.6,93,7,0,10,0,0,1], [79,88,79.4,93,7,0,10,0,0,1]] },
+  side: { b: [50,45, 43.5,57, 41,75, 43,92.5, 54,94, 70,94, 84,92, 87,77, 79,58, 67,44], w: [46,43, 38,58, 36,78, 38,96, 51,96, 57,78, 56.5,61, 57,43], t: CAT_TAIL, h: [56,36,-3,1,-25,1], m: [-3.5,5.5,.5],
+    l: [[46,80,45.5,92.6,7,0,12.5,0,0,1], [51,80,51,92.6,7,0,0,0,0,0], [68,88,68.5,93,7,0,13,0,0,1], [76,88,77,92.6,7,0,0,0,0,0]] },
+  front: { b: CAT_SIT, w: [49,43, 44.5,60, 43.5,80, 49,96, 71,96, 76.5,80, 75.5,60, 71,43], t: CAT_TAIL, h: [60,37,-4,1,0,1], m: [-3.5,5.5,.5],
+    l: [[67,82,67,92.4,7,0,12.4,0,.9,1], [53,82,53,92.4,7,0,12.4,0,.9,1], [79,88,79.4,93,7,0,10,0,0,1], [41,88,40.6,93,7,0,10,0,0,1]] },
+  crouch: { b: [43,56, 41,67, 45,77, 53,82, 62,89, 76,94, 91,92.5, 94.5,83, 81,64, 58,53], w: [38,54, 35,66, 38,79, 48,86, 53,83, 55,76, 55,67, 51,54],
+    t: [88,89.5, 99,94, 110,91.5, 112,83, 113,77, 108,74, 105,77.5], h: [44,47,-2,.97,-14,1], m: [-3.5,5,.3],
+    l: [[49,76,48,90.4,7.4,1,7.4,.24,0,1], [58,75,58,90.4,7,1,7,.24,0,0], [79,89,79.4,92.8,7,0,13,0,0,1], [84,89,86,92.6,7,0,0,0,0,0]] },
+  stand: { b: [37,66, 34,73, 38,81, 48,84.5, 62,85.5, 80,85.5, 98,83.5, 106,73, 92,57.5, 54,56.5], w: [42,81, 39,84, 43,89, 58,92, 86,91, 99,84.5, 86,80.5, 60,79.5],
+    t: [99,67.5, 106,66, 110.5,60.5, 111.5,54, 112.3,48.5, 111,43.5, 108,38.5], h: [33,58.5,0,.95,-10,1], m: [-1,5,.3],
+    l: [[56,80,56,90.4,7.4,1,7.4,.3,0,1], [50,80,50,90.4,7,1,7,.3,0,0], [98,79,98,90.4,7.4,1,7.4,.3,0,1], [90,80,90,90.4,7,1,7,.3,0,0]] },
+  stretch: { b: [38,80, 31,87, 33,93, 46,93, 62,90, 80,87, 100,81, 108,71, 96,56, 60,67], w: [42,95, 36,97, 45,99, 62,96, 90,88, 98,82, 82,84.5, 58,90.5],
+    t: [102,64, 107,60, 109.5,54, 109.6,48, 109.7,42.5, 108,37.5, 105,33], h: [35,78,4,.92,-8,0], m: [-1,6,.5],
+    l: [[46,90,14,91,6.4,1,6.4,.24,0,1], [52,90,21,91.2,6,1,6,.24,0,0], [104,72,105.5,90.4,7.6,1,7.6,.3,0,1], [96,74,95,90.4,7.2,1,7.2,.3,0,0]] },
+  sleep: { b: [36,76, 34,84, 36,92, 46,94, 62,94, 84,94, 104,93, 108,82, 92,65, 56,65], w: [40,97, 38,99, 42,101, 52,102, 74,102, 82,101, 80,99, 60,97],
+    t: [100,89.5, 110,94, 117.5,88, 115.5,81.5, 114.2,77.6, 109.6,78, 109,81.5], h: [31,80,-3,1,-6,0], m: [-2,3.5,1.6],
+    l: [[48,91,52,92.8,7,0,11,0,0,1], [58,91,63,93,7,0,10,0,0,1], [90,91,92,92,7,0,0,0,0,1], [96,91,98,92,7,0,0,0,0,0]] },
+};
+CAT_POSE.wake = { ...CAT_POSE.sleep, h: [32,76,-2,1,-4,1], m: [-2,3.5,.8] };
+CAT_POSE.doze = { ...CAT_POSE.sleep, h: [31.5,78.6,-7,1,-3,0], m: [-3,6,2.6] };   // 寝たままなでられた時
+CAT_POSE.purr = { ...CAT_POSE.front, h: [60,37.6,-7,1,0,0], m: [-4,7,1.2] };
+CAT_POSE.pivot = { ...CAT_POSE.front, h: [60,37,0,1,0,1], m: [0,0,.4], t: CAT_TAIL.map((v, i) => i % 2 ? 84 : 60) };   // 向き直る途中。しっぽは体に隠れる
+function catVec(name, flip) {   // 姿を1列の数値にする（右向きは左右を入れ替える）
+  const p = CAT_POSE[name], X = 120;
+  const rev = a => { const o = []; for (let i = a.length - 2; i >= 0; i -= 2) o.push(X - a[i], a[i + 1]); return o; };
+  if (!flip) return [...p.b, ...p.w, ...p.t, ...p.l.flat(), ...p.h, ...p.m];
+  const l = [p.l[1], p.l[0], p.l[3], p.l[2]].map(a => [X - a[0], a[1], X - a[2], ...a.slice(3)]);
+  return [...rev(p.b), ...rev(p.w), ...p.t.map((v, i) => i % 2 ? v : X - v), ...l.flat(), X - p.h[0], p.h[1], -p.h[2], p.h[3], -p.h[4], p.h[5], -p.m[0], -p.m[1], p.m[2]];
+}
+const CV = { w: 20, t: 36, l: 50, h: 90, m: 96, n: 99 };   // 1列にした時の始まりの位置
+const CAT_HEAD = 'M-19 -4 C-21 -15 -20 -24 -18 -26 C-13 -24.5 -8 -20.5 -6 -17.5 H6 C8 -20.5 13 -24.5 18 -26 C20 -24 21 -15 19 -4 C20 8 12 14 0 14 C-12 14 -20 8 -19 -4 Z';
+const CAT_MASK = [0,-11, 1.6,-5, 4,-.6, 8.5,2, 12,4, 16,4.4, 19.2,3.4, 17.5,10.6, 10,14, 0,14, -10,14, -17.5,10.6, -19.2,3.4, -16,4.4, -12,4, -8.5,2, -4,-.6, -1.6,-5, 0,-11];
+function catSvg() {
+  const leg = i => `<g data-k="g${i}"><path data-k="a${i}" stroke="#2b2625"/><path data-k="o${i}" stroke="#cdbda6"/><path data-k="s${i}" stroke="#faf5ec"/></g>`;
+  const eye = i => `<g data-k="e${i}"><ellipse data-k="y${i}" fill="#d8b552"/><ellipse data-k="p${i}" fill="#1a1514"/><circle data-k="c${i}" r=".8" fill="#fff"/></g><path data-k="d${i}" stroke="#d9ccba" stroke-width="1.5"/>`;
+  return `<svg class="cat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <defs><linearGradient id="ctB" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#5c5350"/><stop offset=".45" stop-color="#38312f"/><stop offset="1" stop-color="#241f1e"/></linearGradient>
+      <linearGradient id="ctW" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fffaf1"/><stop offset="1" stop-color="#e4d8c6"/></linearGradient>
+      <clipPath id="ctC"><path data-k="bc"/></clipPath><clipPath id="ctH"><path d="${CAT_HEAD}"/></clipPath><clipPath id="ctF"><rect x="-40" y="-40" width="200" height="134.6"/></clipPath></defs>
+    <g data-k="tail" class="ct-tail"><path data-k="t" stroke="#2b2625" stroke-width="6"/><path data-k="tw" stroke="#f8f2e8" stroke-width="6" pathLength="100" stroke-dasharray="17 200" stroke-dashoffset="-83"/><path data-k="th" stroke="rgba(0,0,0,0)" stroke-width="17"/></g>
+    <g clip-path="url(#ctF)"><g data-k="far"></g><path data-k="b" fill="url(#ctB)"/><g clip-path="url(#ctC)"><path data-k="w" fill="url(#ctW)"/></g>${[1, 0, 3, 2].map(leg).join('')}</g>
+    <g data-k="h"><path d="${CAT_HEAD}" fill="url(#ctB)"/><g data-k="ear" fill="#d99a8c"><path d="M-16.6 -14 L-16.4 -21.5 L-10.4 -17.4 Z M16.6 -14 L16.4 -21.5 L10.4 -17.4 Z"/></g>
+      <g clip-path="url(#ctH)"><path data-k="v" fill="url(#ctW)"/></g>${eye(0)}${eye(1)}<path data-k="n" fill="#d99a8c"/><path data-k="mo" stroke="#5b4a42"/><path data-k="k0" stroke="#8d7f72" stroke-width=".6"/><path data-k="k1" stroke="#8d7f72" stroke-width=".6"/></g></svg>`;
+}
+function catDraw(K, v, o) {   // v: いまの姿の数値 / o: 揺れ・息・まばたき・歩みの足し分
+  const f = n => Math.round(n * 100) / 100, set = (k, a, x) => K[k].setAttribute(a, x);
+  const smooth = (p, from, n) => {   // 点をなめらかな閉じた線でつなぐ
+    const g = i => [p[from + ((i + n) % n) * 2], p[from + ((i + n) % n) * 2 + 1]]; let d = '';
+    for (let i = 0; i < n; i++) { const a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2);
+      if (!i) d = `M${f(b[0])} ${f(b[1])}`;
+      d += `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`; }
+    return d + 'Z';
+  };
+  const b = v.slice(0, 20); for (let i = 0; i < 10; i++) b[i * 2 + 1] += o.bob - o.breath * Math.max(0, (90 - b[i * 2 + 1]) / 25);
+  const bd = smooth(b, 0, 10); set('b', 'd', bd); set('bc', 'd', bd); set('w', 'd', smooth(v, CV.w, 8));
+  const t = v.slice(CV.t, CV.t + 14).map(f);
+  const td = `M${t[0]} ${t[1]}C${t.slice(2, 8).join(' ')} ${t.slice(8).join(' ')}`; ['t', 'tw', 'th'].forEach(k => set(k, 'd', td));
+  set('tail', 'transform', `rotate(${f(o.sway)} ${t[0]} ${t[1]})`);
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1, x2, y2, w, dark, wp, sock, edge, near] = v.slice(CV.l + i * 10, CV.l + i * 10 + 10), X = x2 + o.step[i][0], Y = y2 - o.step[i][1];
+    set('a' + i, 'd', `M${f(x1)} ${f(y1 + o.bob)}L${f(X)} ${f(Y)}`); set('a' + i, 'stroke-width', f(w * dark)); set('a' + i, 'opacity', f(Math.min(1, dark * 4)));
+    const sd = `M${f(X + (x1 - X) * sock)} ${f(Y + (y1 - Y) * sock)}L${f(X)} ${f(Y + .01)}`, show = wp > .4 ? 1 : 0;
+    set('s' + i, 'd', sd); set('s' + i, 'stroke-width', f(wp)); set('s' + i, 'opacity', show);
+    set('o' + i, 'd', sd); set('o' + i, 'stroke-width', f(wp + 1.5)); set('o' + i, 'opacity', f(edge * show));
+    const g = K['g' + i], back = near < .5; if (back !== (g.parentNode === K.far)) back ? K.far.appendChild(g) : K.far.parentNode.appendChild(g);
   }
-  return `<svg class="cat ct-${pose}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" aria-hidden="true">${defs}${g}</svg>`;
+  // 顔: 目・鼻・白い模様を丸い頭の表面にあるものとして回す。真横より後ろへ回った分は隠れる
+  const [hx, hy, rot, sc, yaw, open0] = v.slice(CV.h, CV.h + 6), R = 19.6, th = yaw * Math.PI / 180, open = Math.max(0, Math.min(1, open0 * o.blink));
+  const ang = x => Math.asin(Math.max(-1, Math.min(1, x / R))) + th, px = x => R * Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, ang(x)))), vis = x => Math.max(0, Math.cos(ang(x)));
+  set('h', 'transform', `translate(${f(hx)} ${f(hy + o.bob - o.breath * .8)}) rotate(${f(rot)}) scale(${f(sc)})`);
+  set('ear', 'opacity', f(.75 * Math.max(0, Math.min(1, Math.cos(th) * 1.4)))); 
+  const M = CAT_MASK.map((n, i) => f(i % 2 ? n : px(n))); set('v', 'd', `M${M[0]} ${M[1]}C${M.slice(2).join(' ')}Z`);
+  [-8.6, 8.6].forEach((x, i) => { const c = px(x), k = vis(x) / .9;
+    set('e' + i, 'opacity', k > .03 && open > .12 ? 1 : 0); set('d' + i, 'opacity', k > .03 && open <= .12 ? 1 : 0);
+    for (const [q, rx, ry] of [['y', 3.3, 3.5], ['p', 1.5, 2.8]]) { set(q + i, 'cx', f(c + (q === 'p' ? Math.sin(th) * .8 : 0))); set(q + i, 'cy', -2.6); set(q + i, 'rx', f(rx * k)); set(q + i, 'ry', f(ry * open)); }
+    set('c' + i, 'cx', f(c + .8 * k)); set('c' + i, 'cy', -3.9); set('c' + i, 'opacity', open > .7 && k > .5 ? 1 : 0);
+    set('d' + i, 'd', `M${f(c - 3.2 * k)} -2.7Q${f(c)} .4 ${f(c + 3.2 * k)} -2.7`); });
+  const nk = vis(0), n = px(0); set('n', 'opacity', nk > .05 ? 1 : 0); set('n', 'd', `M${f(n - 2 * nk)} 4H${f(n + 2 * nk)}L${f(n)} 6.2Z`);
+  set('mo', 'opacity', nk > .05 ? 1 : 0); set('mo', 'd', `M${f(n)} 6.2Q${f(px(-1.7))} 9 ${f(px(-4.4))} 7.9M${f(n)} 6.2Q${f(px(1.7))} 9 ${f(px(4.4))} 7.9`);
+  [-1, 1].forEach((s, i) => { const c = px(13 * s), k = vis(13 * s); set('k' + i, 'opacity', f(Math.min(1, k * 2.5))); set('k' + i, 'd', `M${f(c)} 6L${f(c + s * (3 + 7 * k))} 4.6M${f(c)} 8L${f(c + s * (3 + 6.5 * k))} 9`); });
 }
 const CAT_W = 66;
-let cat = null, catTimer = null, catRun = 0;   // cat = { key: 表示中のタブ, spot: 何番目の棚か, fx: 空きの中の位置0〜1, pose }
+let cat = null;   // { key: 表示中のタブ, spot: 何番目の棚か, x: 空きの中の位置, rest: 'back'|'sleep'|'stretch', walking, vec: いまの姿, vel: その速さ, tgt: 目標の姿, … }
 function catSpots() {
   return [...document.querySelectorAll('#list .shelf')].map((el, i) => {
     const apps = el.querySelectorAll(':scope > .app'), last = apps[apps.length - 1], empty = el.querySelector('.shelf-empty');
@@ -1882,98 +1896,110 @@ function restPose() {
   const h = hourNow();
   return h >= 19 || h < 5 ? 'sleep' : h >= 10 && h < 16 && Math.random() < .5 ? 'sleep' : 'back';
 }
-function placeCat() {
-  clearTimeout(catTimer); catRun++;
-  document.querySelectorAll('.cat-lane').forEach(e => e.remove());
-  if (state.cat === false || state.view === 'grid' || editing || document.getElementById('q').value.trim()) return;
-  const spots = catSpots(); if (!spots.length) return;
-  const key = currentTab() + '|' + (openFolderId || '');
+function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚にいられるなら、動きの途中でもそのまま続ける
+  const off = state.cat === false || state.view === 'grid' || editing || document.getElementById('q').value.trim();
+  const spots = off ? [] : catSpots(), key = currentTab() + '|' + (openFolderId || '');
+  if (!spots.length) { if (cat) { if (cat.lane) cat.lane.remove(); cat.stopped = true; } return; }
   let s = cat && cat.key === key && spots.find(x => x.i === cat.spot);
   if (!s) {
     const h = hourNow(), first = !cat;
+    if (cat && cat.lane) cat.lane.remove();
     s = chooseSpot(spots);
-    cat = { key, spot: s.i, fx: Math.random(), pose: first && h >= 5 && h < 10 ? 'stretch' : restPose() };
-  } else if (cat.pose === 'walk') cat.pose = 'back';
-  mountCat(s); setCat(cat.pose);
+    cat = { key, spot: s.i, x: Math.random() * (s.width - CAT_W), v: 0, goal: null, t: Math.random() * 9, sway: Math.random() * 6, gait: 0, blinkAt: 2, wait: Infinity, steps: [] };
+    catRest(first && h >= 5 && h < 10 ? 'stretch' : restPose(), true);
+  } else if (cat.stopped) { cat.x = Math.max(0, Math.min(cat.x, s.width - CAT_W)); catRest(cat.rest === 'sleep' ? 'sleep' : 'back', true); }
+  cat.stopped = false;
+  mountCat(s);
 }
 function mountCat(s) {
-  document.querySelectorAll('.cat-lane').forEach(e => e.remove());
-  const lane = document.createElement('div'); lane.className = 'cat-lane';
-  lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px`;
-  lane.innerHTML = `<div class="cat-in" style="left:${(s.width - CAT_W) * cat.fx}px"></div>`;
-  lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat() : petCat());
-  s.el.appendChild(lane);
-  return lane.firstChild;
+  if (!cat.lane) {
+    cat.lane = document.createElement('div'); cat.lane.className = 'cat-lane';
+    cat.lane.innerHTML = `<div class="cat-in">${catSvg()}</div>`;
+    cat.el = cat.lane.firstChild; cat.K = {}; cat.lane.querySelectorAll('[data-k]').forEach(e => { cat.K[e.dataset.k] = e; });
+    cat.lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat() : petCat());
+  }
+  cat.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px`;
+  if (cat.goal == null) cat.x = Math.max(0, Math.min(cat.x, s.width - CAT_W));
+  s.el.appendChild(cat.lane);
+  paintCat();
+  if (!catLoopOn) { catLoopOn = true; catLast = 0; requestAnimationFrame(catLoop); }
 }
-function drawCat(pose, flip) {
-  const el = document.querySelector('.cat-in'); if (!el) return;
-  cat.front = pose === 'look' || pose === 'purr';
-  el.className = 'cat-in' + (flip ? ' flip' : ''); el.style.setProperty('--tp', -Math.round(performance.now() % 6800) + 'ms');
-  el.innerHTML = catSvg(pose);
+// 姿の順番。[姿, 次へ進むまでの長さ, 右向きか, 始める時にすること]。着ききる前に次の目標へ移るので、途中で止まって見えない
+function catDo(steps, then) { cat.steps = steps.slice(); cat.then = then; catNext(); }
+function catNext() {
+  const s = cat.steps.shift();
+  if (!s) { const f = cat.then; cat.then = null; cat.wait = Infinity; if (f) f(); return; }
+  cat.name = s[0]; cat.tgt = catVec(s[0], s[2]); cat.wait = s[1]; if (s[3]) s[3]();
 }
-function turnCat(done) {   // 振り返る。頭が先に回り、体が続く。前を向いていれば逆の順で背中へ
-  playCat(cat.front ? [['turnB', 180], ['turnA', 200]] : [['turnA', 180], ['turnB', 200]], done);
+function catRest(pose, now) {   // 落ち着いた姿。now なら動かさずにその姿で始める
+  cat.rest = pose; cat.walking = false; cat.goal = null; cat.v = 0;
+  catDo([[pose, pose === 'sleep' ? Infinity : pose === 'stretch' ? 5000 : 9000 + Math.random() * 14000]], () => pose === 'stretch' ? sitCat()
+    : catDo([['side', 170], ['front', 3600], ['side', 190]], () => catRest('back')));   // ときどき振り向く
+  if (now) { cat.vec = cat.tgt.slice(); cat.vel = cat.vec.map(() => 0); }
 }
-function sitCat() {   // 立ち止まり、腰を下ろして横向きに座り、背中を向ける（伸びの後・歩いた後）
-  cat.pose = 'back';
-  playCat([['stand', 320], ['crouch', 220], ['turnB', 420], ['turnA', 200]], () => setCat('back'));
-}
-function riseCat(done) {   // 起き上がり、正面を通って右へ向き直ってから立つ（歩き出す前）
-  const start = cat.pose === 'sleep' ? [['wake', 380], ['crouch', 200], ['turnB', 140]]
-    : cat.pose === 'stretch' ? [['stand', 220], ['crouch', 160]]
-    : cat.front ? [] : [['turnA', 160], ['turnB', 140]];
-  cat.pose = 'walk';   // 立ち上がる間も、なでる・しっぽは受けない
-  playCat([...start, ['front', 170], ['turnB', 160, true], ['crouch', 190, true], ['stand', 200, true]], done);
-}
-function playCat(steps, done) {   // 途中の姿を [姿, 見せる長さ, 右向きか] の順に出し、最後に done
-  clearTimeout(catTimer);
-  if (!steps.length) return done();
-  drawCat(steps[0][0], steps[0][2]);
-  catTimer = setTimeout(() => playCat(steps.slice(1), done), steps[0][1]);
-}
-function setCat(pose) {
-  clearTimeout(catTimer);
-  cat.pose = pose === 'look' || pose === 'purr' ? 'back' : pose;
-  drawCat(pose);
-  if (pose === 'stretch') catTimer = setTimeout(sitCat, 5000);
-  else if (pose === 'look') catTimer = setTimeout(() => turnCat(() => setCat('back')), 3600);
-  else if (pose === 'back') catTimer = setTimeout(() => turnCat(() => setCat('look')), 9000 + Math.random() * 14000);   // ときどき振り向く
-}
+function sitCat() { cat.rest = 'back'; cat.walking = false; catDo([['stand', 260], ['crouch', 190], ['side', 520]], () => catRest('back')); }
 function petCat() {
-  const el = document.querySelector('.cat-in'); if (!el || cat.pose === 'walk') return;
-  if (cat.pose === 'back' && !cat.front) return turnCat(purrCat);   // うしろ向きなら、振り返ってから
-  purrCat();
+  if (!cat || cat.walking) return;
+  const goro = () => { cat.el.querySelectorAll('.goro').forEach(e => e.remove()); cat.el.insertAdjacentHTML('beforeend', '<span class="goro">ゴロゴロ…</span>'); };
+  if (cat.rest === 'sleep') return catDo([['doze', 2400, false, goro]], () => catRest('sleep'));
+  cat.rest = 'back';
+  const front = cat.vec[CV.h + 4] > -60;   // もう前を向いているか
+  catDo([...(front ? [] : [['side', 170]]), ['purr', 2500, false, goro], ['side', 190]], () => catRest('back'));
 }
-function purrCat() {
-  const el = document.querySelector('.cat-in'); if (!el) return;
-  const sleeping = cat.pose === 'sleep';
-  setCat(sleeping ? 'sleep' : 'purr'); clearTimeout(catTimer);
-  el.classList.add('purr'); el.insertAdjacentHTML('beforeend', '<span class="goro">ゴロゴロ…</span>');
-  catTimer = setTimeout(() => sleeping ? setCat('sleep') : turnCat(() => setCat('back')), 2400);
+function walkCat() {   // 起き上がって右へ向き直り、棚の端へ歩いて出て、次の棚の右の端から入ってくる
+  if (!cat || cat.walking) return;
+  const start = cat.rest === 'sleep' ? [['wake', 380], ['crouch', 210], ['side', 130]] : cat.rest === 'stretch' ? [['stand', 230], ['crouch', 170]]
+    : cat.vec[CV.h + 4] > -60 ? [] : [['side', 170]];
+  cat.walking = true; cat.el.querySelectorAll('.goro').forEach(e => e.remove());
+  catDo([...start, ['pivot', 170], ['side', 160, true], ['crouch', 180, true], ['stand', 200, true]], () => {
+    const spots = catSpots(), n = spots.findIndex(s => s.i === cat.spot); if (n < 0) return catRest('back');
+    catGo(spots[n].width + 14, () => {
+      const list = catSpots(), next = list[(list.findIndex(s => s.i === cat.spot) + 1) % list.length]; if (!next) return catRest('back');
+      cat.spot = next.i; cat.x = next.width + 14; cat.v = -CAT_SPEED;
+      cat.tgt = catVec('stand'); cat.vec = cat.tgt.slice(); cat.vel = cat.vec.map(() => 0); cat.name = 'stand';
+      catGo(Math.random() * (next.width - CAT_W), sitCat); mountCat(next);
+    });
+  });
 }
-async function walkCat() {   // 右の端へ歩いて出て、次の棚の右の端から入ってくる
-  if (!cat || cat.pose === 'walk') return;
-  const spots = catSpots(), n = spots.findIndex(s => s.i === cat.spot); if (n < 0) return;
-  const run = ++catRun, next = spots[(n + 1) % spots.length];
-  const move = async (el, from, to, flip) => {
-    setCat('walk'); el.classList.toggle('flip', flip);
-    const ms = Math.max(300, Math.abs(to - from) * 24);
-    const an = el.animate([{ left: from + 'px' }, { left: to + 'px' }], { duration: ms, fill: 'forwards' });
-    await Promise.race([an.finished.catch(() => {}), new Promise(r => setTimeout(r, ms + 300))]);
-    el.style.left = to + 'px'; an.cancel();
-  };
-  await new Promise(riseCat);
-  if (run !== catRun) return;
-  const el = document.querySelector('.cat-in');
-  await move(el, el.offsetLeft, spots[n].width + 12, true);
-  if (run !== catRun) return;   // 途中で棚が描き直された
-  cat.spot = next.i; cat.fx = Math.random();
-  const el2 = mountCat(next);
-  await move(el2, next.width + 12, (next.width - CAT_W) * cat.fx, false);
-  if (run !== catRun) return;
-  sitCat();
+function catGo(goal, then) { cat.goal = goal; cat.arrive = then; }
+const CAT_SPEED = 42, CAT_STEP = 14.3;   // 歩く速さ（px/秒）と、1歩の周期で進む長さ。足が棚の上を滑らないようにそろえる
+let catLoopOn = false, catLast = 0;
+function catLoop(now) {
+  if (!cat || cat.stopped || !cat.lane.isConnected) { catLoopOn = false; return; }
+  requestAnimationFrame(catLoop);
+  const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
+  // アプリを使っている間と、本が動いている間は止める
+  if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
+  stepCat(dt);
+  const r = cat.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat();
 }
-function toggleCat() { state.cat = state.cat === false; cat = null; saveState(); closeSheet('menuBg'); render(); }
+function stepCat(dt) {
+  cat.wait -= dt * 1000; if (cat.wait <= 0) catNext();
+  // ばねのように目標へ寄せる（行き過ぎない強さ）。頭は体より少し先に動く
+  for (let i = 0; i < CV.n; i++) {
+    const w = i >= CV.h && i < CV.m ? 16 : 12.5, y = cat.vec[i] - cat.tgt[i], q = (cat.vel[i] + w * y) * dt, e = Math.exp(-w * dt);
+    cat.vec[i] = cat.tgt[i] + (y + q) * e; cat.vel[i] = (cat.vel[i] - w * q) * e;
+  }
+  if (cat.goal != null) {   // ゆっくり歩き出し、手前で緩める
+    const d = cat.goal - cat.x, want = Math.sign(d) * Math.min(CAT_SPEED, Math.sqrt(2 * 70 * Math.abs(d)) + 2);
+    cat.v += Math.max(-150 * dt, Math.min(150 * dt, want - cat.v));
+    const step = cat.v * dt; cat.gait += Math.abs(step) / CAT_STEP;
+    if (Math.abs(d) < .4 || (Math.sign(step) === Math.sign(d) && Math.abs(step) >= Math.abs(d))) { cat.x = cat.goal; cat.goal = null; const f = cat.arrive; f(); }
+    else cat.x += step;
+  } else cat.v *= Math.exp(-14 * dt);
+  cat.t += dt; cat.sway += dt * (.95 + Math.abs(cat.v) / CAT_SPEED * 3.5);
+  if (cat.t > cat.blinkAt + .2) cat.blinkAt = cat.t + 2.2 + Math.random() * 3.5;
+}
+function paintCat() {
+  const m = cat.vec.slice(CV.m), g = Math.min(1, Math.abs(cat.v) / CAT_SPEED), dir = Math.sign(cat.v) || 1, bl = cat.t - cat.blinkAt;
+  const foot = ph => { ph -= Math.floor(ph); const A = 6.5 * g * dir;   // 前半は棚を踏んで後ろへ、後半は持ち上げて前へ
+    if (ph < .5) return [A * (1 - 4 * ph), 0]; const u = (ph - .5) * 2; return [A * (u * u * (3 - 2 * u) * 2 - 1), 3.2 * g * Math.sin(Math.PI * u)]; };
+  const a = foot(cat.gait), b = foot(cat.gait + .5);
+  catDraw(cat.K, cat.vec, { bob: g * .7 * Math.sin(cat.gait * 4 * Math.PI), breath: m[2] * (.5 + .5 * Math.sin(cat.t * 1.5)), sway: m[0] + m[1] * Math.sin(cat.sway),
+    blink: bl > 0 && bl < .2 ? Math.abs(bl - .1) / .1 : 1, step: [a, b, b, a] });
+  cat.el.style.transform = `translate3d(${cat.x.toFixed(2)}px,0,0)`;
+}
+function toggleCat() { state.cat = state.cat === false; if (cat && cat.lane) cat.lane.remove(); cat = null; saveState(); closeSheet('menuBg'); render(); }
 window.addEventListener('resize', () => { if (cat) placeCat(); });
 
 // ===== 起動 =====
