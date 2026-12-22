@@ -2322,10 +2322,16 @@ function strollTick(dt) {
 }
 // 鈴の音: 揺れて玉が当たるたびに、少しずつ弱く「チリン」と鳴る。金属らしく、整数倍でない高さの音を重ねる
 function bellSound(ctx) {
-  const out = ctx.createGain(); out.gain.value = .16; out.connect(ctx.destination);
+  const out = ctx.createGain(), room = ctx.createConvolver(), wet = ctx.createGain();
+  if (!ctx.bellRoom) {   // 部屋の響き: だんだん消えていく細かな反射
+    const n = Math.round(ctx.sampleRate * 2), b = ctx.bellRoom = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2);
+  }
+  room.buffer = ctx.bellRoom; out.gain.value = .17; wet.gain.value = .55;
+  out.connect(ctx.destination); out.connect(room); room.connect(wet); wet.connect(ctx.destination);
   const t0 = ctx.currentTime + .02;
-  for (const [at, vol, tune] of [[0, 1, 1], [.11, .55, 1.012], [.25, .7, .994], [.41, .34, 1.008], [.58, .18, 1]]) {
-    for (const [hz, amp, len] of [[2350, .5, 1.1], [3610, .34, .75], [5280, .2, .42], [7120, .1, .2]]) {
+  for (const [at, vol, tune] of [[0, 1, 1], [.13, .5, 1.01], [.31, .7, .996], [.52, .3, 1.006]]) {
+    for (const [hz, amp, len] of [[3300, .3, 2.6], [3304, .24, 2.6], [5080, .3, 1.9], [7420, .16, 1.1], [9900, .07, .5]]) {   // 近い高さの2音を重ね、余韻をゆらめかせる
       const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at;
       o.frequency.value = hz * tune; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * vol, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + len);
       o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
@@ -2340,7 +2346,7 @@ function ringBell() {
     bellCtx = bellCtx || new (window.AudioContext || window.webkitAudioContext)();
     const ctx = bellCtx; ctx.resume().then(() => bellSound(ctx)).catch(() => {});
     clearTimeout(bellOff);
-    bellOff = setTimeout(() => { ctx.suspend().catch(() => {}); if (session) session.type = 'auto'; }, 2500);   // 鳴り終えたら手放し、アプリの音や録音の邪魔をしない
+    bellOff = setTimeout(() => { ctx.suspend().catch(() => {}); if (session) session.type = 'auto'; }, 5000);   // 鳴り終えたら手放し、アプリの音や録音の邪魔をしない
   } catch (e) {}   // 音を出せない環境では、鈴の動きだけにする
 }
 function callCats() {   // 「よぶ」: 散歩に出ている猫は急いで帰る。棚にいる猫は、こちらを向く
