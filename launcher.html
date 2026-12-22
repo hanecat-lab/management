@@ -425,10 +425,10 @@
               background-blend-mode: multiply, normal, normal; }
   .bk-cover::after { content: ''; position: absolute; inset: 12px; border: 3px double rgba(40,25,10,.2); border-radius: 1px;
               box-shadow: 0 1px 0 rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.1); pointer-events: none; }
-  .bk-cover img, .bk-cover .letter { width: 52%; aspect-ratio: 1; border-radius: 4px; object-fit: cover;
+  .bk-cover > img, .bk-cover > .letter { width: 52%; aspect-ratio: 1; border-radius: 4px; object-fit: cover;
               position: relative; background: #efe6d2; filter: saturate(.82) sepia(.12);
               box-shadow: 0 0 0 7px #efe6d2, 0 0 0 8px rgba(80,60,35,.22); }
-  .bk-cover .letter { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700;
+  .bk-cover > .letter { display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700;
               color: var(--ink); filter: none; }
   .bk-cover .t { font-size: 20px; font-weight: 700; text-align: center; line-height: 1.3; word-break: break-all;
               position: relative; color: var(--ink); letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25);
@@ -1147,8 +1147,35 @@ function layFrames(g, close) {
     return { transform: layCss(g, opened.map((v, j) => v + (b[j] - v) * k)) };
   });
 }
-function fxStart(a, r, mode, dust) {
+// 表紙を前に向けて置いた本（よく使う）へ戻す動き。前を向いたまま閉じ、そのまま奥へ下がって棚に収まる
+function coverFrames(g) {
+  const e = (q, a, b) => { const u = Math.max(0, Math.min(1, (q - a) / (b - a))); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const s2 = Math.min(g.s1, innerWidth * 0.92 / (2 * BK_W)), n = 60;
+  const opened = [innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, s2, s2, 14, 1], placed = [g.cx, g.cy, g.s1, g.s1, 14, 1];
+  const home = [g.r.left, g.r.top, g.r.width / BK_W, g.r.height / BK_H, 0, .05];   // 最後の値は本の厚み。収まる時に棚の本とそろえる
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const q = i / n, a = e(q, 0, .48), b = e(q, .36, 1), p = opened.map((v, j) => { const m = v + (placed[j] - v) * a; return m + (home[j] - m) * b; });
+    return { transform: `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0) scale3d(${p[2].toFixed(4)},${p[3].toFixed(4)},${p[2].toFixed(4)}) rotateX(${p[4].toFixed(2)}deg) scaleZ(${p[5].toFixed(3)})` };
+  });
+}
+function coverMorph(bk, el, g, total) {   // 下がりながら、表紙の絵と題名を棚の本の大きさ・位置へそろえる
+  const cv = bk.querySelector('.bk-cover'), kx = BK_W / g.r.width, ky = BK_H / g.r.height;
+  const real = el.cloneNode(true); real.style.visibility = '';
+  real.style.cssText += `;position:absolute;left:0;top:0;margin:0;transform-origin:0 0;transform:scale(${BK_W / el.offsetWidth},${BK_H / el.offsetHeight});opacity:0;z-index:1`;
+  const pic = cv.querySelector('img, .letter'), t = cv.querySelector('.t'), icon = el.querySelector('.cv-ic').getBoundingClientRect();
+  const w = pic.offsetWidth, h = pic.offsetHeight, x = (icon.left - g.r.left) * kx - pic.offsetLeft, y = (icon.top - g.r.top) * ky - pic.offsetTop;
+  cv.appendChild(real);
+  pic.style.transformOrigin = '0 0';
+  const step = (node, frames, from, to) => fxWait(node.animate(frames, { duration: total * (to - from), delay: total * from, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }), total * to);
+  step(pic, [{ transform: 'none' }, { transform: `translate(${x}px,${y}px) scale(${icon.width * kx / w},${icon.height * ky / h})` }], .42, .8);
+  step(t, [{ opacity: 1 }, { opacity: 0 }], .5, .72);
+  step(real, [{ opacity: 0 }, { opacity: 1 }], .7, .9);
+  step(cv, [{ borderRadius: '2px 7px 7px 2px' }, { borderRadius: `${2 * kx}px ${5 * kx}px ${5 * kx}px ${2 * kx}px` }], .6, .9);
+  bk.querySelectorAll('.bk-back, .bk-edge, .bk-page').forEach(f => step(f, [{ opacity: 1 }, { opacity: 0 }], .86, .97));
+}
+function fxStart(a, r, mode, dust, front) {
   const g = fxGeometry(r);
+  if (front) g.D = 26;   // 前を向いた本の厚み
   const fx = document.getElementById('bookFx');
   fx.innerHTML = '<div class="fx-desk"></div>' + bookHtml(a, g.D, g.s0, mode, dust, g.lay);
   fx.classList.add('show');
@@ -1219,8 +1246,9 @@ async function bookClose(a, mode, dust, prefer) {
   const el = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || document.querySelector(`#list .app${q}`);
   const r = el ? el.getBoundingClientRect() : null;
   const visible = r && r.width && r.bottom > 0 && r.top < innerHeight;
+  const front = visible && el.classList.contains('cover');
   const rr = visible ? r : { right: innerWidth / 2 + 18, top: innerHeight * 0.4, width: 36, height: 140 };
-  const { g, bk, lid, desk } = fxStart(a, rr, mode || 'close', dust);
+  const { g, bk, lid, desk } = fxStart(a, rr, mode || 'close', dust, front);
   if (el) el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   bk.style.transform = g.opened; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
@@ -1230,7 +1258,10 @@ async function bookClose(a, mode, dust, prefer) {
   fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'cubic-bezier(.4,0,.6,1)')), MS_CLOSE_LID);
   fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: lead, easing: 'ease-out', fill: 'forwards' }), lead + 380);
   const flow = { duration: total, easing: 'cubic-bezier(.4,.05,.45,1)', fill: 'forwards' };
-  if (visible && g.lay) await fxWait(bk.animate(layFrames(g, true), opt(total, 'linear')), total);
+  if (front) {
+    coverMorph(bk, el, g, total);
+    await fxWait(bk.animate(coverFrames(g), opt(total, 'linear')), total);
+  } else if (visible && g.lay) await fxWait(bk.animate(layFrames(g, true), opt(total, 'linear')), total);
   else if (visible) {
     const sides = bk.querySelectorAll('.bk-back, .bk-edge, .bk-page, .bk-cover, .bk-inside');   // 透明にするのは葉の面だけ（立体の入れ物は平らになるため触らない）
     sides.forEach(f => fxWait(f.animate([{ opacity: 1 }, { opacity: 0 }],
