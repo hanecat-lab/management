@@ -29,10 +29,10 @@
 - 複数のサブエージェントで対応可能な場合は、消費(トークン/コスト)が少ない方を優先する
 
 - 推論の重いフェーズ（設計・複雑なデバッグ・アルゴリズム設計）
-  → deep-reasoner（Opus）
+  → Agent呼び出し時に model: opus を指定
 
 - 機械的作業（ファイル探索・grep・定型変換）
-  → fast-worker（Haiku）
+  → Agent呼び出し時に model: haiku を指定
 
 - 実装・執筆・調査まとめ
   → Agent呼び出し時に model: sonnet を指定
