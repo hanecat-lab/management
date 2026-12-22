@@ -902,8 +902,8 @@ function bookHtml(a, D, s0, mode, dust) {
     <div class="bk-back" style="background:${c};transform:translateZ(${-D}px) rotateY(180deg)"></div>
     <div class="bk-edge" style="left:${BK_W - 3}px;width:${D}px;top:4px;height:${BK_H - 8}px;transform:rotateY(90deg)"></div>
     <div class="bk-page" style="transform:translateZ(-1px)">${pageHtml(a, c, mode)}</div>
-    <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};color:${tc};transform:rotateY(-90deg)">
-      ${a.icon ? `<img src="${esc(a.icon)}" alt="" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
+    <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};gap:${5 / s0}px;color:${tc};transform:rotateY(-90deg)">
+      ${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="const t=this.parentNode.querySelector(':scope > div');if(t)t.style.marginTop='${16 / s0}px';this.remove()" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
       ${dustHtml(dust)}
       <div style="flex:1 1 0;min-height:0;margin-bottom:${14 / s0}px;writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;line-height:1.1;letter-spacing:.04em;margin-top:${(a.icon ? 7 : 16) / s0}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(n)}</div>
     </div>
