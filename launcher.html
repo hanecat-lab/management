@@ -471,6 +471,10 @@
               position: relative; color: var(--ink); letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25);
               font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
               display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tt-flat { position: fixed; left: 0; top: 0; width: 210px; height: 300px; visibility: hidden; pointer-events: none; }
+  .tt-flat .bk-cover { position: absolute; inset: 0; }
+  .tt { position: absolute; inset: 0; z-index: 2; pointer-events: none; font: 700 20px/1.3 "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif; letter-spacing: .08em; text-shadow: 0 1px 0 rgba(255,255,255,.25); }
+  .tt > span { position: absolute; left: 0; top: 0; white-space: pre; }
   .bk-inside { transform: rotateY(180deg); background: #f1eadc; border-radius: 7px 2px 2px 7px; overflow: hidden; }
   /* 見返し: 本の色から作った模様紙（小花の散らし） */
   .bk-inside .ep { position: absolute; inset: 0;
@@ -1208,21 +1212,48 @@ function coverPath(g, out) {   // 各コマの { p: 本の位置と大きさ, m:
 function coverFrames(g, out) {
   return coverPath(g, out).map(({ p }) => ({ transform: `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0) scale3d(${p[2].toFixed(4)},${p[3].toFixed(4)},${p[2].toFixed(4)}) rotateX(${p[4].toFixed(2)}deg) scaleZ(${p[5].toFixed(3)})` }));
 }
+function titleRuns(cv, nm) {   // 大きい表紙の題名を1行ずつに分ける（改行の位置が棚と違う時は、違う所でも分ける）
+  const flat = document.createElement('div'), box = document.createElement('div'); flat.className = 'tt-flat'; box.className = 'tt'; box.style.color = getComputedStyle(cv.querySelector('.t')).color;
+  const big = cv.cloneNode(true); big.querySelectorAll('.cover').forEach(e => e.remove()); flat.append(big); document.body.append(flat);   // 傾きや奥行きのない所で測る
+  const a = big.querySelector('.t').firstChild, b = nm.firstChild, text = a ? a.data : '', o = flat.getBoundingClientRect(), end = nm.getBoundingClientRect().bottom, bt = big.querySelector('.t'), bigEnd = bt.getBoundingClientRect().bottom, range = document.createRange(), list = [];
+  const rect = (node, i, n) => { range.setStart(node, i); range.setEnd(node, n); return range.getBoundingClientRect(); };
+  const chars = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter('ja').segment(text)].map(c => c.segment) : Array.from(text);
+  let i = 0, cur = null;
+  for (const c of chars) {
+    const n = i + c.length, r = rect(a, i, n), q = rect(b, i, n); if (r.top + r.height * .4 > bigEnd) { cur.more = true; break; }   // 大きい表紙にも入りきらない分
+    const cut = q.top + q.height * .4 > end;
+    if (!cur || Math.abs(r.top - cur.r.top) > r.height * .5 || Math.abs(q.top - cur.q.top) > q.height * .5) list.push(cur = { i, r, q, cut });
+    cur.n = n; i = n;
+  }
+  flat.append(box);
+  const out = [];
+  for (const k of list) {
+    const r = rect(a, k.i, k.n), q = rect(b, k.i, k.n), R = [r.left - o.left, r.top - o.top, r.width, r.height]; if (!r.width || !q.width) continue;
+    const node = document.createElement('span'), inner = document.createElement('span'); inner.textContent = k.more ? text.slice(k.i, k.n - 1) + '…' : text.slice(k.i, k.n); node.append(inner); box.append(node);
+    const z = rect(inner.firstChild, 0, k.n - k.i), w = node.getBoundingClientRect(); dx = z.left - w.left, dy = z.top - w.top;
+    node.style.left = R[0] - dx + 'px'; node.style.top = R[1] - dy + 'px'; node.style.transformOrigin = `${dx}px ${dy}px`;
+    out.push({ node, big: R, to: [q.left, q.top, q.width, q.height], cut: k.cut });
+  }
+  box.remove(); flat.remove();
+  return { box, list: out, cut: nm.scrollHeight > nm.clientHeight + 2 };
+}
 function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の絵と題名を棚の本の大きさ・位置へそろえる（取り出す時はその逆）
   const cv = bk.querySelector('.bk-cover'), kx = BK_W / g.r.width;
+  const name = el.querySelector('.cv-nm'), px = e => parseFloat(getComputedStyle(e).fontSize);
+  cv.querySelector('.t').style.width = (name.clientWidth / px(name) * px(cv.querySelector('.t'))).toFixed(2) + 'px';   // 大きい表紙の題名も棚の本と同じ所で改行する（行をまたぐ文字が途中で重ならない）
   const real = el.cloneNode(true); real.style.visibility = '';
   real.style.cssText += `;position:absolute;left:0;top:0;margin:0;transform-origin:0 0;transform:scale(${BK_W / el.offsetWidth},${BK_H / el.offsetHeight});opacity:0;z-index:1`;
   const pic = cv.querySelector('img, .letter'), t = cv.querySelector('.t'), icon = el.querySelector('.cv-ic').getBoundingClientRect();
   cv.appendChild(real);
   // アイコンは本と同じ進み具合で動かす: 画面での大きさと位置を、大きい表紙から棚の本までまっすぐ結び、本の拡大率で割り戻す
   const ic = real.querySelector('.cv-ic'), sx = BK_W / el.offsetWidth, sy = BK_H / el.offsetHeight, from = [pic.offsetLeft, pic.offsetTop, pic.offsetWidth, pic.offsetHeight], small = [ic.offsetLeft * sx, ic.offsetTop * sy, ic.offsetWidth * sx, ic.offsetHeight * sy];
-  const at = coverPath(g, out).map(({ p, m, b }) => {
-    const on = [m[0] + from[0] * m[2], m[1] + from[1] * m[3], from[2] * m[2], from[3] * m[3]], to = [icon.left, icon.top, icon.width, icon.height], v = on.map((x, k) => x + (to[k] - x) * b);
-    return [(v[0] - p[0]) / p[2], (v[1] - p[1]) / p[3], v[2] / p[2], v[3] / p[3]];
-  });
-  const follow = (node, base, ux, uy) => { node.style.transformOrigin = '0 0';   // 大きい絵と棚の絵を、いつも同じ場所に重ねておく（入れ替わりが見えない）
-    fxWait(node.animate(at.map(r => ({ transform: `translate(${((r[0] - base[0]) / ux).toFixed(3)}px,${((r[1] - base[1]) / uy).toFixed(3)}px) scale(${(r[2] / base[2]).toFixed(5)},${(r[3] / base[3]).toFixed(5)})` })), { duration: total, easing: 'linear', fill: 'both' }), total); };
-  follow(pic, from, 1, 1); follow(ic, small, sx, sy);
+  const path = coverPath(g, out), scr = r => [r.left, r.top, r.width, r.height];
+  const follow = (node, base, ux, uy, big, to) => { node.style.transformOrigin = node.style.transformOrigin || '0 0';   // big: 大きい表紙の中での位置と大きさ / to: 棚の本での、画面上の位置と大きさ
+    fxWait(node.animate(path.map(({ p, m, b }) => {
+      const v = [m[0] + big[0] * m[2], m[1] + big[1] * m[3], big[2] * m[2], big[3] * m[3]].map((x, k) => x + (to[k] - x) * b), r = [(v[0] - p[0]) / p[2], (v[1] - p[1]) / p[3], v[2] / p[2], v[3] / p[3]];
+      return { transform: `translate(${((r[0] - base[0]) / ux).toFixed(3)}px,${((r[1] - base[1]) / uy).toFixed(3)}px) scale(${(r[2] / base[2]).toFixed(5)},${(r[3] / base[3]).toFixed(5)})` };
+    }), { duration: total, easing: 'linear', fill: 'both' }), total); };
+  follow(pic, from, 1, 1, from, scr(icon)); follow(ic, small, sx, sy, from, scr(icon));   // 大きい絵と棚の絵を、いつも同じ場所に重ねておく（入れ替わりが見えない）
   if (pic.classList.contains('letter')) {   // 文字だけの本は、枠に対する文字の大きさもそろえる
     const f = e => parseFloat(getComputedStyle(e).fontSize) / e.offsetWidth, k = f(ic) / f(pic), ch = document.createElement('span'); ch.style.display = 'block'; ch.append(...pic.childNodes); pic.append(ch);
     fxWait(ch.animate(coverPath(g, out).map(({ b }) => ({ transform: `scale(${(1 + (k - 1) * b).toFixed(4)})` })), { duration: total, easing: 'linear', fill: 'both' }), total);
@@ -1231,7 +1262,14 @@ function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の
     if (out) { const back = x => (1 - x) / .64 * .92; [from, to] = [back(to), back(from)]; frames = frames.slice().reverse(); }   // 本が動いている間に合わせて、逆の順にたどる
     return fxWait(node.animate(frames, { duration: total * (to - from), delay: total * from, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }), total * to);
   };
-  step(t, [{ opacity: 1 }, { opacity: 0 }], .5, .72);
+  // 題名も同じ文字のまま、1行ずつ棚の題名の位置へ運ぶ
+  const nm = real.querySelector('.cv-nm'), runs = titleRuns(cv, name);
+  t.style.visibility = 'hidden'; cv.appendChild(runs.box);
+  for (const { node, big, to, cut } of runs.list) {
+    follow(node, big, 1, 1, big, to);
+    if (cut) step(node.firstChild, [{ opacity: 1 }, { opacity: 0 }], .42, .7);   // 棚の題名には入りきらない分
+  }
+  if (runs.cut) { step(nm, [{ opacity: 0 }, { opacity: 1 }], .88, .97); step(runs.box, [{ opacity: 1 }, { opacity: 0 }], .9, 1); } else nm.style.visibility = 'hidden';
   step(real, [{ opacity: 0 }, { opacity: 1 }], .7, .9);
   step(cv, [{ borderRadius: '2px 7px 7px 2px' }, { borderRadius: `${2 * kx}px ${5 * kx}px ${5 * kx}px ${2 * kx}px` }], .6, .9);
   bk.querySelectorAll('.bk-back, .bk-edge, .bk-page').forEach(f => step(f, [{ opacity: 1 }, { opacity: 0 }], .86, .97));
