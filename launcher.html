@@ -2320,7 +2320,31 @@ function strollTick(dt) {
   strollWait = trip && l.length ? 40 + Math.random() * 50 : 6;
   if (trip && l.length) walkCat(l[Math.floor(Math.random() * l.length)], trip.i);
 }
+// 鈴の音: 揺れて玉が当たるたびに、少しずつ弱く「チリン」と鳴る。金属らしく、整数倍でない高さの音を重ねる
+function bellSound(ctx) {
+  const out = ctx.createGain(); out.gain.value = .16; out.connect(ctx.destination);
+  const t0 = ctx.currentTime + .02;
+  for (const [at, vol, tune] of [[0, 1, 1], [.11, .55, 1.012], [.25, .7, .994], [.41, .34, 1.008], [.58, .18, 1]]) {
+    for (const [hz, amp, len] of [[2350, .5, 1.1], [3610, .34, .75], [5280, .2, .42], [7120, .1, .2]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at;
+      o.frequency.value = hz * tune; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * vol, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
+    }
+  }
+}
+let bellCtx = null, bellOff = null;
+function ringBell() {
+  try {
+    const session = navigator.audioSession;
+    if (session) session.type = 'ambient';   // 聴いている音楽を止めない
+    bellCtx = bellCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = bellCtx; ctx.resume().then(() => bellSound(ctx)).catch(() => {});
+    clearTimeout(bellOff);
+    bellOff = setTimeout(() => { ctx.suspend().catch(() => {}); if (session) session.type = 'auto'; }, 2500);   // 鳴り終えたら手放し、アプリの音や録音の邪魔をしない
+  } catch (e) {}   // 音を出せない環境では、鈴の動きだけにする
+}
 function callCats() {   // 「よぶ」: 散歩に出ている猫は急いで帰る。棚にいる猫は、こちらを向く
+  ringBell();
   const bell = document.querySelector('.den-call svg');
   if (bell) bell.animate([0, 24, -20, 15, -11, 7, -4, 0].map(d => ({ transform: `rotate(${d}deg)` })), { duration: 1100, easing: 'ease-out' });
   if (meet) return;
