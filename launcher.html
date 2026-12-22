@@ -905,7 +905,7 @@ function bookHtml(a, D, s0, mode, dust) {
     <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};color:${tc};transform:rotateY(-90deg)">
       ${a.icon ? `<img src="${esc(a.icon)}" alt="" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
       ${dustHtml(dust)}
-      <div style="writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;margin-top:${7 / s0}px;max-height:${BK_H - 60 / s0}px;overflow:hidden;white-space:nowrap">${esc(n)}</div>
+      <div style="flex:1 1 0;min-height:0;margin-bottom:${14 / s0}px;writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;line-height:1.1;letter-spacing:.04em;margin-top:${(a.icon ? 7 : 16) / s0}px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(n)}</div>
     </div>
     <div class="bk-lid">
       <div class="bk-cover" style="--c:${c};color:${tc}">${iconBig}<div class="t">${esc(n)}</div></div>
@@ -1014,6 +1014,9 @@ async function bookClose(a, mode, dust) {
   fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: lead, easing: 'ease-out', fill: 'forwards' }), lead + 380);
   const flow = { duration: total, easing: 'cubic-bezier(.4,.05,.45,1)', fill: 'forwards' };
   if (visible) {
+    const sides = bk.querySelectorAll('.bk-back, .bk-edge, .bk-page, .bk-cover, .bk-inside');   // 透明にするのは葉の面だけ（立体の入れ物は平らになるため触らない）
+    sides.forEach(f => fxWait(f.animate([{ opacity: 1 }, { opacity: 0 }],
+      { duration: 220, delay: total - 300, easing: 'ease-in', fill: 'forwards' }), total - 80));
     await fxWait(bk.animate([
       { transform: g.opened }, { transform: g.placed, offset: 0.22 }, { transform: g.lift, offset: 0.88 }, { transform: g.start },
     ], flow), total);
