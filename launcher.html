@@ -29,7 +29,9 @@
     --line: #e4e0d6;
     --accent: #2f6f5e;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; touch-action: manipulation; }   /* ダブルタップで拡大しない */
+  html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }   /* 長押しで文字を選択しない。入力欄と診断表示は除く */
+  input, textarea, #diag { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   html, body { background: var(--bg); }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
