@@ -343,6 +343,12 @@
   /* ねこの棚: 本を置かない、猫と飾りのための段 */
   .shelf.den { --lh: 88px; margin: 10px -4px 12px; }
   .den-room { width: 100%; height: var(--lh); }
+  .den-call { position: absolute; left: 50%; top: 15px; transform: translateX(-50%); padding: 4px 14px; border-radius: 4px; border: 1px solid #c9b48c; background: #f3ead6; color: #6b5a48;
+              font: 11px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .12em; box-shadow: 0 1px 2px rgba(60,35,12,.25); }
+  .den-call::before { content: ''; position: absolute; left: 14px; right: 14px; top: -6px; height: 6px; border: solid #b39a63; border-width: 0 1px; }   /* 吊りひも */
+  .den-call::after { content: ''; position: absolute; inset: -9px -14px -10px; }   /* 押せる範囲を広げる */
+  .den-call:active { transform: translateX(-50%) translateY(1px); }
+  .den.away .den-call { background: #24503f; border-color: #24503f; color: #f6eeda; }   /* 散歩に出ている猫がいる */
   .den .deco { cursor: pointer; }
   .den .deco svg { pointer-events: auto; }
   .den-seg { display: flex; gap: 6px; margin-bottom: 14px; }
@@ -2046,17 +2052,19 @@ const CAT_W = 66;
 let cats = [], catKey = '';
 function catSpots(all) {   // all なら、猫の入れない狭い空きも返す
   const den = document.querySelector('.shelf.den');
-  if (den) {   // ねこの棚があれば、2匹ともそこで暮らす。居場所は左右の飾りの間
+  const list = [];
+  if (den) {   // ねこの棚があれば、2匹ともそこで暮らす。居場所は左右の飾りの間（exit: 出入りする右の端）
     const room = den.firstChild, n = den.querySelectorAll('.deco').length, left = room.offsetLeft + Math.ceil(n / 2) * DECO_W;
-    return [{ i: 'den', den: true, el: den, left, width: room.offsetLeft + room.offsetWidth - Math.floor(n / 2) * DECO_W - left, bottom: room.offsetTop + room.offsetHeight, ids: [] }];
+    list.push({ i: 'den', den: true, el: den, left, width: room.offsetLeft + room.offsetWidth - Math.floor(n / 2) * DECO_W - left, exit: den.clientWidth - left - 2, bottom: room.offsetTop + room.offsetHeight, ids: [] });
+    if (editing) return list;   // 整理している間は、本棚へは出ない
   }
-  return [...document.querySelectorAll('#list .shelf')].map((el, i) => {
+  return list.concat([...document.querySelectorAll('#list .shelf')].map((el, i) => {
     const apps = el.querySelectorAll(':scope > .app'), last = apps[apps.length - 1], empty = el.querySelector('.shelf-empty');
     if (!last && !empty) return null;
     const left = (last ? last.offsetLeft + last.offsetWidth + 2 : Math.round(el.clientWidth * .64)) + (el.querySelector(':scope > .deco') ? DECO_W : 0);   // 飾りの右側からが猫の居場所
     const b = last || empty;
     return { i, el, left, width: el.clientWidth - left - 2, bottom: b.offsetTop + b.offsetHeight, ids: [...apps].map(a => a.dataset.id) };
-  }).filter(s => s && (all || s.width >= CAT_W + 8));
+  }).filter(s => s && (all || s.width >= CAT_W + 8)));
 }
 function chooseSpot(spots) {   // 朝は一番広く空いた棚、昼はよく使う本の棚、夜は埃の積もった本の棚。ときどき気まぐれ
   const h = hourNow(), any = spots[Math.floor(Math.random() * spots.length)];
@@ -2147,7 +2155,7 @@ const HACHI = {
     rest: () => [['side', 190], ['back', 1]], down: () => [['stand', 260], ['crouch', 190], ['side', 1]], sleep: up => [...(up ? [['stand', 200]] : [['side', 220]]), ['crouch', 230], ['wake', 700], ['sleep', 1]] },
   enter: 'stand',
   move(c, dt) {   // ゆっくり歩き出し、手前で緩める
-    const d = c.goal - c.x, want = Math.sign(d) * Math.min(CAT_SPEED, Math.sqrt(2 * 70 * Math.abs(d)) + 2);
+    const d = c.goal - c.x, want = Math.sign(d) * Math.min(CAT_SPEED * (c.called ? 1.8 : 1), Math.sqrt(2 * 70 * Math.abs(d)) + 2);
     c.v += Math.max(-150 * dt, Math.min(150 * dt, want - c.v));
     const step = c.v * dt; c.gait += Math.abs(step) / CAT_STEP;
     if (Math.abs(d) < .4 || (Math.sign(step) === Math.sign(d) && Math.abs(step) >= Math.abs(d))) return true;
@@ -2179,7 +2187,7 @@ const MOCHI = {
   enter: 'hopL',
   move(c, dt) {   // 跳ねる: 着いている間は進まず、空中にいる間だけ進む
     if (!c.hop) { const d = c.goal - c.x, n = Math.max(1, Math.round(Math.abs(d) / HOP_LEN)); c.hop = { from: c.x, len: d / n, n, t: 0 }; }
-    const h = c.hop; h.t += dt / HOP_SEC;
+    const h = c.hop; h.t += dt / HOP_SEC * (c.called ? 1.6 : 1);
     const n = Math.min(h.n, Math.floor(h.t)), u = h.t - n;
     c.x = h.from + h.len * Math.min(h.n, n + Math.max(0, (u - HOP_LAND) / (1 - HOP_LAND)));
     if (h.t >= h.n) { c.hop = null; c.up = 0; c.hopSq = 0; return true; }
@@ -2194,7 +2202,7 @@ const MOCHI = {
 function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚にいられるなら、動きの途中でもそのまま続ける
   const den = !!document.querySelector('.shelf.den');   // ねこの棚は本と重ならないので、整理している間もいてよい
   const off = state.cat === false || state.view === 'grid' || (editing && !den) || document.getElementById('q').value.trim();
-  const spots = off ? [] : catSpots(), key = den ? 'den' : currentTab() + '|' + (openFolderId || '');
+  const spots = off ? [] : catSpots(), page = currentTab() + '|' + (openFolderId || ''), key = den ? 'den' : page;
   if (meet && (key !== catKey || ![meet.b.spot, meet.home].every(i => spots.some(s => s.i === i)))) {   // 居場所が変わったら、会うのはおしまい
     meet = null; cats.forEach(c => { if (!c.walking) catRest(c, c.rest); });
   }
@@ -2202,14 +2210,16 @@ function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚�
   const first = !cats.length;
   if (key !== catKey) { cats.forEach(c => c.lane.remove()); cats = []; catKey = key; }   // 別の画面へ移ったら、居場所から決め直す
   const used = new Set();
-  cats = cats.filter(c => { const ok = spots.some(s => s.i === c.spot) && (!used.has(c.spot) || !!meet || den); if (ok) used.add(c.spot); else c.lane.remove(); return ok; });
+  cats = cats.filter(c => { const ok = spots.some(s => s.i === c.spot) && (!used.has(c.spot) || !!meet || c.spot === 'den') && (!den || c.spot === 'den' || c.page === page);   // 散歩先の棚が画面から消えたら、ねこの棚へ戻る
+    if (ok) used.add(c.spot); else c.lane.remove(); return ok; });
   const free = () => spots.filter(s => s.den || !cats.some(c => c.spot === s.i));
   // ねこの棚なら2匹とも、なければ空きのある棚が2つ以上なら2匹が別々の棚に、1つだけならどちらか1匹がいる
   for (const kind of [HACHI, MOCHI].sort(() => Math.random() - .5)) {
     if (cats.length >= 2 || cats.some(c => c.kind === kind) || !free().length) continue;
-    const s = chooseSpot(free()), h = hourNow();
+    const h = hourNow(), trip = den && first && !cats.some(c => c.out) && Math.random() < .4 && pickTrip();   // 開いた時に、もう散歩に出ていることもある
+    const s = trip || (den ? spots[0] : chooseSpot(free()));
     const c = { kind, spot: s.i, x: Math.random() * (s.width - CAT_W), v: 0, j: 0, jv: 0, goal: null, t: Math.random() * 9, sway: Math.random() * 6, gait: 0, blinkAt: 2, wait: Infinity, steps: [] };
-    if (s.den) c.x = denX(c, s, 0);
+    if (s.den) c.x = denX(c, s, 0); else if (den) { c.out = 25 + Math.random() * 40; c.page = page; }
     cats.push(c); mountCat(c, s);
     catRest(c, first && kind === HACHI && h >= 5 && h < 10 ? 'stretch' : restPose(), true);
   }
@@ -2227,7 +2237,7 @@ function mountCat(c, s) {
     c.el = c.lane.firstChild; c.K = {}; c.lane.querySelectorAll('[data-k]').forEach(e => { c.K[e.dataset.k] = e; });
     c.lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat(c) : petCat(c));
   }
-  c.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px${(meet && meet.a === c) || c.front ? ';z-index:1' : ''}`;
+  c.lane.style.cssText = `left:${s.left}px;width:${s.exit || s.width}px;top:${s.bottom - 60}px;height:60px${(meet && meet.a === c) || c.front ? ';z-index:1' : ''}`;
   if (c.goal == null) c.x = Math.max(0, Math.min(c.x, s.width - CAT_W));
   s.el.appendChild(c.lane);
 }
@@ -2244,7 +2254,7 @@ function catRest(c, pose, now) {   // 落ち着いた姿。now なら動かさ�
   c.kind.rest(c, pose);
   if (now) { c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0); c.j = c.jv = 0; }
 }
-function sitCat(c, r) { c.rest = c.kind.home; c.walking = false; c.kind.sit(c, r); }
+function sitCat(c, r) { if (c.spot === 'den') c.called = false; c.rest = c.kind.home; c.walking = false; c.kind.sit(c, r); }
 function petCat(c) {
   if (c.walking) return;
   c.petUntil = c.t + 2.9;
@@ -2255,20 +2265,29 @@ function petCat(c) {
 function walkCat(c, to, at, then) {   // 右の端へ歩いて出て、次の空いている棚（to があればその棚）の右の端から入ってくる
   if (c.walking) return;
   if (meet && to == null) { if (meet.arrived && !meet.bye) partCats(); return; }   // 2匹でいる時にしっぽを押すと、遊びに来た方が帰る
-  const home = catSpots()[0]; if (home && home.den) return denWalk(c, denX(c, home, 36));
-  const start = c.kind.rise(c);
+  const den = catSpots().find(s => s.den);
+  if (den && c.spot === 'den' && to == null) {   // ねこの棚でしっぽを押すと、本棚へ散歩に出る。行ける棚がなければ、棚の中を歩く
+    const trip = pickTrip(); if (!trip) return denWalk(c, denX(c, den, 36));
+    to = trip.i;
+  }
   c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
-  catDo(c, start, () => {
+  if (den) cats.forEach(k => { k.front = k === c; k.lane.style.zIndex = k === c ? 1 : ''; });
+  const enter = () => {
+    const list = catSpots().filter(s => s.den || s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない（ねこの棚は別）
+    if (c.called && list[0] && list[0].den) to = 'den';   // 途中で呼ばれたら、まっすぐ帰る
+    const next = (to != null && list.find(s => s.i === to)) || list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
+    c.spot = next.i; c.x = (next.exit || next.width) + 14; c.v = -CAT_SPEED; c.name = c.kind.enter;
+    c.out = den && !next.den ? 40 + Math.random() * 50 : 0; c.page = currentTab() + '|' + (openFolderId || '');
+    c.tgt = c.kind.vec(c.name); c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0);
+    catGo(c, at && next.i === to ? at : next.den ? denX(c, next, 0) : Math.random() * (next.width - CAT_W), then || (() => sitCat(c))); mountCat(c, next);
+  };
+  if (den && !catSeen(c.lane)) return enter();   // 画面の外にいる時は、歩いて出る所を省く
+  catDo(c, c.kind.rise(c), () => {
     const here = catSpots().find(s => s.i === c.spot); if (!here) return catRest(c, 'back');
-    catGo(c, here.width + 14, () => {
-      const list = catSpots().filter(s => s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない
-      const next = (to != null && catSpots().find(s => s.i === to)) || list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
-      c.spot = next.i; c.x = next.width + 14; c.v = -CAT_SPEED; c.name = c.kind.enter;
-      c.tgt = c.kind.vec(c.name); c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0);
-      catGo(c, at && next.i === to ? at : Math.random() * (next.width - CAT_W), then || (() => sitCat(c))); mountCat(c, next);
-    });
+    catGo(c, (here.exit || here.width) + 14, enter);
   });
 }
+const catSeen = el => { const r = el.getBoundingClientRect(); return r.bottom > 100 && r.top < innerHeight; };
 // ねこの棚の中の動き
 function denX(c, s, far) {   // もう1匹とくっつかず、いまの所から far 以上離れた場所を選ぶ
   const o = cats.find(k => k !== c), ox = o ? (o.goal != null ? o.goal : o.x) : -999, all = Array.from({ length: 40 }, () => Math.random() * (s.width - CAT_W));
@@ -2280,6 +2299,32 @@ function denWalk(c, goal, then) {
   c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
   catDo(c, right ? c.kind.rise(c) : c.kind.riseLeft(c), () => catGo(c, goal, then || (() => sitCat(c, right))));
 }
+// ときどき片方が本棚の空いた所へ散歩に出て、しばらくすると帰ってくる
+let strollWait = 15 + Math.random() * 15;
+function pickTrip() {   // 散歩先: 誰もいない本棚。いま画面に見えている棚を先に選ぶ
+  const free = catSpots().filter(s => !s.den && !cats.some(c => c.spot === s.i)), seen = free.filter(s => { const y = s.el.getBoundingClientRect().top + s.bottom; return y > 140 && y < innerHeight; });
+  const l = seen.length ? seen : free; return l[Math.floor(Math.random() * l.length)];
+}
+function strollTick(dt) {
+  const den = document.querySelector('.shelf.den'); if (!den) return;
+  const away = cats.some(c => c.spot !== 'den'); if (den.classList.contains('away') !== away) den.classList.toggle('away', away);
+  for (const c of cats) if (c.spot !== 'den') { c.out -= dt; if (!c.walking && (c.called || (c.out <= 0 && !(c.petUntil > c.t)))) walkCat(c, 'den'); }
+  if (away || meet || editing || cats.some(c => c.walking)) return;
+  strollWait -= dt; if (strollWait > 0) return;
+  const able = cats.filter(c => c.rest !== 'stretch' && !(c.petUntil > c.t)), up = able.filter(c => c.rest !== 'sleep'), l = up.length ? up : able, trip = pickTrip();
+  strollWait = trip && l.length ? 40 + Math.random() * 50 : 6;
+  if (trip && l.length) walkCat(l[Math.floor(Math.random() * l.length)], trip.i);
+}
+function callCats() {   // 「よぶ」: 散歩に出ている猫は急いで帰る。棚にいる猫は、こちらを向く
+  if (meet) return;
+  strollWait = Math.max(strollWait, 40);
+  for (const c of cats) {
+    if (c.spot !== 'den') { c.called = true; continue; }
+    if (c.walking) { if (c.goal == null || c.goal > c.x) c.called = true; continue; }   // 出かけるところなら、出てすぐ帰る
+    if (c.rest === 'sleep') catDo(c, [['wake', 1600]], () => catRest(c, 'sleep'));
+    else catDo(c, [...(c.kind === HACHI ? [['side', 170]] : []), [c.kind.duo.front()[0][0], 2200], ...(c.kind === HACHI ? [['side', 190]] : [])], () => catRest(c, 'back'));
+  }
+}
 function catGo(c, goal, then) { c.goal = goal; c.arrive = then; }
 const CAT_SPEED = 42, CAT_STEP = 14.3;   // 歩く速さ（px/秒）と、1歩の周期で進む長さ。足が棚の上を滑らないようにそろえる
 let catLoopOn = false, catLast = 0;
@@ -2290,7 +2335,7 @@ function catLoop(now) {
   const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
   // アプリを使っている間と、本が動いている間は止める
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
-  meetTick(dt);
+  meetTick(dt); strollTick(dt);
   for (const c of live) {
     stepCat(c, dt);
     const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
@@ -2332,6 +2377,7 @@ function startMeet() {
   const met = metToday();
   if (cats.length < 2 || cats.some(c => c.walking || c.goal != null || c.rest === 'stretch' || c.petUntil > c.t)) return;
   if (!MEET_NOW && (met.length >= MEET_MAX || Date.now() - (met[met.length - 1] || 0) < MEET_REST)) return;
+  if (cats.some(c => c.spot !== 'den') && cats.some(c => c.spot === 'den' || c.out)) return;   // 散歩中は待つ
   const spots = catSpots(), room = c => spots.find(s => s.i === c.spot);
   const hosts = cats.filter(c => { const s = room(c), r = c.lane.getBoundingClientRect(); return s && s.width >= MEET_W && r.top > 60 && r.bottom < innerHeight; });   // 並べる広さがあり、いま画面に見えている棚
   if (!hosts.length) return;
@@ -2427,10 +2473,10 @@ let denKey = '';
 function placeDen() {   // 中身が変わった時だけ作り直す（猫の動きを途切れさせない）
   let el = document.querySelector('.shelf.den'); const list = document.getElementById('list'), d = state.den;
   if (!d || state.view === 'grid' || document.getElementById('q').value.trim()) { if (el) el.remove(); denKey = ''; return; }
-  const items = [...new Set(d.items.map(k => k === 'auto' ? seasonDeco() : k))].filter(k => DECO_ART[k]), key = [d.pos, innerWidth, ...items].join();
+  const items = [...new Set(d.items.map(k => k === 'auto' ? seasonDeco() : k))].filter(k => DECO_ART[k]), key = [d.pos, innerWidth, state.cat, ...items].join();
   if (el && key === denKey) return;
   if (el) el.remove();
-  el = document.createElement('div'); el.className = 'shelf den'; el.innerHTML = '<div class="den-room"></div>';
+  el = document.createElement('div'); el.className = 'shelf den'; el.innerHTML = '<div class="den-room"></div>' + (state.cat === false ? '' : '<button class="den-call" onclick="callCats()">よぶ</button>');
   list.insertAdjacentElement(d.pos === 'bottom' ? 'afterend' : 'beforebegin', el);
   denKey = key; catKey = '';
   const room = el.firstChild, fit = Math.floor((room.offsetWidth - 140) / DECO_W);   // 猫2匹の居場所は残す。左端・右端・左の2番目の順に置く
@@ -2444,7 +2490,7 @@ function openDen() {
   document.getElementById('denBody').innerHTML = `<h3>🐾 ねこの棚</h3>
     <div class="den-seg">${seg('', '置かない')}${seg('top', '本棚の上')}${seg('bottom', '本棚の下')}</div>` +
     (d ? `<label>飾り（${DEN_MAX}つまで。押すと置く・しまう）</label><div class="den-items">${item('auto', seasonDeco(), '季節に<br>おまかせ')}${Object.keys(DECO_ART).map(k => item(k, k, DECO_NAME[k])).join('')}</div>`
-      : `<label style="margin-bottom:14px">置くと、猫たちが本棚からこの棚へ引っ越し、好きな飾りも選んで置けます</label>`) +
+      : `<label style="margin-bottom:14px">置くと、猫たちがこの棚で暮らし、ときどき本棚へ散歩に出ます。好きな飾りも選んで置けます</label>`) +
     `<div class="acts"><button onclick="closeSheet('denBg')">閉じる</button></div>`;
   document.getElementById('denBg').classList.add('show');
 }
