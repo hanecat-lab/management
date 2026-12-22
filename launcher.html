@@ -1273,6 +1273,10 @@ function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の
   step(real, [{ opacity: 0 }, { opacity: 1 }], .7, .9);
   step(cv, [{ borderRadius: '2px 7px 7px 2px' }, { borderRadius: `${2 * kx}px ${5 * kx}px ${5 * kx}px ${2 * kx}px` }], .6, .9);
   bk.querySelectorAll('.bk-back, .bk-edge, .bk-page').forEach(f => step(f, [{ opacity: 1 }, { opacity: 0 }], .86, .97));
+  // 動く文字や絵は、表紙が裏を向いていても透けて描かれることがある。裏を向いている間は出さない
+  if (out) return () => { runs.box.remove(); real.remove(); t.style.visibility = ''; const ch = pic.querySelector('span'); if (ch) ch.replaceWith(...ch.childNodes); };   // 表紙を開く前に、元の表紙へ戻す
+  const until = (node, v, to) => fxWait(node.animate([{ visibility: v }, { visibility: v }], { duration: total * to }), total * to);
+  until(pic, 'hidden', .27); until(runs.box, 'hidden', .3); until(t, 'visible', .3);   // 表紙がこちらを向くのは .27 あたり、題名が動き出すのは .36
 }
 function fxStart(a, r, mode, dust, front) {
   const g = fxGeometry(r);
@@ -1327,8 +1331,9 @@ async function bookOpen(a, el, dust) {
   if (dust) dustPuff(fx, r, dust);
   fxWait(desk.animate([{ opacity: 0 }, { opacity: 1 }], opt(420, 'ease-out')), 420);
   if (front) {
-    coverMorph(bk, el, g, MS_PULL, true);
+    const settle = coverMorph(bk, el, g, MS_PULL, true);
     await fxWait(bk.animate(coverFrames(g, true), opt(MS_PULL, 'linear')), MS_PULL);
+    settle();
   } else if (g.lay) await fxWait(bk.animate(layFrames(g), opt(MS_PULL, 'linear')), MS_PULL);
   else await fxWait(bk.animate([
     { transform: g.start, offset: 0 },
