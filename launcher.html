@@ -1007,15 +1007,19 @@ async function bookClose(a, mode, dust) {
   if (el) el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   bk.style.transform = g.opened; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
-  fxWait(bk.animate([{ transform: g.opened }, { transform: g.placed }], opt(MS_CLOSE_LID, 'ease-in-out')), MS_CLOSE_LID);
-  await fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'ease-in-out')), MS_CLOSE_LID);
-  fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], opt(380)), 380);
+  // 表紙を閉じる動きと棚へ戻す動きを1つにつなげ、途中で止まって見えないようにする。
+  // 表紙が6割閉じたところで棚へ向かい始め、本の動きは最初から最後まで1本の流れで動かす。
+  const lead = MS_CLOSE_LID * 0.6, total = lead + MS_CLOSE_BACK;
+  fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'cubic-bezier(.4,0,.6,1)')), MS_CLOSE_LID);
+  fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: lead, easing: 'ease-out', fill: 'forwards' }), lead + 380);
+  const flow = { duration: total, easing: 'cubic-bezier(.4,.05,.45,1)', fill: 'forwards' };
   if (visible) {
     await fxWait(bk.animate([
-      { transform: g.placed }, { transform: g.pulled, offset: 0.3 }, { transform: g.lift, offset: 0.82 }, { transform: g.start },
-    ], opt(MS_CLOSE_BACK)), MS_CLOSE_BACK);
+      { transform: g.opened }, { transform: g.placed, offset: 0.22 }, { transform: g.lift, offset: 0.88 }, { transform: g.start },
+    ], flow), total);
   } else {
-    await fxWait(bk.animate([{ transform: g.placed, opacity: 1 }, { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], opt(MS_CLOSE_BACK)), MS_CLOSE_BACK);
+    await fxWait(bk.animate([{ transform: g.opened, opacity: 1 }, { transform: g.placed, opacity: 1, offset: 0.3 },
+                             { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], flow), total);
   }
   if (el) el.style.visibility = '';
 }
