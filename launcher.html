@@ -1147,18 +1147,18 @@ function layFrames(g, close) {
     return { transform: layCss(g, opened.map((v, j) => v + (b[j] - v) * k)) };
   });
 }
-// 表紙を前に向けて置いた本（よく使う）へ戻す動き。前を向いたまま閉じ、そのまま奥へ下がって棚に収まる
-function coverFrames(g) {
+// 表紙を前に向けて置いた本（よく使う）の動き。戻す時は前を向いたまま閉じて奥へ下がり、取り出す時（out）は前を向いたまま手前へ出てくる
+function coverFrames(g, out) {
   const e = (q, a, b) => { const u = Math.max(0, Math.min(1, (q - a) / (b - a))); return u * u * u * (u * (u * 6 - 15) + 10); };
   const s2 = Math.min(g.s1, innerWidth * 0.92 / (2 * BK_W)), n = 60;
   const opened = [innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, s2, s2, 14, 1], placed = [g.cx, g.cy, g.s1, g.s1, 14, 1];
   const home = [g.r.left, g.r.top, g.r.width / BK_W, g.r.height / BK_H, 0, .05];   // 最後の値は本の厚み。収まる時に棚の本とそろえる
   return Array.from({ length: n + 1 }, (_, i) => {
-    const q = i / n, a = e(q, 0, .48), b = e(q, .36, 1), p = opened.map((v, j) => { const m = v + (placed[j] - v) * a; return m + (home[j] - m) * b; });
+    const q = i / n, a = out ? 1 : e(q, 0, .48), b = out ? 1 - e(q, 0, .92) : e(q, .36, 1), p = opened.map((v, j) => { const m = v + (placed[j] - v) * a; return m + (home[j] - m) * b; });
     return { transform: `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0) scale3d(${p[2].toFixed(4)},${p[3].toFixed(4)},${p[2].toFixed(4)}) rotateX(${p[4].toFixed(2)}deg) scaleZ(${p[5].toFixed(3)})` };
   });
 }
-function coverMorph(bk, el, g, total) {   // 下がりながら、表紙の絵と題名を棚の本の大きさ・位置へそろえる
+function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の絵と題名を棚の本の大きさ・位置へそろえる（取り出す時はその逆）
   const cv = bk.querySelector('.bk-cover'), kx = BK_W / g.r.width, ky = BK_H / g.r.height;
   const real = el.cloneNode(true); real.style.visibility = '';
   real.style.cssText += `;position:absolute;left:0;top:0;margin:0;transform-origin:0 0;transform:scale(${BK_W / el.offsetWidth},${BK_H / el.offsetHeight});opacity:0;z-index:1`;
@@ -1166,7 +1166,10 @@ function coverMorph(bk, el, g, total) {   // 下がりながら、表紙の絵�
   const w = pic.offsetWidth, h = pic.offsetHeight, x = (icon.left - g.r.left) * kx - pic.offsetLeft, y = (icon.top - g.r.top) * ky - pic.offsetTop;
   cv.appendChild(real);
   pic.style.transformOrigin = '0 0';
-  const step = (node, frames, from, to) => fxWait(node.animate(frames, { duration: total * (to - from), delay: total * from, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }), total * to);
+  const step = (node, frames, from, to) => {
+    if (out) { const back = x => (1 - x) / .64 * .92; [from, to] = [back(to), back(from)]; frames = frames.slice().reverse(); }   // 本が動いている間に合わせて、逆の順にたどる
+    return fxWait(node.animate(frames, { duration: total * (to - from), delay: total * from, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }), total * to);
+  };
   step(pic, [{ transform: 'none' }, { transform: `translate(${x}px,${y}px) scale(${icon.width * kx / w},${icon.height * ky / h})` }], .42, .8);
   step(t, [{ opacity: 1 }, { opacity: 0 }], .5, .72);
   step(real, [{ opacity: 0 }, { opacity: 1 }], .7, .9);
@@ -1219,12 +1222,16 @@ function dustPuff(fx, r, lv) {
 }
 async function bookOpen(a, el, dust) {
   const r = el.getBoundingClientRect();
-  const { g, fx, bk, lid, desk } = fxStart(a, r, 'view', dust);
+  const front = el.classList.contains('cover');
+  const { g, fx, bk, lid, desk } = fxStart(a, r, 'view', dust, front);
   el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
   if (dust) dustPuff(fx, r, dust);
   fxWait(desk.animate([{ opacity: 0 }, { opacity: 1 }], opt(420, 'ease-out')), 420);
-  if (g.lay) await fxWait(bk.animate(layFrames(g), opt(MS_PULL, 'linear')), MS_PULL);
+  if (front) {
+    coverMorph(bk, el, g, MS_PULL, true);
+    await fxWait(bk.animate(coverFrames(g, true), opt(MS_PULL, 'linear')), MS_PULL);
+  } else if (g.lay) await fxWait(bk.animate(layFrames(g), opt(MS_PULL, 'linear')), MS_PULL);
   else await fxWait(bk.animate([
     { transform: g.start, offset: 0 },
     { transform: g.lift, offset: 0.16 },      // 指を掛けて上側を手前に傾ける
