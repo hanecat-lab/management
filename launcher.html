@@ -1323,8 +1323,7 @@ function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の
   bk.querySelectorAll('.bk-back, .bk-edge, .bk-page').forEach(f => step(f, [{ opacity: 1 }, { opacity: 0 }], .86, .97));
   // 動く文字や絵は、表紙が裏を向いていても透けて描かれることがある。裏を向いている間は出さない
   if (out) return () => { runs.box.remove(); real.remove(); t.style.visibility = ''; const ch = pic.querySelector('span'); if (ch) ch.replaceWith(...ch.childNodes); };   // 表紙を開く前に、元の表紙へ戻す
-  const until = (node, v, to) => fxWait(node.animate([{ visibility: v }, { visibility: v }], { duration: total * to }), total * to);
-  until(pic, 'hidden', .27); until(runs.box, 'hidden', .3); until(t, 'visible', .3);   // 表紙がこちらを向くのは .27 あたり、題名が動き出すのは .36
+  [pic, runs.box].forEach(e => fxWait(e.animate([{ visibility: 'hidden' }, { visibility: 'hidden' }], { duration: total * .27 }), total * .27));   // 表紙がこちらを向くのは .27 あたり、題名が動き出すのは .36
 }
 function fxStart(a, r, mode, dust, front) {
   const g = fxGeometry(r);
@@ -1898,38 +1897,58 @@ function closeApp() {
   render();
   if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す
 }
-// ===== アプリの音 =====  鳴ったまま iframe や画面が消えると、最後の音が「ブーン」と残って途切れる。先に音を止めてから消す
-// アプリの中で使われた音の出口（AudioContext と audio/video）を覚えておく。アプリ側のコードは変えない
+// ===== アプリの音 =====
+// iPhone は音を止める時、最後のごく短い音（128個分）を繰り返しながら約0.4秒かけて消すので「ブーン」と残る（録画の音を測って確認）。
+// 先に音量を0まで下げ、無音になってから止めれば、繰り返されるのも無音になる。
+// そのため、アプリの中の音の出口に、音量のつまみを1つはさんでおく（ふだんは1のまま。アプリ側のコードは変えない）
+const HUSH_SEC = .04;
+let soundLog = [];   // 観測用（?diag=1）: 音を止めた時の記録
+function noteSound(t) { soundLog = [...soundLog, new Date().toTimeString().slice(0, 8) + '.' + String(Date.now() % 1000).padStart(3, '0') + ' ' + t].slice(-8); }
 function watchSound(f) {
   const hook = () => {
     let w; try { w = f.contentWindow; if (!w || w.lnSound || !w.document) return; } catch (e) { return; }   // 別のサイトのページは触れない
-    const s = w.lnSound = { ctx: new Set(), media: new Set(), stop: false };
-    const wrap = (C, name, note) => { const P = C && C.prototype, o = P && P[name]; if (o) P[name] = function (...a) { try { if (note(this) === false) return Promise.resolve(); } catch (e) {} return o.apply(this, a); }; };
-    const add = c => { if (c && typeof c.close === 'function') s.ctx.add(c); };   // 書き出し用の OfflineAudioContext は対象外
-    wrap(w.AudioNode, 'connect', n => { add(n.context); });
-    wrap(w.AudioContext || w.webkitAudioContext, 'resume', c => { add(c); return !s.stop; });   // 閉じている間に、鳴らし直させない
-    wrap(w.HTMLMediaElement, 'play', m => { s.media.add(m); return !s.stop; });
+    const s = w.lnSound = { ctx: new Map(), media: new Set(), stop: false };   // ctx: 音の出口ごとの、つまみ（はさめていない時は null）
+    const N = w.AudioNode && w.AudioNode.prototype, A = (w.AudioContext || w.webkitAudioContext || {}).prototype, H = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
+    const off = w.OfflineAudioContext || w.webkitOfflineAudioContext, live = c => c && !(off && c instanceof off);   // 書き出し用の OfflineAudioContext は対象外
+    if (N) {
+      const link = N.connect, unlink = N.disconnect;
+      const knob = c => { let g = s.ctx.get(c); if (!g) { g = c.createGain(); link.call(g, c.destination); s.ctx.set(c, g); } return g; };
+      N.connect = function (to, ...a) { if (to && live(this.context) && to === this.context.destination) { link.call(this, knob(this.context), ...a); return to; } return link.call(this, to, ...a); };
+      N.disconnect = function (...a) { if (a[0] && live(this.context) && a[0] === this.context.destination && s.ctx.get(this.context)) a[0] = s.ctx.get(this.context); return unlink.apply(this, a); };
+    }
+    if (A && A.resume) { const o = A.resume; A.resume = function () { if (!s.ctx.has(this)) s.ctx.set(this, null); return s.stop ? Promise.resolve() : o.call(this); }; }   // 閉じている間に、鳴らし直させない
+    if (H) { const o = H.play; H.play = function () { s.media.add(this); return s.stop ? Promise.resolve() : o.call(this); }; }
   };
   hook(); const t = setInterval(hook, 30); f.addEventListener('load', () => { hook(); clearInterval(t); }); setTimeout(() => clearInterval(t), 15000);
 }
-function hushApp(f, all) {   // 鳴っている音を止める。all なら audio/video も。止めた AudioContext を返す
+function hushApp(f, all, why) {   // 鳴っている音を、無音にしてから止める。all なら audio/video も
   let s; try { s = f && f.contentWindow.lnSound; } catch (e) {} if (!s) return [];
   if (all) { s.stop = true; try { [...s.media, ...f.contentDocument.querySelectorAll('audio, video')].forEach(m => m.pause()); } catch (e) {} }
-  return [...s.ctx].filter(c => c.state === 'running').map(c => ({ c, done: c.suspend().catch(() => {}) }));
+  noteSound(`${why}: ${[...s.ctx].map(([c, g]) => c.state + (g ? '' : '・つまみなし')).join('、') || '音なし'}`);
+  return [...s.ctx].filter(([c]) => c.state === 'running').map(([c, g]) => {
+    const x = { c, g, back: false };
+    if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + HUSH_SEC); }
+    x.done = new Promise(r => setTimeout(r, g ? 130 : 0)).then(() => x.back || c.state === 'closed' ? 0 : c.suspend()).catch(() => {});   // 無音の分が確かに流れてから止める
+    return x;
+  });
 }
 function stopApp(f) {
   if (!f) return;
-  const l = hushApp(f, true); if (!l.length) return f.remove();
-  Promise.race([Promise.all(l.map(x => x.done)), new Promise(r => setTimeout(r, 300))]).then(() => setTimeout(() => f.remove(), 80));   // 止まった後、出口に残った音が流れきるのを待つ
+  const l = hushApp(f, true, '閉じる'); if (!l.length) return f.remove();
+  Promise.race([Promise.all(l.map(x => x.done)), new Promise(r => setTimeout(r, 600))]).then(() => setTimeout(() => f.remove(), 80));
 }
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let hushed = [];
 document.addEventListener('visibilitychange', () => {   // iPhone でホームへ戻った・ランチャーを消した時。戻ってきたら続きから鳴らす
   if (!IOS) return;
-  if (document.hidden) hushed = hushApp(document.querySelector('#frameWrap iframe'), false);
-  else { hushed.forEach(({ c }) => { if (c.state !== 'closed') c.resume().catch(() => {}); }); hushed = []; }
+  if (document.hidden) hushed = hushApp(document.querySelector('#frameWrap iframe'), false, '画面が隠れた');
+  else {
+    hushed.forEach(x => { x.back = true; const { c, g } = x; if (c.state === 'closed') return; c.resume().catch(() => {});
+      if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + HUSH_SEC); } });
+    hushed = [];
+  }
 });
-window.addEventListener('pagehide', e => { if (!e.persisted) hushApp(document.querySelector('#frameWrap iframe'), true); });
+window.addEventListener('pagehide', e => { if (!e.persisted) hushApp(document.querySelector('#frameWrap iframe'), true, 'ページを閉じる'); });
 const CORNERS = ['tl', 'tr', 'br', 'bl'];
 function moveBtns() {
   state.pos = CORNERS[(CORNERS.indexOf(state.pos) + 1) % CORNERS.length];
@@ -1952,6 +1971,7 @@ function diagRows() {
     '視差効果を減らす(端末設定)': String(matchMedia('(prefers-reduced-motion: reduce)').matches) + '（ランチャーは無視して動かす）',
     '直前の本の動き': window.lastFx || 'まだなし',
     '直前の背の題名の長さ': window.lastSpine || 'まだなし（?diag=1 で本を棚に戻すと測ります）',
+    '音を止めた記録': soundLog.join(' / ') || 'まだなし',
     '枠 上/高さ': f ? Math.round(f.getBoundingClientRect().top) + '/' + Math.round(f.getBoundingClientRect().height) : 'なし',
   };
   try {
