@@ -224,6 +224,12 @@
     background: radial-gradient(circle, rgba(200,193,180,.95), rgba(200,193,180,0) 70%); }
   .ribbon { position: absolute; top: -2px; right: 4px; width: 5px; height: 20px; background: #c43d2f;
             clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+  /* 改訂の帯: アプリを直したら掛け、開くと外す */
+  .obi { position: absolute; left: -1px; right: -1px; bottom: 12px; height: 24px; display: flex; align-items: center; justify-content: center;
+         background: linear-gradient(#f6eedb, #ebdfc4); border-top: 1px solid rgba(150,40,30,.55); border-bottom: 1px solid rgba(150,40,30,.55);
+         box-shadow: 0 1px 2px rgba(60,40,20,.25); color: #a5362a; font-size: 9px; font-weight: 700; letter-spacing: .05em;
+         font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; pointer-events: none; z-index: 1; }
+  .cover .obi { bottom: 18px; height: 28px; font-size: 11px; letter-spacing: .3em; }
   .cover {
     --c: #8a9; --tc: #fff;
     position: relative; flex: none; width: 74px; height: 98px; border-radius: 2px 5px 5px 2px; cursor: pointer;
@@ -571,6 +577,8 @@ async function refresh(force) {
           metaSha: old ? old.metaSha : '',
           metaVer: old ? old.metaVer : 0,
           firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
+          // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す
+          revised: old && old.sha && old.sha !== t.sha ? Date.now() : (old && old.revised) || 0,
         };
       }
     }
@@ -820,6 +828,7 @@ function spine(a) {
     <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>
     ${dustHtml(dustLevel(a.id))}
     ${isNew ? '<span class="ribbon"></span>' : ''}
+    ${a.revised ? '<span class="obi">改訂</span>' : ''}
     <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
     <button class="bd hide" data-act="hide">✕</button>
     <button class="bd ren" data-act="ren">✎</button>
@@ -831,6 +840,7 @@ function cover(a) {
                     : `<div class="cv-ic letter">${esc([...n][0] || '?')}</div>`;
   return `<div class="app cover" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)}">${ic}
     <div class="cv-nm">${esc(n)}</div>${dustHtml(dustLevel(a.id))}
+    ${a.revised ? '<span class="obi">改訂</span>' : ''}
     <button class="bd fav" data-act="fav">★</button>
     <button class="bd hide" data-act="hide">✕</button>
     <button class="bd ren" data-act="ren">✎</button></div>`;
@@ -1152,7 +1162,7 @@ function tile(a) {
     <div class="ic" data-fb="${esc(fallback)}">${icon}</div>
     <div class="nm">${esc(n)}</div>
     ${state.memos[a.id] ? `<div class="memo">${esc(state.memos[a.id])}</div>` : ''}
-    ${isNew ? '<span class="new">NEW</span>' : ''}
+    ${isNew ? '<span class="new">NEW</span>' : a.revised ? '<span class="new" style="background:#a5362a">改訂</span>' : ''}
     ${fav && !editing ? '<span class="favmark">★</span>' : ''}
     <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
     <button class="bd hide" data-act="hide">✕</button>
@@ -1519,6 +1529,10 @@ async function shelveBook() {
 function openApp(id, fromEl) {
   const a = cache.apps[id];
   if (!a) return;
+  if (a.revised) {   // 開いたら改訂の帯を外す
+    a.revised = 0; saveCache();
+    document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
+  }
   if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) return openBook(a, fromEl);
   launchApp(a, false);
 }
