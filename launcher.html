@@ -167,9 +167,33 @@
     --back: #ebe3d5;                                            /* 棚の奥の板 */
     --cloth-04: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.18' numOctaves='2' seed='3' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.18 0.9' numOctaves='2' seed='8' result='b'/%3E%3CfeBlend in='a' in2='b' mode='multiply'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");   /* 背の布目 */
     --cloth-07: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.18' numOctaves='2' seed='3' result='a'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.18 0.9' numOctaves='2' seed='8' result='b'/%3E%3CfeBlend in='a' in2='b' mode='multiply'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)' opacity='0.07'/%3E%3C/svg%3E");   /* 表紙の布目 */
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='24'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.42' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .17 0 0 0 0 .06 0 0 0 1.1 -.42'/%3E%3C/filter%3E%3Crect width='400' height='24' filter='url(%23g)'/%3E%3C/svg%3E");   /* 木目 */
     --gilt: rgba(176,150,92,.75);   /* くすんだ金の線 */
     --ink: #3b2a1e;                 /* 濃茶の文字 */
   }
+  /* 上部を本棚のいちばん上の段にする（本棚の表示の時だけ）。飾り板・見出し札・棚板の順に積む */
+  .shelfview .top { display: flex; flex-direction: column; margin: 0 -4px; padding: 17px 9px 0; border: solid var(--wood); border-width: 0 7px;
+                    background-color: var(--back); background-image: linear-gradient(rgba(70,40,15,.3), rgba(70,40,15,0) 13px); background-position: 0 9px; background-repeat: no-repeat;
+                    box-shadow: 0 7px 9px -4px rgba(60,35,12,.42); }
+  .shelfview .top::before { content: ''; position: absolute; left: -11px; right: -11px; top: 0; height: 10px; border-radius: 3px 3px 2px 2px;   /* 飾り板 */
+                    background: var(--grain), linear-gradient(var(--wood-hi) 0, var(--wood-hi) 2px, var(--wood) 2px, var(--wood) 6px, var(--wood-lo) 6px, var(--wood) 7px, var(--wood-lo)); box-shadow: 0 2px 3px rgba(60,35,12,.35); }
+  .shelfview .bar { gap: 8px; }
+  .shelfview .bar input { border: 2px solid #b39a63; border-radius: 4px; background: #fdf8ec; color: var(--ink); box-shadow: inset 0 2px 3px rgba(90,60,25,.2), 0 1px 0 rgba(255,255,255,.5); }   /* 真鍮の枠に差した紙 */
+  .shelfview .bar button { flex: none; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid #93763f; color: #3d2a14; font-size: 1rem;   /* 引き出しのつまみ */
+                    background: radial-gradient(circle at 36% 28%, #fbeecb, #d9bd82 48%, #ad8b4f); box-shadow: 0 2px 3px rgba(60,35,12,.4), inset 0 -1px 2px rgba(80,50,15,.35); }
+  .shelfview .bar button:active { transform: translateY(1px); box-shadow: 0 1px 1px rgba(60,35,12,.4); }
+  .shelfview .editbar { order: 1; border-radius: 4px; border-color: #d8c7aa; background: #fdf8ec; }
+  .shelfview .editbar button { flex: none; white-space: nowrap; }
+  .shelfview .tabs { order: 2; align-items: flex-end; gap: 4px; height: 50px; padding: 0 2px; margin-top: 2px; }
+  .shelfview .tab { flex: none; height: 36px; padding: 0 12px; border-radius: 5px 5px 0 0; border: 1px solid #cdb792; border-bottom: 0; color: var(--ink);   /* 棚板に立てた見出し札 */
+                    background: linear-gradient(#fbf5e8, #ebdfc8); box-shadow: 1px 0 2px rgba(60,35,12,.22); }
+  .shelfview .tab.on { height: 42px; border-color: #24503f; color: #f6eeda; font-weight: 600;
+                    background: linear-gradient(var(--gilt), var(--gilt)) 50% 4px / calc(100% - 10px) 1px no-repeat, var(--cloth-04), linear-gradient(90deg, rgba(0,0,0,.2), rgba(255,255,255,.08) 30%, rgba(0,0,0,.14)), var(--accent);
+                    background-blend-mode: normal, multiply, normal; }
+  .shelfview .status { order: 3; margin: 0 -9px; padding: 3px 10px 4px; min-height: 21px; line-height: 14px; font-size: .68rem; color: #46300f;   /* 棚板の木口に書いた文字 */
+                    background: var(--grain), linear-gradient(var(--wood-hi) 0, var(--wood-hi) 2px, var(--wood) 2px, var(--wood) calc(100% - 3px), var(--wood-lo) calc(100% - 3px)); }
+  .shelfview .bknote { order: 4; min-height: 0; color: #a5362a; background: #fdf8ec; }
+  .shelfview .bknote:empty { display: none; }
   .shelf {
     --lh: 150px;   /* 1段の高さ（本が立つ部分） */
     position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 3px; row-gap: 14px;
@@ -808,6 +832,7 @@ function currentTab() {
 function setTab(k) { state.tab = k; openFolderId = null; saveState(); render(); }
 
 function render() {
+  document.body.classList.toggle('shelfview', state.view !== 'grid');
   if (state.view !== 'grid') return renderShelf();
   normalizeOrder();
   document.body.classList.toggle('editing', editing);
