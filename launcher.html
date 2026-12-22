@@ -207,6 +207,21 @@
            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
            letter-spacing: .04em; }
   .sp-nm.noicon { margin-top: 16px; }
+  /* 積もった埃（1: 7日以上 / 2: 30日以上使っていない） */
+  .dust { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(rgba(214,208,196,.6), rgba(214,208,196,.16) 22%, rgba(214,208,196,.07) 60%, rgba(214,208,196,.1)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='1' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.88  0 0 0 0 0.86  0 0 0 0 0.81  3.2 0 0 0 -1.98'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23d)'/%3E%3C/svg%3E");
+    background-size: auto, 90px 90px; }
+  .dust.d2 { background: linear-gradient(rgba(220,214,202,.85), rgba(220,214,202,.32) 26%, rgba(220,214,202,.16) 65%, rgba(220,214,202,.22)),
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='1' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.88  0 0 0 0 0.86  0 0 0 0 0.81  4.2 0 0 0 -2.60'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23d)'/%3E%3C/svg%3E");
+    background-size: auto, 90px 90px; }
+  .dust::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 3px; border-radius: 2px 2px 0 0;
+    background: rgba(222,216,204,.85); }   /* 上端に積もった膜 */
+  .cover > .dust { position: absolute; z-index: 1; }
+  .bk-spine .dust, .bk-spine .dust.d2 { background-size: auto, calc(90px / var(--k)) calc(90px / var(--k)); }
+  .bk-spine .dust::before { height: calc(3px / var(--k)); }
+  .mote { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(200,193,180,.95), rgba(200,193,180,0) 70%); }
   .ribbon { position: absolute; top: -2px; right: 4px; width: 5px; height: 20px; background: #c43d2f;
             clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
   .cover {
@@ -480,6 +495,7 @@ function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
                             folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {} }, loadState());
+if (!state.opensSince) { state.opensSince = Date.now(); saveState(); }   // 開いた日の記録を始めた日（埃はここから数える）
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
 let openFolderId = null;   // 開いているフォルダー
@@ -704,6 +720,7 @@ function spine(a) {
   return `<div class="app spine" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)};width:${W}px;height:${H}px;margin-top:${150 - H}px">
     ${a.icon ? `<img class="sp-ic" src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.nextElementSibling.classList.add('noicon');this.remove()">` : ''}
     <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>
+    ${dustHtml(dustLevel(a.id))}
     ${isNew ? '<span class="ribbon"></span>' : ''}
     <button class="bd fav" data-act="fav">${fav ? '★' : '☆'}</button>
     <button class="bd hide" data-act="hide">✕</button>
@@ -715,7 +732,7 @@ function cover(a) {
   const ic = a.icon ? `<img class="cv-ic" src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.outerHTML='<div class=&quot;cv-ic letter&quot;>${esc([...n][0] || '?')}</div>'">`
                     : `<div class="cv-ic letter">${esc([...n][0] || '?')}</div>`;
   return `<div class="app cover" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)}">${ic}
-    <div class="cv-nm">${esc(n)}</div>
+    <div class="cv-nm">${esc(n)}</div>${dustHtml(dustLevel(a.id))}
     <button class="bd fav" data-act="fav">★</button>
     <button class="bd hide" data-act="hide">✕</button>
     <button class="bd ren" data-act="ren">✎</button></div>`;
@@ -830,6 +847,13 @@ function recordOpen(id) {
   const today = new Date().toDateString();
   state.opens[id] = arr.filter(t => new Date(t).toDateString() !== today).concat(Date.now()).slice(-12);
 }
+function dustLevel(id) {
+  const opens = state.opens[id] || [], r = state.recent.find(x => x.id === id);
+  const last = Math.max(opens.length ? opens[opens.length - 1] : 0, r ? r.t : 0, state.opensSince || Date.now());
+  const days = (Date.now() - last) / 864e5;
+  return days >= 30 ? 2 : days >= 7 ? 1 : 0;
+}
+function dustHtml(lv) { return lv ? `<span class="dust${lv === 2 ? ' d2' : ''}"></span>` : ''; }
 function stampDate(t) { const d = new Date(t); return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`; }
 function rgbOf(c) { const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(c.replace(/\s/g, '')); return m ? [+m[1], +m[2], +m[3]] : [140, 140, 140]; }
 function mixRgb(c, base, w) { return c.map((v, i) => Math.round(v * w + base[i] * (1 - w))); }
@@ -860,7 +884,7 @@ function pageHtml(a, c, mode) {
     <div class="ribbon2" style="--rb:rgb(${rb})"></div>
     <div class="tag${mode !== 'close' && frameLoaded ? ' done' : ''}">${tag}</div>`;
 }
-function bookHtml(a, D, s0, mode) {
+function bookHtml(a, D, s0, mode, dust) {
   const c = bookColor(a), tc = bookTc(a), n = nameOf(a);
   const fs = Math.min(12 / s0, 34), ic = Math.min(22 / s0, 60);
   const iconBig = a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<div class="letter">${esc([...n][0] || '?')}</div>`;
@@ -870,6 +894,7 @@ function bookHtml(a, D, s0, mode) {
     <div class="bk-page" style="transform:translateZ(-1px)">${pageHtml(a, c, mode)}</div>
     <div class="bk-spine" style="left:${-D}px;width:${D}px;--c:${c};--k:${s0};color:${tc};transform:rotateY(-90deg)">
       ${a.icon ? `<img src="${esc(a.icon)}" alt="" style="width:${ic}px;height:${ic}px;border-radius:${ic * .22}px;margin-top:${12 / s0}px;object-fit:cover">` : ''}
+      ${dustHtml(dust)}
       <div style="writing-mode:vertical-rl;font-size:${fs}px;font-weight:600;margin-top:${7 / s0}px;max-height:${BK_H - 60 / s0}px;overflow:hidden;white-space:nowrap">${esc(n)}</div>
     </div>
     <div class="bk-lid">
@@ -897,10 +922,10 @@ function fxGeometry(r) {
            opened: (() => { const s2 = Math.min(s1, innerWidth * 0.92 / (2 * BK_W));
                             return T(innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, 0, s2, 0, 14); })() };
 }
-function fxStart(a, r, mode) {
+function fxStart(a, r, mode, dust) {
   const g = fxGeometry(r);
   const fx = document.getElementById('bookFx');
-  fx.innerHTML = '<div class="fx-desk"></div>' + bookHtml(a, g.D, g.s0, mode);
+  fx.innerHTML = '<div class="fx-desk"></div>' + bookHtml(a, g.D, g.s0, mode, dust);
   fx.classList.add('show');
   fxAnims = []; fxSkipped = false;
   if (DIAG) {   // 観測用: 動きの間のコマ数を数える
@@ -920,11 +945,32 @@ function fxEnd(kind) {
     fxDiag = null;
   }
 }
-async function bookOpen(a, el) {
+// 埃を舞わせる: 本を傾けた瞬間に背の上から粒が上がり、ゆっくり落ちながら消える
+function dustPuff(fx, r, lv) {
+  const film = fx.querySelector('.bk-spine .dust'), t0 = MS_PULL * 0.12;
+  if (film) fxWait(film.animate([{ opacity: 1 }, { opacity: 1, offset: .25 }, { opacity: 0 }],
+                                { duration: MS_PULL * 0.4, easing: 'ease-out', fill: 'forwards' }), MS_PULL * 0.4);
+  const n = lv === 2 ? 26 : 14;
+  for (let i = 0; i < n; i++) {
+    const m = document.createElement('div'); m.className = 'mote';
+    const size = 3 + Math.random() * (lv === 2 ? 5 : 3);
+    const x = r.left + Math.random() * r.width, y = r.top + Math.random() * 12;
+    m.style.width = m.style.height = size + 'px';
+    fx.appendChild(m);
+    const dx = (Math.random() - 0.5) * 70, up = 30 + Math.random() * 60, dur = 1500 + Math.random() * 900;
+    fxWait(m.animate([
+      { transform: `translate(${x}px,${y}px)`, opacity: 0 },
+      { transform: `translate(${x + dx * 0.5}px,${y - up}px)`, opacity: 0.9, offset: 0.3 },
+      { transform: `translate(${x + dx}px,${y - up + 40 + Math.random() * 30}px)`, opacity: 0 },
+    ], { duration: dur, delay: t0 + Math.random() * 220, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'both' }), dur + t0 + 220);
+  }
+}
+async function bookOpen(a, el, dust) {
   const r = el.getBoundingClientRect();
-  const { g, bk, lid, desk } = fxStart(a, r, 'open');
+  const { g, fx, bk, lid, desk } = fxStart(a, r, 'open', dust);
   el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  if (dust) dustPuff(fx, r, dust);
   fxWait(desk.animate([{ opacity: 0 }, { opacity: 1 }], opt(420, 'ease-out')), 420);
   await fxWait(bk.animate([
     { transform: g.start, offset: 0 },
@@ -1247,6 +1293,7 @@ function openApp(id, fromEl) {
   if (!a) return;
   current = a;
   a.firstSeen = 0; saveCache();
+  const dust = dustLevel(id);   // 記録を更新する前に、どれだけ使っていなかったかを見る
   recordOpen(id);
   state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);
   saveState();
@@ -1269,7 +1316,7 @@ function openApp(id, fromEl) {
   if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) {
     // 本を取り出して表紙を開く間に、裏でアプリを読み込んでおく
     wrap.style.transition = 'none'; wrap.style.opacity = '0';
-    bookOpen(a, fromEl).then(() => {
+    bookOpen(a, fromEl, dust).then(() => {
       wrap.style.transition = 'opacity .2s'; wrap.style.opacity = '1';
       showButtons();
       setTimeout(() => { fxEnd('開く'); fromEl.style.visibility = ''; }, 200);
