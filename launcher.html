@@ -1195,29 +1195,42 @@ function layFrames(g, close) {
   });
 }
 // 表紙を前に向けて置いた本（よく使う）の動き。戻す時は前を向いたまま閉じて奥へ下がり、取り出す時（out）は前を向いたまま手前へ出てくる
-function coverFrames(g, out) {
+function coverPath(g, out) {   // 各コマの { p: 本の位置と大きさ, m: 棚へ寄る前の値, b: 棚へ寄った割合 }
   const e = (q, a, b) => { const u = Math.max(0, Math.min(1, (q - a) / (b - a))); return u * u * u * (u * (u * 6 - 15) + 10); };
   const s2 = Math.min(g.s1, innerWidth * 0.92 / (2 * BK_W)), n = 60;
   const opened = [innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, s2, s2, 14, 1], placed = [g.cx, g.cy, g.s1, g.s1, 14, 1];
   const home = [g.r.left, g.r.top, g.r.width / BK_W, g.r.height / BK_H, 0, .05];   // 最後の値は本の厚み。収まる時に棚の本とそろえる
   return Array.from({ length: n + 1 }, (_, i) => {
-    const q = i / n, a = out ? 1 : e(q, 0, .48), b = out ? 1 - e(q, 0, .92) : e(q, .36, 1), p = opened.map((v, j) => { const m = v + (placed[j] - v) * a; return m + (home[j] - m) * b; });
-    return { transform: `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0) scale3d(${p[2].toFixed(4)},${p[3].toFixed(4)},${p[2].toFixed(4)}) rotateX(${p[4].toFixed(2)}deg) scaleZ(${p[5].toFixed(3)})` };
+    const q = i / n, a = out ? 1 : e(q, 0, .48), b = out ? 1 - e(q, 0, .92) : e(q, .36, 1), p = opened.map((v, j) => { const w = v + (placed[j] - v) * a; return w + (home[j] - w) * b; });
+    return { p, m: opened.map((v, j) => v + (placed[j] - v) * a), b };
   });
 }
+function coverFrames(g, out) {
+  return coverPath(g, out).map(({ p }) => ({ transform: `translate3d(${p[0].toFixed(2)}px,${p[1].toFixed(2)}px,0) scale3d(${p[2].toFixed(4)},${p[3].toFixed(4)},${p[2].toFixed(4)}) rotateX(${p[4].toFixed(2)}deg) scaleZ(${p[5].toFixed(3)})` }));
+}
 function coverMorph(bk, el, g, total, out) {   // 下がりながら、表紙の絵と題名を棚の本の大きさ・位置へそろえる（取り出す時はその逆）
-  const cv = bk.querySelector('.bk-cover'), kx = BK_W / g.r.width, ky = BK_H / g.r.height;
+  const cv = bk.querySelector('.bk-cover'), kx = BK_W / g.r.width;
   const real = el.cloneNode(true); real.style.visibility = '';
   real.style.cssText += `;position:absolute;left:0;top:0;margin:0;transform-origin:0 0;transform:scale(${BK_W / el.offsetWidth},${BK_H / el.offsetHeight});opacity:0;z-index:1`;
   const pic = cv.querySelector('img, .letter'), t = cv.querySelector('.t'), icon = el.querySelector('.cv-ic').getBoundingClientRect();
-  const w = pic.offsetWidth, h = pic.offsetHeight, x = (icon.left - g.r.left) * kx - pic.offsetLeft, y = (icon.top - g.r.top) * ky - pic.offsetTop;
   cv.appendChild(real);
-  pic.style.transformOrigin = '0 0';
+  // アイコンは本と同じ進み具合で動かす: 画面での大きさと位置を、大きい表紙から棚の本までまっすぐ結び、本の拡大率で割り戻す
+  const ic = real.querySelector('.cv-ic'), sx = BK_W / el.offsetWidth, sy = BK_H / el.offsetHeight, from = [pic.offsetLeft, pic.offsetTop, pic.offsetWidth, pic.offsetHeight], small = [ic.offsetLeft * sx, ic.offsetTop * sy, ic.offsetWidth * sx, ic.offsetHeight * sy];
+  const at = coverPath(g, out).map(({ p, m, b }) => {
+    const on = [m[0] + from[0] * m[2], m[1] + from[1] * m[3], from[2] * m[2], from[3] * m[3]], to = [icon.left, icon.top, icon.width, icon.height], v = on.map((x, k) => x + (to[k] - x) * b);
+    return [(v[0] - p[0]) / p[2], (v[1] - p[1]) / p[3], v[2] / p[2], v[3] / p[3]];
+  });
+  const follow = (node, base, ux, uy) => { node.style.transformOrigin = '0 0';   // 大きい絵と棚の絵を、いつも同じ場所に重ねておく（入れ替わりが見えない）
+    fxWait(node.animate(at.map(r => ({ transform: `translate(${((r[0] - base[0]) / ux).toFixed(3)}px,${((r[1] - base[1]) / uy).toFixed(3)}px) scale(${(r[2] / base[2]).toFixed(5)},${(r[3] / base[3]).toFixed(5)})` })), { duration: total, easing: 'linear', fill: 'both' }), total); };
+  follow(pic, from, 1, 1); follow(ic, small, sx, sy);
+  if (pic.classList.contains('letter')) {   // 文字だけの本は、枠に対する文字の大きさもそろえる
+    const f = e => parseFloat(getComputedStyle(e).fontSize) / e.offsetWidth, k = f(ic) / f(pic), ch = document.createElement('span'); ch.style.display = 'block'; ch.append(...pic.childNodes); pic.append(ch);
+    fxWait(ch.animate(coverPath(g, out).map(({ b }) => ({ transform: `scale(${(1 + (k - 1) * b).toFixed(4)})` })), { duration: total, easing: 'linear', fill: 'both' }), total);
+  }
   const step = (node, frames, from, to) => {
     if (out) { const back = x => (1 - x) / .64 * .92; [from, to] = [back(to), back(from)]; frames = frames.slice().reverse(); }   // 本が動いている間に合わせて、逆の順にたどる
     return fxWait(node.animate(frames, { duration: total * (to - from), delay: total * from, easing: 'cubic-bezier(.4,0,.4,1)', fill: 'both' }), total * to);
   };
-  step(pic, [{ transform: 'none' }, { transform: `translate(${x}px,${y}px) scale(${icon.width * kx / w},${icon.height * ky / h})` }], .42, .8);
   step(t, [{ opacity: 1 }, { opacity: 0 }], .5, .72);
   step(real, [{ opacity: 0 }, { opacity: 1 }], .7, .9);
   step(cv, [{ borderRadius: '2px 7px 7px 2px' }, { borderRadius: `${2 * kx}px ${5 * kx}px ${5 * kx}px ${2 * kx}px` }], .6, .9);
