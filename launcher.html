@@ -1867,7 +1867,7 @@ function updateLight() {
 updateLight(); setInterval(updateLight, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLight(); });
 
-// ===== 棚に住む猫（白黒のハチワレ） =====
+// ===== 棚に住む猫（白黒のハチワレと、まるい三毛のおもち） =====
 // 本に重ならないよう、棚の最後の段の空いた所にだけいる。なでると目を細め、しっぽを押すと次の棚へ歩く。
 // 絵を差し替えるのではなく、輪郭・顔の向き・しっぽ・足を数値で持ち、毎コマ少しずつ目標の姿へ寄せて描く（動きが途切れない）。
 // 座標は 120×100、足元は y=94。どの姿も左向きで書き、右向きは mirror で作る。
@@ -1921,17 +1921,19 @@ function catSvg() {
     <g data-k="h"><path d="${CAT_HEAD}" fill="url(#ctB)"/><g data-k="ear" fill="#d99a8c"><path d="M-16.6 -14 L-16.4 -21.5 L-10.4 -17.4 Z M16.6 -14 L16.4 -21.5 L10.4 -17.4 Z"/></g>
       <g clip-path="url(#ctH)"><path data-k="v" fill="url(#ctW)"/></g>${eye(0)}${eye(1)}<path data-k="n" fill="#d99a8c"/><path data-k="mo" stroke="#5b4a42"/><path data-k="k0" stroke="#8d7f72" stroke-width=".6"/><path data-k="k1" stroke="#8d7f72" stroke-width=".6"/></g></svg>`;
 }
+function smoothPath(p, from, n) {   // 点をなめらかな閉じた線でつなぐ
+  const f = v => Math.round(v * 100) / 100, g = i => [p[from + ((i + n) % n) * 2], p[from + ((i + n) % n) * 2 + 1]]; let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2);
+    if (!i) d = `M${f(b[0])} ${f(b[1])}`;
+    d += `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`;
+  }
+  return d + 'Z';
+}
 function catDraw(K, v, o) {   // v: いまの姿の数値 / o: 揺れ・息・まばたき・歩みの足し分
   const f = n => Math.round(n * 100) / 100, set = (k, a, x) => K[k].setAttribute(a, x);
-  const smooth = (p, from, n) => {   // 点をなめらかな閉じた線でつなぐ
-    const g = i => [p[from + ((i + n) % n) * 2], p[from + ((i + n) % n) * 2 + 1]]; let d = '';
-    for (let i = 0; i < n; i++) { const a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2);
-      if (!i) d = `M${f(b[0])} ${f(b[1])}`;
-      d += `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`; }
-    return d + 'Z';
-  };
   const b = v.slice(0, 20); for (let i = 0; i < 10; i++) b[i * 2 + 1] += o.bob - o.breath * Math.max(0, (90 - b[i * 2 + 1]) / 25);
-  const bd = smooth(b, 0, 10); set('b', 'd', bd); set('bc', 'd', bd); set('w', 'd', smooth(v, CV.w, 8));
+  const bd = smoothPath(b, 0, 10); set('b', 'd', bd); set('bc', 'd', bd); set('w', 'd', smoothPath(v, CV.w, 8));
   const t = v.slice(CV.t, CV.t + 14).map(f);
   const td = `M${t[0]} ${t[1]}C${t.slice(2, 8).join(' ')} ${t.slice(8).join(' ')}`; ['t', 'tw', 'th'].forEach(k => set(k, 'd', td));
   set('tail', 'transform', `rotate(${f(o.sway)} ${t[0]} ${t[1]})`);
@@ -1959,7 +1961,8 @@ function catDraw(K, v, o) {   // v: いまの姿の数値 / o: 揺れ・息・�
   [-1, 1].forEach((s, i) => { const c = px(13 * s), k = vis(13 * s); set('k' + i, 'opacity', f(Math.min(1, k * 2.5))); set('k' + i, 'd', `M${f(c)} 6L${f(c + s * (3 + 7 * k))} 4.6M${f(c)} 8L${f(c + s * (3 + 6.5 * k))} 9`); });
 }
 const CAT_W = 66;
-let cat = null;   // { key: 表示中のタブ, spot: 何番目の棚か, x: 空きの中の位置, rest: 'back'|'sleep'|'stretch', walking, vec: いまの姿, vel: その速さ, tgt: 目標の姿, … }
+// 棚にいる猫たち。1匹 = { kind: どの猫か, spot: 何番目の棚か, x: 空きの中の位置, rest: 落ち着いた姿, walking, vec: いまの姿, vel: その速さ, tgt: 目標の姿, … }
+let cats = [], catKey = '';
 function catSpots() {
   return [...document.querySelectorAll('#list .shelf')].map((el, i) => {
     const apps = el.querySelectorAll(':scope > .app'), last = apps[apps.length - 1], empty = el.querySelector('.shelf-empty');
@@ -1983,111 +1986,223 @@ function restPose() {
   const h = hourNow();
   return h >= 19 || h < 5 ? 'sleep' : h >= 10 && h < 16 && Math.random() < .5 ? 'sleep' : 'back';
 }
+// ===== おもち（首のないまるい三毛） =====
+// 体・耳・顔・ぶち・しっぽを数値で持つのはハチワレと同じ。歩く時は、ぽよんと跳ねて進む。
+// b: 体の輪郭10点 / t: しっぽ / e: 耳[左x,y,傾き, 右x,y,傾き]（ぶちも一緒に動く）/ p: 腰のぶち / k: 足の線の濃さ
+// f: 顔[x,y,傾き,大きさ,向き,目の開き,閉じた目の形(1 眠い, -1 うれしい)] / m: しっぽの揺れの中心・幅、息の大きさ
+const MOCHI_TAIL = [86,88, 98,90, 104,82, 98,77];
+const MOCHI_POSE = {
+  sit: { b: [46,32, 33,43, 29,64, 32,86, 44,94, 76,94, 88,86, 91,64, 87,43, 74,32], t: MOCHI_TAIL, e: [46,36,0, 74,36,0], p: [92,80,16,13], k: 1, f: [60,55,0,1,0,1,1], m: [0,9,1] },
+  purr: { b: [43,38, 29,50, 25,69, 28,88, 42,94, 78,94, 92,88, 95,69, 91,50, 77,38], t: [90,89, 102,91, 108,83, 102,78], e: [43,43,-8, 77,43,8], p: [96,83,16,12], k: 1, f: [60,61,-4,1.03,0,0,-1], m: [0,13,.6] },
+  nobi: { b: [50,17, 40,30, 37,58, 37,85, 46,94, 74,94, 83,85, 83,58, 80,30, 70,17], t: [80,88, 93,90, 101,80, 96,70], e: [48,20,4, 72,20,-4], p: [86,76,13,15], k: 1, f: [60,40,0,.96,0,0,-1], m: [0,5,.3] },
+  sleep: { b: [42,56, 22,63, 13,78, 17,91, 32,94, 84,94, 101,91, 106,79, 95,64, 74,55], t: [99,89, 110,94, 118,86, 112,80], e: [28,62,-12, 56,57,6], p: [95,67,18,13], k: 0, f: [41,75,-2,.85,0,0,1], m: [0,4,2.2] },
+};
+MOCHI_POSE.wake = { ...MOCHI_POSE.sleep, f: [41,73,0,.88,0,1,1], m: [0,5,1] };
+MOCHI_POSE.doze = { ...MOCHI_POSE.sleep, f: [41,74.5,-5,.87,0,0,-1], m: [0,9,2.4] };
+MOCHI_POSE.lookL = { ...MOCHI_POSE.sit, f: [60,55,-5,1,-30,1,1] };
+MOCHI_POSE.lookR = { ...MOCHI_POSE.sit, f: [60,55,5,1,30,1,1] };
+MOCHI_POSE.hopL = { ...MOCHI_POSE.sit, f: [60,54,-2,1,-36,1,1], m: [-6,7,.2] };
+MOCHI_POSE.hopR = { ...MOCHI_POSE.sit, f: [60,54,2,1,36,1,1], t: MOCHI_TAIL.map((v, i) => i % 2 ? v : 120 - v), m: [6,7,.2] };
+const MV = { t: 20, e: 28, p: 34, k: 38, f: 39, m: 46, n: 49 };
+function mochiVec(name) { const p = MOCHI_POSE[name]; return [...p.b, ...p.t, ...p.e, ...p.p, p.k, ...p.f, ...p.m]; }
+function mochiSvg() {
+  const eye = i => `<ellipse data-k="y${i}" fill="#3b2a1e"/><path data-k="d${i}" stroke="#3b2a1e" stroke-width="1.7"/><ellipse data-k="c${i}" cy="6" ry="2.6" fill="#e6a08c" opacity=".6"/>`;
+  return `<svg class="cat" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <defs><linearGradient id="omB" x1=".2" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fffaf2"/><stop offset=".6" stop-color="#f6ecdd"/><stop offset="1" stop-color="#e6d6be"/></linearGradient>
+      <clipPath id="omC"><path data-k="bc"/></clipPath><clipPath id="omF"><rect x="-60" y="-80" width="240" height="174.6"/></clipPath></defs>
+    <g data-k="all"><g data-k="tail" class="ct-tail"><path data-k="t" stroke="#5a4a40" stroke-width="8"/><path data-k="th" stroke="rgba(0,0,0,0)" stroke-width="20"/></g>
+      <g clip-path="url(#omF)"><path data-k="o" stroke="#cbb79a" stroke-width="2"/></g>
+      <path data-k="e0" d="M-10 10 C-12 -6 -10 -12 -7 -13 C-2 -12 4 -7 10 0 Z" fill="#d08f56"/><path data-k="e1" d="M10 10 C12 -6 10 -12 7 -13 C2 -12 -4 -7 -10 0 Z" fill="#5a4a40"/>
+      <g clip-path="url(#omF)"><path data-k="b" fill="url(#omB)"/><g clip-path="url(#omC)"><path data-k="q0" d="M-22 -18 H8 C10 0 2 12 -20 14 Z" fill="#d08f56"/><path data-k="q1" d="M26 -20 H-7 C-10 0 0 13 14 14 C24 14 28 4 26 -20 Z" fill="#5a4a40"/><ellipse data-k="p" fill="#d08f56"/><ellipse data-k="sh" cy="100" ry="12" fill="#a98f70" opacity=".32"/></g></g>
+      <path data-k="k" d="M52 94 v-5 M68 94 v-5" stroke="#b79f82" stroke-width="1.5"/>
+      <g data-k="f">${eye(0)}${eye(1)}<path data-k="mo" stroke="#3b2a1e" stroke-width="1.5"/></g></g></svg>`;
+}
+function mochiDraw(K, v, o) {   // o: 揺れ・息・まばたき・跳ねる高さ・伸び縮み（足元を軸に、縦に伸びた分だけ細くなる）
+  const f = n => Math.round(n * 100) / 100, set = (k, a, x) => K[k].setAttribute(a, x);
+  const b = v.slice(0, 20); for (let i = 0; i < 10; i++) b[i * 2 + 1] -= o.breath * Math.max(0, (90 - b[i * 2 + 1]) / 30);
+  const bd = smoothPath(b, 0, 10); ['b', 'bc', 'o'].forEach(k => set(k, 'd', bd));
+  const xs = b.filter((_, i) => i % 2 === 0), mid = (Math.min(...xs) + Math.max(...xs)) / 2, half = (Math.max(...xs) - Math.min(...xs)) / 2;
+  set('all', 'transform', `translate(${f(mid)} ${f(94 - o.up)}) scale(${(1 - o.squash * .8).toFixed(4)} ${(1 + o.squash).toFixed(4)}) translate(${f(-mid)} -94)`);
+  const t = v.slice(MV.t, MV.t + 8).map(f), td = `M${t[0]} ${t[1]}C${t.slice(2).join(' ')}`; set('t', 'd', td); set('th', 'd', td);
+  set('tail', 'transform', `rotate(${f(o.sway)} ${t[0]} ${t[1]})`);
+  const [fx, fy, rot, sc, yaw, open0, curve] = v.slice(MV.f, MV.f + 7), th = yaw * Math.PI / 180, R = 31, open = Math.max(0, Math.min(1, open0 * o.blink)), lift = o.breath * .8;
+  for (let i = 0; i < 2; i++) { const [x, y, r] = v.slice(MV.e + i * 3, MV.e + i * 3 + 3), tr = `translate(${f(x + Math.sin(th) * 6)} ${f(y - lift)}) rotate(${f(r)})`; set('e' + i, 'transform', tr); set('q' + i, 'transform', tr); }
+  ['cx', 'cy', 'rx', 'ry'].forEach((a, i) => set('p', a, f(v[MV.p + i]))); set('sh', 'cx', f(mid)); set('sh', 'rx', f(half + 9)); set('k', 'opacity', f(v[MV.k]));
+  set('f', 'transform', `translate(${f(fx)} ${f(fy - lift)}) rotate(${f(rot)}) scale(${f(sc)})`);
+  const px = x => R * Math.sin(Math.asin(x / R) + th), vis = x => Math.max(.05, Math.cos(Math.asin(x / R) + th));   // 丸い顔の表面を回す
+  [-1, 1].forEach((s, i) => { const x = px(13 * s), k = Math.min(1, vis(13 * s) / .9), shut = open < .15;
+    set('y' + i, 'cx', f(x)); set('y' + i, 'cy', 0); set('y' + i, 'rx', f(2.6 * k)); set('y' + i, 'ry', f(2.7 * Math.max(.1, open))); set('y' + i, 'opacity', shut ? 0 : 1);
+    set('d' + i, 'd', `M${f(x - 3.2 * k)} 0Q${f(x)} ${f(3.4 * curve)} ${f(x + 3.2 * k)} 0`); set('d' + i, 'opacity', shut ? 1 : 0);
+    set('c' + i, 'cx', f(px(19 * s))); set('c' + i, 'rx', f(4.6 * Math.min(1, vis(19 * s) / .79))); });
+  const a = [-4.5, -2.3, 0, 2.3, 4.5].map(x => f(px(x))); set('mo', 'd', `M${a[0]} 4.5Q${a[1]} 7.5 ${a[2]} 4.5Q${a[3]} 7.5 ${a[4]} 4.5`);
+}
+
+// ===== 猫の動き（2匹で共通） =====
+const HACHI = {
+  svg: catSvg, vec: catVec, n: CV.n, head: [CV.h, CV.m], home: 'back',
+  rest(c, pose) {
+    catDo(c, [[pose, pose === 'sleep' ? Infinity : pose === 'stretch' ? 5000 : 9000 + Math.random() * 14000]], () => pose === 'stretch' ? this.sit(c)
+      : catDo(c, [['side', 170], ['front', 3600], ['side', 190]], () => catRest(c, 'back')));   // ときどき振り向く
+  },
+  sit(c) { catDo(c, [['stand', 260], ['crouch', 190], ['side', 520]], () => catRest(c, 'back')); },
+  pet(c, goro) {
+    const front = c.vec[CV.h + 4] > -60;   // もう前を向いているか
+    catDo(c, [...(front ? [] : [['side', 170]]), ['purr', 2500, false, goro], ['side', 190]], () => catRest(c, 'back'));
+  },
+  rise(c) {   // 起き上がって右へ向き直り、立つ
+    const start = c.rest === 'sleep' ? [['wake', 380], ['crouch', 210], ['side', 130]] : c.rest === 'stretch' ? [['stand', 230], ['crouch', 170]]
+      : c.vec[CV.h + 4] > -60 ? [] : [['side', 170]];
+    return [...start, ['pivot', 170], ['side', 160, true], ['crouch', 180, true], ['stand', 200, true]];
+  },
+  enter: 'stand',
+  move(c, dt) {   // ゆっくり歩き出し、手前で緩める
+    const d = c.goal - c.x, want = Math.sign(d) * Math.min(CAT_SPEED, Math.sqrt(2 * 70 * Math.abs(d)) + 2);
+    c.v += Math.max(-150 * dt, Math.min(150 * dt, want - c.v));
+    const step = c.v * dt; c.gait += Math.abs(step) / CAT_STEP;
+    if (Math.abs(d) < .4 || (Math.sign(step) === Math.sign(d) && Math.abs(step) >= Math.abs(d))) return true;
+    c.x += step;
+  },
+  draw(c, m, breath, sway, blink) {
+    const g = Math.min(1, Math.abs(c.v) / CAT_SPEED), dir = Math.sign(c.v) || 1;
+    const foot = ph => { ph -= Math.floor(ph); const A = 6.5 * g * dir;   // 前半は棚を踏んで後ろへ、後半は持ち上げて前へ
+      if (ph < .5) return [A * (1 - 4 * ph), 0]; const u = (ph - .5) * 2; return [A * (u * u * (3 - 2 * u) * 2 - 1), 3.2 * g * Math.sin(Math.PI * u)]; };
+    const a = foot(c.gait), b = foot(c.gait + .5);
+    catDraw(c.K, c.vec, { bob: g * .7 * Math.sin(c.gait * 4 * Math.PI), breath, sway, blink, step: [a, b, b, a] });
+  },
+};
+const HOP_LEN = 20, HOP_SEC = .46, HOP_LAND = .3;   // おもちの1跳ねの長さ（px）・時間（秒）・そのうち棚に着いている割合
+const MOCHI = {
+  svg: mochiSvg, vec: mochiVec, n: MV.n, head: [MV.f, MV.m], home: 'sit',
+  rest(c, pose) {
+    catDo(c, [[pose, pose === 'sleep' ? Infinity : 6000 + Math.random() * 9000]], () => {
+      const r = Math.random(), look = r < .4 ? [['lookL', 1500], ['sit', 300]] : r < .8 ? [['lookR', 1500], ['sit', 300]] : [['nobi', 1500, false, () => { c.jv += 2.2; }], ['sit', 300]];   // よそ見か、のび
+      catDo(c, look, () => catRest(c, 'sit'));
+    });
+  },
+  sit(c) { c.jv -= 2.4; catDo(c, [['sit', 500]], () => catRest(c, 'sit')); },
+  pet(c, goro) { c.jv -= 3; catDo(c, [['purr', 2500, false, goro]], () => catRest(c, 'sit')); },
+  rise(c) { return [...(c.rest === 'sleep' ? [['wake', 380], ['sit', 320, false, () => { c.jv += 2; }]] : []), ['hopR', 340]]; },
+  enter: 'hopL',
+  move(c, dt) {   // 跳ねる: 着いている間は進まず、空中にいる間だけ進む
+    if (!c.hop) { const d = c.goal - c.x, n = Math.max(1, Math.round(Math.abs(d) / HOP_LEN)); c.hop = { from: c.x, len: d / n, n, t: 0 }; }
+    const h = c.hop; h.t += dt / HOP_SEC;
+    const n = Math.min(h.n, Math.floor(h.t)), u = h.t - n;
+    c.x = h.from + h.len * Math.min(h.n, n + Math.max(0, (u - HOP_LAND) / (1 - HOP_LAND)));
+    if (h.t >= h.n) { c.hop = null; c.up = 0; c.hopSq = 0; return true; }
+    const a = Math.max(0, (u - HOP_LAND) / (1 - HOP_LAND));
+    c.up = 12 * 4 * a * (1 - a); c.hopSq = u < HOP_LAND ? -.15 * Math.sin(Math.PI * u / HOP_LAND) : .09 * Math.sin(Math.PI * a);
+  },
+  draw(c, m, breath, sway, blink) {
+    const q = c.name === 'purr' || c.name === 'doze' ? .022 * Math.sin(c.t * 13) : 0;   // なでられて小さく揺れる
+    mochiDraw(c.K, c.vec, { breath, sway, blink, up: c.up || 0, squash: Math.max(-.22, Math.min(.22, c.j + (c.hopSq || 0) + q)) });
+  },
+};
 function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚にいられるなら、動きの途中でもそのまま続ける
   const off = state.cat === false || state.view === 'grid' || editing || document.getElementById('q').value.trim();
   const spots = off ? [] : catSpots(), key = currentTab() + '|' + (openFolderId || '');
-  if (!spots.length) { if (cat) { if (cat.lane) cat.lane.remove(); cat.stopped = true; } return; }
-  let s = cat && cat.key === key && spots.find(x => x.i === cat.spot);
-  if (!s) {
-    const h = hourNow(), first = !cat;
-    if (cat && cat.lane) cat.lane.remove();
-    s = chooseSpot(spots);
-    cat = { key, spot: s.i, x: Math.random() * (s.width - CAT_W), v: 0, goal: null, t: Math.random() * 9, sway: Math.random() * 6, gait: 0, blinkAt: 2, wait: Infinity, steps: [] };
-    catRest(first && h >= 5 && h < 10 ? 'stretch' : restPose(), true);
-  } else if (cat.stopped) { cat.x = Math.max(0, Math.min(cat.x, s.width - CAT_W)); catRest(cat.rest === 'sleep' ? 'sleep' : 'back', true); }
-  cat.stopped = false;
-  mountCat(s);
-}
-function mountCat(s) {
-  if (!cat.lane) {
-    cat.lane = document.createElement('div'); cat.lane.className = 'cat-lane';
-    cat.lane.innerHTML = `<div class="cat-in">${catSvg()}</div>`;
-    cat.el = cat.lane.firstChild; cat.K = {}; cat.lane.querySelectorAll('[data-k]').forEach(e => { cat.K[e.dataset.k] = e; });
-    cat.lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat() : petCat());
+  if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); return; }
+  const first = !cats.length;
+  if (key !== catKey) { cats.forEach(c => c.lane.remove()); cats = []; catKey = key; }   // 別の画面へ移ったら、居場所から決め直す
+  const used = new Set();
+  cats = cats.filter(c => { const ok = spots.some(s => s.i === c.spot) && !used.has(c.spot); if (ok) used.add(c.spot); else c.lane.remove(); return ok; });
+  const free = () => spots.filter(s => !cats.some(c => c.spot === s.i));
+  // 空きのある棚が2つ以上なら2匹が別々の棚に、1つだけならどちらか1匹がいる
+  for (const kind of [HACHI, MOCHI].sort(() => Math.random() - .5)) {
+    if (cats.length >= 2 || cats.some(c => c.kind === kind) || !free().length) continue;
+    const s = chooseSpot(free()), h = hourNow();
+    const c = { kind, spot: s.i, x: Math.random() * (s.width - CAT_W), v: 0, j: 0, jv: 0, goal: null, t: Math.random() * 9, sway: Math.random() * 6, gait: 0, blinkAt: 2, wait: Infinity, steps: [] };
+    cats.push(c); mountCat(c, s);
+    catRest(c, first && kind === HACHI && h >= 5 && h < 10 ? 'stretch' : restPose(), true);
   }
-  cat.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px`;
-  if (cat.goal == null) cat.x = Math.max(0, Math.min(cat.x, s.width - CAT_W));
-  s.el.appendChild(cat.lane);
-  paintCat();
+  for (const c of cats) {
+    const s = spots.find(x => x.i === c.spot);
+    if (c.stopped) { c.x = Math.max(0, Math.min(c.x, s.width - CAT_W)); catRest(c, c.rest === 'sleep' ? 'sleep' : 'back', true); c.stopped = false; }
+    mountCat(c, s); paintCat(c);
+  }
   if (!catLoopOn) { catLoopOn = true; catLast = 0; requestAnimationFrame(catLoop); }
 }
+function mountCat(c, s) {
+  if (!c.lane) {
+    c.lane = document.createElement('div'); c.lane.className = 'cat-lane';
+    c.lane.innerHTML = `<div class="cat-in">${c.kind.svg()}</div>`;
+    c.el = c.lane.firstChild; c.K = {}; c.lane.querySelectorAll('[data-k]').forEach(e => { c.K[e.dataset.k] = e; });
+    c.lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat(c) : petCat(c));
+  }
+  c.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px`;
+  if (c.goal == null) c.x = Math.max(0, Math.min(c.x, s.width - CAT_W));
+  s.el.appendChild(c.lane);
+}
 // 姿の順番。[姿, 次へ進むまでの長さ, 右向きか, 始める時にすること]。着ききる前に次の目標へ移るので、途中で止まって見えない
-function catDo(steps, then) { cat.steps = steps.slice(); cat.then = then; catNext(); }
-function catNext() {
-  const s = cat.steps.shift();
-  if (!s) { const f = cat.then; cat.then = null; cat.wait = Infinity; if (f) f(); return; }
-  cat.name = s[0]; cat.tgt = catVec(s[0], s[2]); cat.wait = s[1]; if (s[3]) s[3]();
+function catDo(c, steps, then) { c.steps = steps.slice(); c.then = then; catNext(c); }
+function catNext(c) {
+  const s = c.steps.shift();
+  if (!s) { const f = c.then; c.then = null; c.wait = Infinity; if (f) f(); return; }
+  c.name = s[0]; c.tgt = c.kind.vec(s[0], s[2]); c.wait = s[1]; if (s[3]) s[3]();
 }
-function catRest(pose, now) {   // 落ち着いた姿。now なら動かさずにその姿で始める
-  cat.rest = pose; cat.walking = false; cat.goal = null; cat.v = 0;
-  catDo([[pose, pose === 'sleep' ? Infinity : pose === 'stretch' ? 5000 : 9000 + Math.random() * 14000]], () => pose === 'stretch' ? sitCat()
-    : catDo([['side', 170], ['front', 3600], ['side', 190]], () => catRest('back')));   // ときどき振り向く
-  if (now) { cat.vec = cat.tgt.slice(); cat.vel = cat.vec.map(() => 0); }
+function catRest(c, pose, now) {   // 落ち着いた姿。now なら動かさずにその姿で始める
+  if (pose === 'back') pose = c.kind.home;
+  c.rest = pose; c.walking = false; c.goal = null; c.v = 0; c.hop = null; c.up = 0; c.hopSq = 0;
+  c.kind.rest(c, pose);
+  if (now) { c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0); c.j = c.jv = 0; }
 }
-function sitCat() { cat.rest = 'back'; cat.walking = false; catDo([['stand', 260], ['crouch', 190], ['side', 520]], () => catRest('back')); }
-function petCat() {
-  if (!cat || cat.walking) return;
-  const goro = () => { cat.el.querySelectorAll('.goro').forEach(e => e.remove()); cat.el.insertAdjacentHTML('beforeend', '<span class="goro">ゴロゴロ…</span>'); };
-  if (cat.rest === 'sleep') return catDo([['doze', 2400, false, goro]], () => catRest('sleep'));
-  cat.rest = 'back';
-  const front = cat.vec[CV.h + 4] > -60;   // もう前を向いているか
-  catDo([...(front ? [] : [['side', 170]]), ['purr', 2500, false, goro], ['side', 190]], () => catRest('back'));
+function sitCat(c) { c.rest = c.kind.home; c.walking = false; c.kind.sit(c); }
+function petCat(c) {
+  if (c.walking) return;
+  const goro = () => { c.el.querySelectorAll('.goro').forEach(e => e.remove()); c.el.insertAdjacentHTML('beforeend', '<span class="goro">ゴロゴロ…</span>'); };
+  if (c.rest === 'sleep') return catDo(c, [['doze', 2400, false, goro]], () => catRest(c, 'sleep'));
+  c.rest = c.kind.home; c.kind.pet(c, goro);
 }
-function walkCat() {   // 起き上がって右へ向き直り、棚の端へ歩いて出て、次の棚の右の端から入ってくる
-  if (!cat || cat.walking) return;
-  const start = cat.rest === 'sleep' ? [['wake', 380], ['crouch', 210], ['side', 130]] : cat.rest === 'stretch' ? [['stand', 230], ['crouch', 170]]
-    : cat.vec[CV.h + 4] > -60 ? [] : [['side', 170]];
-  cat.walking = true; cat.el.querySelectorAll('.goro').forEach(e => e.remove());
-  catDo([...start, ['pivot', 170], ['side', 160, true], ['crouch', 180, true], ['stand', 200, true]], () => {
-    const spots = catSpots(), n = spots.findIndex(s => s.i === cat.spot); if (n < 0) return catRest('back');
-    catGo(spots[n].width + 14, () => {
-      const list = catSpots(), next = list[(list.findIndex(s => s.i === cat.spot) + 1) % list.length]; if (!next) return catRest('back');
-      cat.spot = next.i; cat.x = next.width + 14; cat.v = -CAT_SPEED;
-      cat.tgt = catVec('stand'); cat.vec = cat.tgt.slice(); cat.vel = cat.vec.map(() => 0); cat.name = 'stand';
-      catGo(Math.random() * (next.width - CAT_W), sitCat); mountCat(next);
+function walkCat(c) {   // 右の端へ歩いて出て、次の空いている棚の右の端から入ってくる
+  if (c.walking) return;
+  const start = c.kind.rise(c);
+  c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
+  catDo(c, start, () => {
+    const here = catSpots().find(s => s.i === c.spot); if (!here) return catRest(c, 'back');
+    catGo(c, here.width + 14, () => {
+      const list = catSpots().filter(s => s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない
+      const next = list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
+      c.spot = next.i; c.x = next.width + 14; c.v = -CAT_SPEED; c.name = c.kind.enter;
+      c.tgt = c.kind.vec(c.name); c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0);
+      catGo(c, Math.random() * (next.width - CAT_W), () => sitCat(c)); mountCat(c, next);
     });
   });
 }
-function catGo(goal, then) { cat.goal = goal; cat.arrive = then; }
+function catGo(c, goal, then) { c.goal = goal; c.arrive = then; }
 const CAT_SPEED = 42, CAT_STEP = 14.3;   // 歩く速さ（px/秒）と、1歩の周期で進む長さ。足が棚の上を滑らないようにそろえる
 let catLoopOn = false, catLast = 0;
 function catLoop(now) {
-  if (!cat || cat.stopped || !cat.lane.isConnected) { catLoopOn = false; return; }
+  const live = cats.filter(c => !c.stopped && c.lane.isConnected);
+  if (!live.length) { catLoopOn = false; return; }
   requestAnimationFrame(catLoop);
   const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
   // アプリを使っている間と、本が動いている間は止める
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
-  stepCat(dt);
-  const r = cat.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat();
-}
-function stepCat(dt) {
-  cat.wait -= dt * 1000; if (cat.wait <= 0) catNext();
-  // ばねのように目標へ寄せる（行き過ぎない強さ）。頭は体より少し先に動く
-  for (let i = 0; i < CV.n; i++) {
-    const w = i >= CV.h && i < CV.m ? 16 : 12.5, y = cat.vec[i] - cat.tgt[i], q = (cat.vel[i] + w * y) * dt, e = Math.exp(-w * dt);
-    cat.vec[i] = cat.tgt[i] + (y + q) * e; cat.vel[i] = (cat.vel[i] - w * q) * e;
+  for (const c of live) {
+    stepCat(c, dt);
+    const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
   }
-  if (cat.goal != null) {   // ゆっくり歩き出し、手前で緩める
-    const d = cat.goal - cat.x, want = Math.sign(d) * Math.min(CAT_SPEED, Math.sqrt(2 * 70 * Math.abs(d)) + 2);
-    cat.v += Math.max(-150 * dt, Math.min(150 * dt, want - cat.v));
-    const step = cat.v * dt; cat.gait += Math.abs(step) / CAT_STEP;
-    if (Math.abs(d) < .4 || (Math.sign(step) === Math.sign(d) && Math.abs(step) >= Math.abs(d))) { cat.x = cat.goal; cat.goal = null; const f = cat.arrive; f(); }
-    else cat.x += step;
-  } else cat.v *= Math.exp(-14 * dt);
-  cat.t += dt; cat.sway += dt * (.95 + Math.abs(cat.v) / CAT_SPEED * 3.5);
-  if (cat.t > cat.blinkAt + .2) cat.blinkAt = cat.t + 2.2 + Math.random() * 3.5;
 }
-function paintCat() {
-  const m = cat.vec.slice(CV.m), g = Math.min(1, Math.abs(cat.v) / CAT_SPEED), dir = Math.sign(cat.v) || 1, bl = cat.t - cat.blinkAt;
-  const foot = ph => { ph -= Math.floor(ph); const A = 6.5 * g * dir;   // 前半は棚を踏んで後ろへ、後半は持ち上げて前へ
-    if (ph < .5) return [A * (1 - 4 * ph), 0]; const u = (ph - .5) * 2; return [A * (u * u * (3 - 2 * u) * 2 - 1), 3.2 * g * Math.sin(Math.PI * u)]; };
-  const a = foot(cat.gait), b = foot(cat.gait + .5);
-  catDraw(cat.K, cat.vec, { bob: g * .7 * Math.sin(cat.gait * 4 * Math.PI), breath: m[2] * (.5 + .5 * Math.sin(cat.t * 1.5)), sway: m[0] + m[1] * Math.sin(cat.sway),
-    blink: bl > 0 && bl < .2 ? Math.abs(bl - .1) / .1 : 1, step: [a, b, b, a] });
-  cat.el.style.transform = `translate3d(${cat.x.toFixed(2)}px,0,0)`;
+function stepCat(c, dt) {
+  c.wait -= dt * 1000; if (c.wait <= 0) catNext(c);
+  // ばねのように目標へ寄せる（行き過ぎない強さ）。頭は体より少し先に動く
+  const [h0, h1] = c.kind.head;
+  for (let i = 0; i < c.kind.n; i++) {
+    const w = i >= h0 && i < h1 ? 16 : 12.5, y = c.vec[i] - c.tgt[i], q = (c.vel[i] + w * y) * dt, e = Math.exp(-w * dt);
+    c.vec[i] = c.tgt[i] + (y + q) * e; c.vel[i] = (c.vel[i] - w * q) * e;
+  }
+  for (let k = 0; k < 4; k++) { c.jv += (-420 * c.j - 9 * c.jv) * dt / 4; c.j += c.jv * dt / 4; }   // おもちの、ぷるんとした揺れ残り
+  if (c.goal == null) c.v *= Math.exp(-14 * dt);
+  else if (c.kind.move(c, dt)) { c.x = c.goal; c.goal = null; c.arrive(); }
+  c.t += dt; c.sway += dt * (.95 + Math.abs(c.v) / CAT_SPEED * 3.5);
+  if (c.t > c.blinkAt + .2) c.blinkAt = c.t + 2.2 + Math.random() * 3.5;
 }
-function toggleCat() { state.cat = state.cat === false; if (cat && cat.lane) cat.lane.remove(); cat = null; saveState(); closeSheet('menuBg'); render(); }
-window.addEventListener('resize', () => { if (cat) placeCat(); });
+function paintCat(c) {
+  const m = c.vec.slice(c.kind.head[1]), bl = c.t - c.blinkAt;
+  c.kind.draw(c, m, m[2] * (.5 + .5 * Math.sin(c.t * 1.5)), m[0] + m[1] * Math.sin(c.sway), bl > 0 && bl < .2 ? Math.abs(bl - .1) / .1 : 1);
+  c.el.style.transform = `translate3d(${c.x.toFixed(2)}px,0,0)`;
+}
+function toggleCat() { state.cat = state.cat === false; cats.forEach(c => c.lane.remove()); cats = []; saveState(); closeSheet('menuBg'); render(); }
+window.addEventListener('resize', () => { if (cats.length) placeCat(); });
 
 // ===== 起動 =====
 document.getElementById('fbtns').className = state.pos || 'tl';
