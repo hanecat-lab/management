@@ -1932,8 +1932,9 @@ function openTrace() {
 function watchSound(f) {
   const hook = () => {
     let w; try { w = f.contentWindow; if (!w || !w.document) return; } catch (e) { return; }   // 別のサイトのページは触れない
-    if (w.lnSound) { if (w.lnSound.doc !== w.document) { w.lnSound.doc = w.document; traceOn(w, '中'); } return; }   // 中身が入れ替わったら、記録だけ付け直す
+    if (w.lnSound) { if (w.lnSound.doc !== w.document) { w.lnSound.doc = w.document; traceOn(w, '中'); if (IOS) watchSwipe(w); } return; }   // 中身が入れ替わったら、記録だけ付け直す
     const s = w.lnSound = { ctx: new Map(), media: new Set(), stop: false, doc: w.document };   // ctx: 音の出口ごとの、つまみ（はさめていない時は null）
+    if (IOS) watchSwipe(w);
     const say = traceOn(w, '中'), seen = c => c.addEventListener('statechange', () => say('音の状態 ' + c.state));
     const N = w.AudioNode && w.AudioNode.prototype, A = (w.AudioContext || w.webkitAudioContext || {}).prototype, H = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
     const off = w.OfflineAudioContext || w.webkitOfflineAudioContext, live = c => c && !(off && c instanceof off);   // 書き出し用の OfflineAudioContext は対象外
@@ -1948,6 +1949,22 @@ function watchSound(f) {
   };
   hook(); const t = setInterval(hook, 30); f.addEventListener('load', () => { hook(); clearInterval(t); }); setTimeout(() => clearInterval(t), 15000);
 }
+function turnKnobs(to, sec) {   // 使っているアプリの音量を、つまみで一斉に変える
+  let s; try { s = document.querySelector('#frameWrap iframe').contentWindow.lnSound; } catch (e) {} if (!s || s.stop) return;
+  for (const [c, g] of s.ctx) if (g && c.state !== 'closed') { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + sec); }
+}
+// ホームへ出る合図: 画面の下の端から上へはらうと、画面が隠れる約1秒前に、指の動きが途中で打ち切られて届く（実機の記録で確認）。
+// iPhone は画面が隠れるとすぐ（早い時は25ミリ秒で）音を止めるので、隠れてからでは間に合わない。この合図で先に無音にしておく
+const SWIPE_FROM = .95, SWIPE_UP = .025, SWIPE_WAIT = 3000;
+let ducked = null;
+function unduck() { if (!ducked) return; clearTimeout(ducked); ducked = null; if (!document.hidden) turnKnobs(1, .15); }   // 出なかった時は、音を戻す
+function watchSwipe(w) {
+  let from = null; const at = e => e.changedTouches[0].clientY / w.innerHeight, on = (n, fn) => w.addEventListener(n, fn, { capture: true, passive: true });
+  on('touchstart', e => { unduck(); from = at(e) >= SWIPE_FROM ? at(e) : null; });
+  const end = e => { if (from == null || !(e.type === 'touchcancel' || from - at(e) >= SWIPE_UP)) return; from = null;
+    if (ducked) return; traceMain('はらった合図で音を下げる'); turnKnobs(0, HUSH_SEC); ducked = setTimeout(unduck, SWIPE_WAIT); };
+  on('touchend', end); on('touchcancel', end);
+}
 function hushApp(f, all, why) {   // 鳴っている音を、無音にしてから止める。all なら audio/video も
   let s; try { s = f && f.contentWindow.lnSound; } catch (e) {} if (!s) return [];
   if (all) { s.stop = true; try { [...s.media, ...f.contentDocument.querySelectorAll('audio, video')].forEach(m => m.pause()); } catch (e) {} }
@@ -1955,7 +1972,7 @@ function hushApp(f, all, why) {   // 鳴っている音を、無音にしてか�
   noteSound(`${why}: ${[...s.ctx].map(([c, g]) => c.state + (g ? '' : '・つまみなし')).join('、') || '音なし'}`);
   return [...s.ctx].filter(([c]) => c.state === 'running').map(([c, g]) => {
     const x = { c, g, back: false };
-    if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + HUSH_SEC); }
+    if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (all ? HUSH_SEC : .008)); }   // 画面が隠れた時は、ごく短い時間で下げる
     x.done = new Promise(r => setTimeout(r, g ? 130 : 0)).then(() => x.back || c.state === 'closed' ? 0 : c.suspend()).catch(() => {});   // 無音の分が確かに流れてから止める
     return x;
   });
@@ -1971,8 +1988,9 @@ document.addEventListener('visibilitychange', () => {   // iPhone でホーム�
   if (!IOS) return;
   if (document.hidden) hushed = hushApp(document.querySelector('#frameWrap iframe'), false, '画面が隠れた');
   else {
-    hushed.forEach(x => { x.back = true; const { c, g } = x; if (c.state === 'closed') return; c.resume().catch(() => {});
-      if (g) { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + HUSH_SEC); } });
+    clearTimeout(ducked); ducked = null;
+    hushed.forEach(x => { x.back = true; if (x.c.state !== 'closed') x.c.resume().catch(() => {}); });
+    turnKnobs(1, HUSH_SEC);
     hushed = [];
   }
 });
