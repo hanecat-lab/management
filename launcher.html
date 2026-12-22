@@ -314,12 +314,23 @@
   .bk-page .tag.done { color: #2f5a3a; }
   .bk-page .tag.use { left: 66px; top: 246px; width: 122px; padding: 8px 0; font-size: 11px; font-weight: 600; cursor: pointer;
     border-color: rgba(90,65,35,.45); box-shadow: 0 2px 3px rgba(60,40,20,.25); }
-  /* 見開きで止めている間だけ出す「棚に戻す」 */
-  #shelveBtn { position: fixed; z-index: 1600; left: 50%; transform: translateX(-50%); display: none;
-    bottom: calc(env(safe-area-inset-bottom) + 28px); padding: 10px 26px; border-radius: 4px;
-    background: #f4ecd8; color: var(--ink); border: 1px solid rgba(90,65,35,.4); box-shadow: 0 2px 4px rgba(60,40,20,.25);
-    font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: .9rem; letter-spacing: .15em; }
-  #shelveBtn.show { display: block; }
+  /* 見開きで止めている間だけ出す操作帯（★ よく使う / ✎ 書き込む / 隠す / 棚に戻す） */
+  #bookBar { position: fixed; z-index: 1600; left: 8px; right: 8px; display: none; justify-content: center; gap: 6px;
+    bottom: calc(env(safe-area-inset-bottom) + 24px); }
+  #bookBar.show { display: flex; }
+  #bookBar button { flex: 1 1 0; max-width: 108px; padding: 11px 4px; border-radius: 4px; white-space: nowrap;
+    background: #f4ecd8; color: var(--ink); border: 1px solid rgba(90,65,35,.35); box-shadow: 0 2px 4px rgba(60,40,20,.22);
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: .8rem; letter-spacing: .04em; }
+  #bookBar button.main { border-color: rgba(90,65,35,.6); font-weight: 700; }
+  #bookBar button.warn { background: #f3dcd4; color: #8a2f24; border-color: rgba(138,47,36,.5); }
+  body.bookopen .sheet-bg { z-index: 1700; }   /* 見開きの上に「アプリの情報」を出す */
+  /* 蔵書票の★の封緘（よく使うの本） */
+  .plate-ex .seal { position: absolute; right: -9px; top: -10px; width: 26px; height: 26px; border-radius: 50%; display: none;
+    align-items: center; justify-content: center; font-size: 13px; color: #fff8e6; transform: rotate(12deg);
+    background: radial-gradient(circle at 35% 30%, #d9b65e, #a9842f 70%); box-shadow: 0 1px 2px rgba(60,40,20,.35); }
+  .plate-ex.fav .seal { display: flex; }
+  /* 本棚の編集モードは並べ替えだけ（★・✕・✎ は本を開いて操作する） */
+  .editing .spine .bd, .editing .cover .bd { display: none; }
   .bk-edge { background: repeating-linear-gradient(90deg, #f6f1e6 0 2px, #e2d9c8 2px 3px); transform-origin: 0 50%; }
   .bk-back { border-radius: 2px 6px 6px 2px; }
   .bk-spine { transform-origin: 100% 50%; display: flex; flex-direction: column; align-items: center;
@@ -396,7 +407,7 @@
     <button onclick="openMenu()" title="設定">⚙︎</button>
   </div>
   <div class="tabs" id="tabs"></div>
-  <div class="editbar"><span>ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前・メモ・フォルダー</span><button class="primary" onclick="setEditing(false)">完了</button></div>
+  <div class="editbar"><span id="editHint">ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前・メモ・フォルダー</span><button class="primary" onclick="setEditing(false)">完了</button></div>
   <div class="status" id="status"></div>
 </div>
 
@@ -453,7 +464,12 @@
 <!-- アプリ表示 -->
 <div id="frameWrap"></div>
 <div id="bookFx" onclick="onFxClick(event)"></div>
-<button id="shelveBtn" onclick="shelveBook()">棚に戻す</button>
+<div id="bookBar">
+  <button id="bbFav" onclick="bookFav()">★ よく使う</button>
+  <button onclick="bookEdit()">✎ 書き込む</button>
+  <button id="bbHide" onclick="bookHide()">隠す</button>
+  <button class="main" onclick="shelveBook()">棚に戻す</button>
+</div>
 <div id="fbtns" class="tl">
   <button onclick="closeApp()" title="ランチャーに戻る">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
@@ -883,7 +899,7 @@ function insideHtml(a, c, mode) {
     rows.push(`<div class="row">${t ? `<span class="st${isToday ? ' today' : ''}${pending ? ' pending' : ''}" style="${pending ? 'opacity:0;' : ''}transform:rotate(${((hashOf(a.id + i) % 7) - 3) * 0.6}deg) translateX(${hashOf(a.id + 'x' + i) % 14}px)">${stampDate(t)}</span>` : ''}</div>`);
   }
   return `<div class="ep" style="--ep:rgb(${ep});--ep-dot:rgba(${dot},.55);--ep-dot2:rgba(${dot2},.35)"></div>
-    <div class="plate-ex"><div class="ex">EX LIBRIS</div><div class="hand">${esc(note)}</div></div>
+    <div class="plate-ex${state.favs.includes(a.id) ? ' fav' : ''}"><span class="seal">★</span><div class="ex">EX LIBRIS</div><div class="hand">${esc(note)}</div></div>
     <div class="card"><div class="ct">貸 出 カ ー ド</div>${rows.join('')}</div>
     <div class="pocket"><span>BOOK POCKET</span></div>`;
 }
@@ -1003,8 +1019,9 @@ function stampToday() {   // 貸出カードの今日の欄に日付印を押す
   return fxWait(st.animate([{ opacity: 0, transform: base + ' scale(1.8)' }, { opacity: 1, transform: base + ' scale(.94)', offset: .7 },
                             { opacity: 1, transform: base + ' scale(1)' }], { duration: MS_STAMP, easing: 'ease-in', fill: 'forwards' }), MS_STAMP);
 }
-async function bookClose(a, mode, dust) {
-  const el = document.querySelector(`#list .app[data-id="${CSS.escape(a.id)}"]`);
+async function bookClose(a, mode, dust, prefer) {
+  const q = `[data-id="${CSS.escape(a.id)}"]`;
+  const el = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || document.querySelector(`#list .app${q}`);
   const r = el ? el.getBoundingClientRect() : null;
   const visible = r && r.width && r.bottom > 0 && r.top < innerHeight;
   const rr = visible ? r : { right: innerWidth / 2 + 18, top: innerHeight * 0.4, width: 36, height: 140 };
@@ -1167,7 +1184,13 @@ function reorderWithin(list, ids) {
   slots.forEach((slot, k) => { out[slot] = ids[k]; });
   return out;
 }
-function setEditing(on) { editing = on; render(); }
+function setEditing(on) {
+  editing = on;
+  document.getElementById('editHint').textContent = state.view === 'grid'
+    ? 'ドラッグで並べ替え ／ ★よく使う ／ ✕非表示 ／ ✎名前・メモ・フォルダー'
+    : 'ドラッグで並べ替え（★・名前・メモ・隠すは、本を開いて下の札から）';
+  render();
+}
 function doAction(act, id) {
   if (act === 'fav') {
     state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : state.favs.concat(id);
@@ -1281,6 +1304,7 @@ function saveAppInfo() {
   }
   if (fid) state.folderOf[id] = fid; else delete state.folderOf[id];
   saveState(); closeSheet('editBg'); render();
+  if (bookState) refreshSpread();
 }
 
 // ===== シート =====
@@ -1328,6 +1352,7 @@ function onFxClick(e) {
     const inRect = el => { if (!el) return false; const r = el.getBoundingClientRect();
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
     if (inRect(document.querySelector('#bookFx .tag.use'))) useBook();
+    else if (inRect(document.querySelector('#bookFx .plate-ex'))) bookEdit();   // 蔵書票を押したら書き込む
     else if (!inRect(document.querySelector('#bookFx .bk-page')) && !inRect(document.querySelector('#bookFx .bk-inside'))) shelveBook();   // 本の外（机）を押したら棚に戻す
   } else if (bookState.phase === 'loading' && bookState.go) bookState.go();   // 読み込みを待たずに出す
 }
@@ -1337,12 +1362,64 @@ async function openBook(a, el) {
   await bookOpen(a, el, dust);
   if (bookState !== bs) return;
   bs.phase = 'spread'; fxSkipped = false;
-  document.getElementById('shelveBtn').classList.add('show');
+  bs.kind = el.classList.contains('cover') ? 'cover' : 'spine';
+  showBookBar(true);
+}
+function showBookBar(on) {
+  document.getElementById('bookBar').classList.toggle('show', on);
+  document.body.classList.toggle('bookopen', on);
+  if (on && bookState) {
+    document.getElementById('bbFav').textContent = state.favs.includes(bookState.a.id) ? '☆ 外す' : '★ よく使う';
+    resetHide();
+  }
+}
+let hideTimer = null;
+function resetHide() {
+  clearTimeout(hideTimer);
+  const b = document.getElementById('bbHide'); b.textContent = '隠す'; b.classList.remove('warn');
+}
+function bookFav() {   // よく使うの付け外し。蔵書票の★の封緘も合わせる
+  const bs = bookState; if (!bs || bs.phase !== 'spread') return;
+  const id = bs.a.id;
+  state.favs = state.favs.includes(id) ? state.favs.filter(x => x !== id) : state.favs.concat(id);
+  saveState(); bs.dirty = true;
+  const pl = document.querySelector('#bookFx .plate-ex'); if (pl) pl.classList.toggle('fav', state.favs.includes(id));
+  showBookBar(true);
+}
+function bookEdit() {   // 名前・用途メモ・フォルダーを書き込む（今の「アプリの情報」を見開きの上に出す）
+  const bs = bookState; if (!bs || bs.phase !== 'spread') return;
+  resetHide();
+  openAppInfo(bs.a.id);
+}
+function refreshSpread() {   // 書き込んだ内容を見開きに反映する
+  const bs = bookState; if (!bs) return;
+  const a = bs.a, f = folderById(state.folderOf[a.id]);
+  const hand = document.querySelector('#bookFx .plate-ex .hand'); if (hand) hand.textContent = state.memos[a.id] || (f ? f.name : '');
+  const cap = document.querySelector('#bookFx .bk-page .cap'); if (cap) cap.textContent = `― ${nameOf(a)} ―`;
+  bs.dirty = true;
+  // 一覧を描き直したので、開いている本の元の場所を空けておく
+  const q = `[data-id="${CSS.escape(a.id)}"]`;
+  const el = document.querySelector(`#list .app.${bs.kind}${q}`) || document.querySelector(`#list .app${q}`);
+  if (el) { el.style.visibility = 'hidden'; bs.el = el; }
+}
+async function bookHide() {   // 2段階で確認してから隠す。隠した本は棚に戻さず、机の上で閉じて奥へ消える
+  const bs = bookState; if (!bs || bs.phase !== 'spread') return;
+  const b = document.getElementById('bbHide');
+  if (!b.classList.contains('warn')) {
+    b.textContent = '本当に隠す？'; b.classList.add('warn');
+    clearTimeout(hideTimer); hideTimer = setTimeout(resetHide, 4000);
+    return;
+  }
+  resetHide();
+  bookState = null; showBookBar(false);
+  state.hidden[bs.a.id] = true; saveState(); render();
+  await bookClose(bs.a, 'shelve', bs.dust);
+  fxEnd('閉じる');
 }
 async function useBook() {
   const bs = bookState; if (!bs || bs.phase !== 'spread') return;
   bs.phase = 'loading';
-  document.getElementById('shelveBtn').classList.remove('show');
+  showBookBar(false);
   const tag = document.querySelector('#bookFx .tag');
   if (tag) { tag.textContent = '頁を繰っています…'; tag.classList.add('loading'); }
   const loaded = launchApp(bs.a, true);   // 日付印を押している間に読み込みを始める
@@ -1358,8 +1435,9 @@ async function useBook() {
 async function shelveBook() {
   const bs = bookState; if (!bs || bs.phase !== 'spread') return;
   bookState = null;
-  document.getElementById('shelveBtn').classList.remove('show');
-  await bookClose(bs.a, 'shelve', bs.dust);   // 使っていないので、日付印も埃もそのまま
+  showBookBar(false);
+  if (bs.dirty) render();   // よく使う・名前などを変えたら、棚を描き直してから戻す
+  await bookClose(bs.a, 'shelve', bs.dust, bs.kind);   // 使っていないので、日付印も埃もそのまま
   fxEnd('閉じる');
 }
 function openApp(id, fromEl) {
