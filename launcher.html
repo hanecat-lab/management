@@ -329,6 +329,24 @@
   .cat-in .goro { position: absolute; left: 40px; top: -8px; font: 9px "Hiragino Mincho ProN", serif; color: #6b5a48; white-space: nowrap; animation: ctGoro 2.2s ease-out forwards; }
   @keyframes ctGoro { 0% { opacity: 0; transform: translateY(4px); } 20%, 70% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px); } }
 
+  /* ===== 棚の季節の飾り ===== */
+  .deco { position: absolute; width: 50px; overflow: hidden; pointer-events: none; }
+  .deco svg { position: absolute; left: 0; bottom: 0; width: 50px; height: 58.3px; overflow: visible; }
+  .deco.hang svg { bottom: auto; top: 0; }   /* 風鈴は棚の天井から下げる */
+  .deco .tw { animation: dcTw 3.4s ease-in-out infinite; }
+  .deco .glow { animation: dcTw 2.6s ease-in-out infinite; }
+  .deco .sway { transform-origin: 30px 0; animation: dcSway 4.6s ease-in-out infinite alternate; }
+  .deco .tan { transform-origin: 30px 33px; animation: dcSway 2.3s ease-in-out infinite alternate; }
+  .deco .sway2 { transform-origin: 47px 52px; animation: dcSway2 4s ease-in-out infinite alternate; }
+  .deco .koi { animation: dcKoi 2.4s ease-in-out infinite alternate; }
+  .deco .fall { animation: dcFall 9s ease-in infinite; }
+  body:has(#bookFx.show) .deco *, body:has(#fbtns.show) .deco * { animation-play-state: paused !important; }
+  @keyframes dcTw { 50% { opacity: .55; } }
+  @keyframes dcSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+  @keyframes dcSway2 { from { transform: rotate(-1.6deg); } to { transform: rotate(1.8deg); } }
+  @keyframes dcKoi { from { transform: rotate(-2deg) scaleX(1); } to { transform: rotate(4deg) scaleX(.95); } }
+  @keyframes dcFall { 0%, 30% { transform: none; opacity: 1; } 75% { transform: translate(9px,33px) rotate(160deg); opacity: 1; } 92% { transform: translate(9px,33px) rotate(160deg); opacity: 0; } 93% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+
   /* ===== 本を取り出す動き ===== */
   /* 書斎の光: 時刻で朝の日差し・夕方の西日・夜のランプに移ろう。操作は受けない */
   /* 色を下の画面と掛け合わせるため、#light 自身には位置も重なり順も付けない（付けると中だけで混ざり、白っぽい膜になる） */
@@ -498,6 +516,7 @@
       <button id="secretBtn" onclick="closeSheet('menuBg'); createSecret()">🔒 シークレットフォルダーを作る</button>
       <button id="viewBtn" onclick="toggleView()"></button>
       <button id="catBtn" onclick="toggleCat()"></button>
+      <button id="decoBtn" onclick="toggleDeco()"></button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
@@ -990,6 +1009,7 @@ function renderShelf() {
   bindGrids();
   setStatus(refreshing ? document.getElementById('status').textContent : '');
   updateBackupNote();
+  placeDeco();
   placeCat();
 }
 // アイコンの平均色から背表紙の色を作る（1回だけ計算して覚える）
@@ -1558,6 +1578,7 @@ function openMetaLog() {
 function openMenu() {
   document.getElementById('metaLogBtn').style.display = DIAG ? '' : 'none';
   document.getElementById('catBtn').textContent = state.cat === false ? '🐈 棚の猫：いない → 呼ぶ' : '🐈 棚の猫：いる → いなくする';
+  document.getElementById('decoBtn').textContent = state.deco === false ? '🎍 季節の飾り：なし → 飾る' : '🎍 季節の飾り：あり → しまう';
   document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id)).length + ')';
   document.getElementById('secretBtn').style.display = secretFolder() ? 'none' : '';   // 作った後は出さない
@@ -1936,6 +1957,7 @@ const CAT_POSE = {
 CAT_POSE.wake = { ...CAT_POSE.sleep, h: [32,76,-2,1,-4,1], m: [-2,3.5,.8] };
 CAT_POSE.doze = { ...CAT_POSE.sleep, h: [31.5,78.6,-7,1,-3,0], m: [-3,6,2.6] };   // 寝たままなでられた時
 CAT_POSE.purr = { ...CAT_POSE.front, h: [60,37.6,-7,1,0,0], m: [-4,7,1.2] };
+CAT_POSE.nose = { ...CAT_POSE.side, b: [46,46, 40.5,58, 40,75, 43,92.5, 54,94, 70,94, 84,92, 87,77, 77,58, 63,44.5], h: [49.5,38.5,-7,1,-28,.75] };   // 相手へ鼻を寄せる
 CAT_POSE.pivot = { ...CAT_POSE.front, h: [60,37,0,1,0,1], m: [0,0,.4], t: CAT_TAIL.map((v, i) => i % 2 ? 84 : 60) };   // 向き直る途中。しっぽは体に隠れる
 function catVec(name, flip) {   // 姿を1列の数値にする（右向きは左右を入れ替える）
   const p = CAT_POSE[name], X = 120;
@@ -2001,14 +2023,14 @@ function catDraw(K, v, o) {   // v: いまの姿の数値 / o: 揺れ・息・�
 const CAT_W = 66;
 // 棚にいる猫たち。1匹 = { kind: どの猫か, spot: 何番目の棚か, x: 空きの中の位置, rest: 落ち着いた姿, walking, vec: いまの姿, vel: その速さ, tgt: 目標の姿, … }
 let cats = [], catKey = '';
-function catSpots() {
+function catSpots(all) {   // all なら、猫の入れない狭い空きも返す
   return [...document.querySelectorAll('#list .shelf')].map((el, i) => {
     const apps = el.querySelectorAll(':scope > .app'), last = apps[apps.length - 1], empty = el.querySelector('.shelf-empty');
     if (!last && !empty) return null;
-    const left = last ? last.offsetLeft + last.offsetWidth + 2 : Math.round(el.clientWidth * .64);
+    const left = (last ? last.offsetLeft + last.offsetWidth + 2 : Math.round(el.clientWidth * .64)) + (el.querySelector(':scope > .deco') ? DECO_W : 0);   // 飾りの右側からが猫の居場所
     const b = last || empty;
     return { i, el, left, width: el.clientWidth - left - 2, bottom: b.offsetTop + b.offsetHeight, ids: [...apps].map(a => a.dataset.id) };
-  }).filter(s => s && s.width >= CAT_W + 8);
+  }).filter(s => s && (all || s.width >= CAT_W + 8));
 }
 function chooseSpot(spots) {   // 朝は一番広く空いた棚、昼はよく使う本の棚、夜は埃の積もった本の棚。ときどき気まぐれ
   const h = hourNow(), any = spots[Math.floor(Math.random() * spots.length)];
@@ -2041,6 +2063,8 @@ MOCHI_POSE.lookL = { ...MOCHI_POSE.sit, f: [60,55,-5,1,-30,1,1] };
 MOCHI_POSE.lookR = { ...MOCHI_POSE.sit, f: [60,55,5,1,30,1,1] };
 MOCHI_POSE.hopL = { ...MOCHI_POSE.sit, f: [60,54,-2,1,-36,1,1], m: [-6,7,.2] };
 MOCHI_POSE.hopR = { ...MOCHI_POSE.sit, f: [60,54,2,1,36,1,1], t: MOCHI_TAIL.map((v, i) => i % 2 ? v : 120 - v), m: [6,7,.2] };
+MOCHI_POSE.noseL = { ...MOCHI_POSE.sit, b: [41,34, 29.5,45, 28,65, 32,86, 44,94, 76,94, 88,86, 90,64, 83,43, 69,32], e: [41,38,-4, 69,36,-4], f: [54,57,-7,1,-36,.8,1] };   // 相手へ鼻を寄せる
+MOCHI_POSE.noseR = { ...MOCHI_POSE.sit, b: [51,32, 37,43, 30,64, 32,86, 44,94, 76,94, 88,86, 92,65, 90.5,45, 79,34], e: [51,36,4, 79,38,4], f: [66,57,7,1,36,.8,1] };
 const MV = { t: 20, e: 28, p: 34, k: 38, f: 39, m: 46, n: 49 };
 function mochiVec(name) { const p = MOCHI_POSE[name]; return [...p.b, ...p.t, ...p.e, ...p.p, p.k, ...p.f, ...p.m]; }
 function mochiSvg() {
@@ -2092,6 +2116,9 @@ const HACHI = {
       : c.vec[CV.h + 4] > -60 ? [] : [['side', 170]];
     return [...start, ['pivot', 170], ['side', 160, true], ['crouch', 180, true], ['stand', 200, true]];
   },
+  riseLeft(c) { return c.rest === 'sleep' ? [['wake', 380], ['crouch', 210], ['stand', 200]] : [['side', 200], ['crouch', 190], ['stand', 200]]; },   // 左へ歩き出す
+  duo: { face: r => [['side', 1, r]], nose: r => [['nose', 1, r]], purr: () => [['purr', 1]], front: () => [['front', 1]], left: () => [['side', 1]], right: () => [['side', 1, true]],   // 2匹でいる時の姿（r: 相手が右にいる）
+    rest: () => [['side', 190], ['back', 1]], down: () => [['stand', 260], ['crouch', 190], ['side', 1]], sleep: up => [...(up ? [['stand', 200]] : [['side', 220]]), ['crouch', 230], ['wake', 700], ['sleep', 1]] },
   enter: 'stand',
   move(c, dt) {   // ゆっくり歩き出し、手前で緩める
     const d = c.goal - c.x, want = Math.sign(d) * Math.min(CAT_SPEED, Math.sqrt(2 * 70 * Math.abs(d)) + 2);
@@ -2120,6 +2147,9 @@ const MOCHI = {
   sit(c) { c.jv -= 2.4; catDo(c, [['sit', 500]], () => catRest(c, 'sit')); },
   pet(c, goro) { c.jv -= 3; catDo(c, [['purr', 2500, false, goro]], () => catRest(c, 'sit')); },
   rise(c) { return [...(c.rest === 'sleep' ? [['wake', 380], ['sit', 320, false, () => { c.jv += 2; }]] : []), ['hopR', 340]]; },
+  riseLeft(c) { return [...(c.rest === 'sleep' ? [['wake', 380], ['sit', 320, false, () => { c.jv += 2; }]] : []), ['hopL', 340]]; },
+  duo: { face: r => [[r ? 'lookR' : 'lookL', 1]], nose: r => [[r ? 'noseR' : 'noseL', 1]], purr: () => [['purr', 1]], front: () => [['sit', 1]], left: () => [['lookL', 1]], right: () => [['lookR', 1]],
+    rest: () => [['sit', 1]], down: () => [['sit', 450], ['lookL', 1]], sleep: () => [['sit', 260], ['wake', 700], ['sleep', 1]] },
   enter: 'hopL',
   move(c, dt) {   // 跳ねる: 着いている間は進まず、空中にいる間だけ進む
     if (!c.hop) { const d = c.goal - c.x, n = Math.max(1, Math.round(Math.abs(d) / HOP_LEN)); c.hop = { from: c.x, len: d / n, n, t: 0 }; }
@@ -2138,11 +2168,14 @@ const MOCHI = {
 function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚にいられるなら、動きの途中でもそのまま続ける
   const off = state.cat === false || state.view === 'grid' || editing || document.getElementById('q').value.trim();
   const spots = off ? [] : catSpots(), key = currentTab() + '|' + (openFolderId || '');
+  if (meet && (key !== catKey || ![meet.b.spot, meet.home].every(i => spots.some(s => s.i === i)))) {   // 居場所が変わったら、会うのはおしまい
+    meet = null; cats.forEach(c => { if (!c.walking) catRest(c, c.rest); });
+  }
   if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); return; }
   const first = !cats.length;
   if (key !== catKey) { cats.forEach(c => c.lane.remove()); cats = []; catKey = key; }   // 別の画面へ移ったら、居場所から決め直す
   const used = new Set();
-  cats = cats.filter(c => { const ok = spots.some(s => s.i === c.spot) && !used.has(c.spot); if (ok) used.add(c.spot); else c.lane.remove(); return ok; });
+  cats = cats.filter(c => { const ok = spots.some(s => s.i === c.spot) && (!used.has(c.spot) || !!meet); if (ok) used.add(c.spot); else c.lane.remove(); return ok; });
   const free = () => spots.filter(s => !cats.some(c => c.spot === s.i));
   // 空きのある棚が2つ以上なら2匹が別々の棚に、1つだけならどちらか1匹がいる
   for (const kind of [HACHI, MOCHI].sort(() => Math.random() - .5)) {
@@ -2166,7 +2199,7 @@ function mountCat(c, s) {
     c.el = c.lane.firstChild; c.K = {}; c.lane.querySelectorAll('[data-k]').forEach(e => { c.K[e.dataset.k] = e; });
     c.lane.addEventListener('click', e => e.target.closest('.ct-tail') ? walkCat(c) : petCat(c));
   }
-  c.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px`;
+  c.lane.style.cssText = `left:${s.left}px;width:${s.width}px;top:${s.bottom - 60}px;height:60px${meet && meet.a === c ? ';z-index:1' : ''}`;
   if (c.goal == null) c.x = Math.max(0, Math.min(c.x, s.width - CAT_W));
   s.el.appendChild(c.lane);
 }
@@ -2186,22 +2219,24 @@ function catRest(c, pose, now) {   // 落ち着いた姿。now なら動かさ�
 function sitCat(c) { c.rest = c.kind.home; c.walking = false; c.kind.sit(c); }
 function petCat(c) {
   if (c.walking) return;
+  c.petUntil = c.t + 2.9;
   const goro = () => { c.el.querySelectorAll('.goro').forEach(e => e.remove()); c.el.insertAdjacentHTML('beforeend', '<span class="goro">ゴロゴロ…</span>'); };
   if (c.rest === 'sleep') return catDo(c, [['doze', 2400, false, goro]], () => catRest(c, 'sleep'));
   c.rest = c.kind.home; c.kind.pet(c, goro);
 }
-function walkCat(c) {   // 右の端へ歩いて出て、次の空いている棚の右の端から入ってくる
+function walkCat(c, to, at, then) {   // 右の端へ歩いて出て、次の空いている棚（to があればその棚）の右の端から入ってくる
   if (c.walking) return;
+  if (meet && to == null) { if (meet.arrived && !meet.bye) partCats(); return; }   // 2匹でいる時にしっぽを押すと、遊びに来た方が帰る
   const start = c.kind.rise(c);
   c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
   catDo(c, start, () => {
     const here = catSpots().find(s => s.i === c.spot); if (!here) return catRest(c, 'back');
     catGo(c, here.width + 14, () => {
       const list = catSpots().filter(s => s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない
-      const next = list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
+      const next = (to != null && catSpots().find(s => s.i === to)) || list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
       c.spot = next.i; c.x = next.width + 14; c.v = -CAT_SPEED; c.name = c.kind.enter;
       c.tgt = c.kind.vec(c.name); c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0);
-      catGo(c, Math.random() * (next.width - CAT_W), () => sitCat(c)); mountCat(c, next);
+      catGo(c, at && next.i === to ? at : Math.random() * (next.width - CAT_W), then || (() => sitCat(c))); mountCat(c, next);
     });
   });
 }
@@ -2215,6 +2250,7 @@ function catLoop(now) {
   const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
   // アプリを使っている間と、本が動いている間は止める
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
+  meetTick(dt);
   for (const c of live) {
     stepCat(c, dt);
     const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
@@ -2239,8 +2275,108 @@ function paintCat(c) {
   c.kind.draw(c, m, m[2] * (.5 + .5 * Math.sin(c.t * 1.5)), m[0] + m[1] * Math.sin(c.sway), bl > 0 && bl < .2 ? Math.abs(bl - .1) / .1 : 1);
   c.el.style.transform = `translate3d(${c.x.toFixed(2)}px,0,0)`;
 }
-function toggleCat() { state.cat = state.cat === false; cats.forEach(c => c.lane.remove()); cats = []; saveState(); closeSheet('menuBg'); render(); }
-window.addEventListener('resize', () => { if (cats.length) placeCat(); });
+function toggleCat() { state.cat = state.cat === false; meet = null; cats.forEach(c => c.lane.remove()); cats = []; saveState(); closeSheet('menuBg'); render(); }
+window.addEventListener('resize', () => { placeDeco(); if (cats.length) placeCat(); });
+
+// ===== 2匹が出会う =====  1日に数回、片方がもう片方の棚へ遊びに行き、しばらくすると帰る。?meet=1 で何度でもすぐ確かめられる
+// meet = { a: 遊びに行く方, b: 迎える方（左側にいる）, home: a の棚, hx: b の位置, arrived: 着いたか, beats: これからの場面, wait: 次の場面までの秒, bye: 帰るところか }
+let meet = null, meetWait = 0;
+const MEET_GAP = 40, MEET_W = CAT_W + MEET_GAP + 4, MEET_MAX = 4, MEET_REST = 20 * 60000, MEET_NOW = new URLSearchParams(location.search).has('meet');
+meetWait = MEET_NOW ? 2 : 8 + Math.random() * 8;
+const metToday = () => (state.met || []).filter(t => new Date(t).toDateString() === new Date().toDateString());
+function duo(c, beat, arg) {   // 2匹でいる時の姿にして、次の場面までそのままでいる
+  const steps = c.kind.duo[beat](arg); steps[steps.length - 1][1] = Infinity;
+  c.rest = beat === 'sleep' ? 'sleep' : c.kind.home; catDo(c, steps);
+}
+function startMeet() {
+  const met = metToday();
+  if (cats.length < 2 || cats.some(c => c.walking || c.goal != null || c.rest === 'stretch' || c.petUntil > c.t)) return;
+  if (!MEET_NOW && (met.length >= MEET_MAX || Date.now() - (met[met.length - 1] || 0) < MEET_REST)) return;
+  const spots = catSpots(), room = c => spots.find(s => s.i === c.spot);
+  const hosts = cats.filter(c => { const s = room(c), r = c.lane.getBoundingClientRect(); return s && s.width >= MEET_W && r.top > 60 && r.bottom < innerHeight; });   // 並べる広さがあり、いま画面に見えている棚
+  if (!hosts.length) return;
+  const b = hosts[Math.floor(Math.random() * hosts.length)], a = cats.find(c => c !== b);
+  const m = meet = { a, b, home: a.spot, hx: Math.min(b.x, room(b).width - CAT_W - MEET_GAP - 2), arrived: false, beats: [], wait: 0 };
+  if (b.x - m.hx > 1) {   // 場所が足りなければ、左へ詰めて空ける
+    const up = b.kind.riseLeft(b); b.walking = true; catDo(b, up, () => catGo(b, m.hx, () => sitCat(b)));
+  } else m.hx = b.x;
+  walkCat(a, b.spot, m.hx + MEET_GAP, () => {
+    if (meet !== m) return sitCat(a);
+    a.walking = false; m.arrived = true; state.met = [...metToday(), Date.now()]; saveState();
+  });
+}
+function meetScene(m) {   // [次までの秒, すること] を順に並べる
+  const { a, b } = m, both = beat => () => { duo(b, beat, true); duo(a, beat, false); };
+  const nap = up => () => { duo(a, 'sleep', up); if (b.rest !== 'sleep') duo(b, 'sleep'); };
+  if (b.rest === 'sleep') return [[60, nap(true)]];   // 相手が寝ていたら、起こさずに横で寝る
+  const look = Math.random() < .5 ? ['left', 'right'] : ['right', 'left'];
+  return [
+    [1.5, () => { duo(b, 'face', true); duo(a, 'down'); }], [.8, both('nose')], [.6, both('face')], [1.1, both('nose')], [.5, both('face')], [2.2, both('purr')],
+    [2.6, both('front')], [2, both(look[0])], [2.4, both('front')], [2, both(look[1])], [2, both('front')], [5, both('rest')],
+    ...(restPose() === 'sleep' || Math.random() < .4 ? [[30, nap(false)]] : []),
+  ];
+}
+function partCats() {   // 遊びに来た方が帰る
+  const m = meet; m.bye = true;
+  if (m.b.rest !== 'sleep') catDo(m.b, [...m.b.kind.duo.face(true).map(s => [s[0], 3200, s[2]])], () => catRest(m.b, 'back'));   // 見送る
+  walkCat(m.a, m.home);
+}
+function meetTick(dt) {
+  const m = meet;
+  if (!m) { meetWait -= dt; if (meetWait <= 0) { meetWait = MEET_NOW ? 3 : 6; startMeet(); } return; }
+  if (m.bye) { if (m.a.spot !== m.b.spot) { meet = null; m.a.lane.style.zIndex = ''; } return; }
+  if (!m.arrived) { if (!m.seen && m.a.spot === m.b.spot && !m.b.walking && m.b.rest !== 'sleep' && !(m.b.petUntil > m.b.t)) { m.seen = true; duo(m.b, 'face', true); } return; }   // 来たことに気づいて、そちらを向く
+  if (m.b.walking || [m.a, m.b].some(c => c.petUntil > c.t)) return;   // なでている間は待つ
+  if (!m.beats.length && !m.begun) { m.begun = true; m.beats = meetScene(m); }
+  m.wait -= dt; if (m.wait > 0) return;
+  const next = m.beats.shift(); if (!next) return partCats();
+  m.wait = next[0]; next[1]();
+}
+
+// ===== 棚の季節の飾り =====  1年を11に分け、その時期の飾りを1つだけ棚の空いた所に置く。絵は 60×70、置く物は足元が y=66、風鈴だけは上から下げる
+const DECOS = [   // [この日まで, 名前, 絵]。日付は 月*100+日
+  [111, '鏡餅', 'kagami'], [210, '雪うさぎ', 'usagi'], [303, 'おひなさま', 'hina'], [420, '桜の一輪挿し', 'sakura'], [505, 'こいのぼり', 'koi'],
+  [630, '紫陽花', 'ajisai'], [831, '風鈴', 'furin'], [930, 'お月見', 'tsukimi'], [1031, 'かぼちゃ', 'kabocha'], [1130, '紅葉', 'momiji'], [1225, 'ツリー', 'tree'], [1231, '鏡餅', 'kagami'],
+];
+const DECO_ART = (() => {
+  const shade = '<ellipse cx="30" cy="66" rx="20" ry="2.4" fill="#5a3c1e" opacity=".22"/>';
+  const five = (x, y, r, c, c2) => [0, 1, 2, 3, 4].map(i => { const a = (i * 72 - 90) * Math.PI / 180; return `<circle cx="${(x + Math.cos(a) * r).toFixed(1)}" cy="${(y + Math.sin(a) * r).toFixed(1)}" r="${(r * .72).toFixed(1)}" fill="${c}"/>`; }).join('') + `<circle cx="${x}" cy="${y}" r="${(r * .45).toFixed(1)}" fill="${c2}"/>`;
+  const maple = (x, y, s, rot, c) => `<path transform="translate(${x} ${y}) rotate(${rot}) scale(${s})" d="M0 6 L-.6 2 L-5 3.6 L-3.6 1 L-7 -1.6 L-3.4 -2 L-4 -5.4 L-1.4 -3.6 L0 -8 L1.4 -3.6 L4 -5.4 L3.4 -2 L7 -1.6 L3.6 1 L5 3.6 L.6 2 Z" fill="${c}"/>`;
+  const stand = `<path d="M15 50 H45 L43 53 H17 Z" fill="#d9b382"/><path d="M19 53 H41 L43 66 H17 Z" fill="#c69a66"/><circle cx="30" cy="59.5" r="3" fill="#8a6239"/><path d="M13 48.6 H47 V50.6 H13 Z" fill="#e6c79b"/>`;
+  const vase = (a, b) => `<path d="M26.5 40 H33.5 C33 46 38 49 38 57 C38 63 35 66 30 66 C25 66 22 63 22 57 C22 49 27 46 26.5 40 Z" fill="${a}"/><path d="M27.5 47 C25 51 24 54 24.4 59" stroke="${b}" stroke-width="1.6"/>`;
+  return {
+    tree: shade + `<path d="M24 58 H36 L34.5 66 H25.5 Z" fill="#a5503c"/><path d="M23 56.5 H37 V59 H23 Z" fill="#bd6650"/><path d="M30 8 L40 25 H36 L45 39 H40.5 L49 55 C38 58.4 22 58.4 11 55 L19.5 39 H15 L24 25 H20 Z" fill="#3f6b4f"/><path d="M30 8 L40 25 H36 L45 39 H40.5 L49 55 C44 56.6 38 57.4 32 57.5 C37 41 34 22 30 8 Z" fill="#2f5540"/>
+      <path d="M20.5 28.5 C27 33 33 32.5 38.5 28.6 M15 45 C25 50 36 49.4 44 43.6" stroke="#e0c27a" stroke-width="1.1"/>` + [[26, 21, '#e9b44c'], [34, 27, '#d8604a'], [23, 34, '#f0e2b8'], [36, 38, '#e9b44c'], [28, 42, '#d8604a'], [18, 51, '#e9b44c'], [31, 53, '#f0e2b8'], [42, 51, '#d8604a']].map(([x, y, c], i) => `<circle class="tw" style="animation-delay:${-i * .7}s" cx="${x}" cy="${y}" r="2" fill="${c}"/>`).join('') + `<path d="M30 1.5 L31.9 6 L36.7 6.3 L33 9.4 L34.2 14 L30 11.5 L25.8 14 L27 9.4 L23.3 6.3 L28.1 6 Z" fill="#e9b94e"/>`,
+    kagami: shade + stand + `<path d="M17 48.6 H26 L23 57 L21 53 L18.5 56 Z M43 48.6 H34 L37 57 L39 53 L41.5 56 Z" fill="#fbf7ee"/><path d="M17 48.6 H21 L19 54 Z M43 48.6 H39 L41 54 Z" fill="#c8483c"/><ellipse cx="30" cy="42.5" rx="15" ry="7.2" fill="#f7f0e2"/><path d="M15.2 43.6 C18 51 42 51 44.8 43.6 C44 48.5 38 49.7 30 49.7 C22 49.7 16 48.5 15.2 43.6 Z" fill="#dccdb2"/><ellipse cx="30" cy="32.5" rx="11" ry="5.8" fill="#fbf6ea"/><path d="M19.2 33.6 C22 39.4 38 39.4 40.8 33.6 C40 37.4 36 38.3 30 38.3 C24 38.3 20 37.4 19.2 33.6 Z" fill="#e2d4ba"/>
+      <circle cx="30" cy="22.5" r="6" fill="#e58a35"/><path d="M33 18 C36 22 35 26.5 31 28.4 C35 28.4 36.4 25 36 22 C35.7 20 34.6 18.8 33 18 Z" fill="#c96f22"/><path d="M30 17 C31 12 36 10.5 40 12 C38 16 34 17.6 30 17 Z" fill="#4d7a4a"/><path d="M30 17 C28 13 24.5 12.4 22 13.6 C23.4 16.6 26.6 17.8 30 17 Z" fill="#5f8c57"/>`,
+    usagi: shade + `<path d="M9 59 H51 C50 64 44 66 30 66 C16 66 10 64 9 59 Z" fill="#4a2a24"/><path d="M8 57.4 H52 V59.8 H8 Z" fill="#7a3a30"/><path d="M12 57.6 C11 43 20 35 31 35 C43 35 50 44 49 57.6 Z" fill="#fbfaf6"/><path d="M12 57.6 C12 53 13 49 15 46 C17 53 32 56 49 53 V57.6 Z" fill="#dfe5e6"/><path d="M20 40 C14 36 11 29 13 24 C19 26 24 32 25 38 Z" fill="#5c8a55"/><path d="M28 37 C26 30 28 23 33 20 C36 26 35 33 32 37 Z" fill="#4d7a4a"/><path d="M14 25.5 L23 38 M32.6 21.5 L30 36.4" stroke="#8fb585" stroke-width=".8"/><circle cx="17.5" cy="48" r="1.9" fill="#c23a2e"/><circle cx="27" cy="49.4" r="1.9" fill="#c23a2e"/>`,
+    hina: shade + `<path d="M4 34 L17 30 L30 34 L43 30 L56 34 V61 L43 58 L30 61 L17 58 L4 61 Z" fill="#d9b45a"/><path d="M17 30 V58 M30 34 V61 M43 30 V58" stroke="#b08f3e" stroke-width=".8"/><path d="M6 62 H54 V66 H6 Z" fill="#a63c33"/><path d="M8 62 C10 52 14 47 18.5 46 C23 47 27 52 29 62 Z" fill="#4b5d86"/><path d="M15 47 L18.5 53 L22 47 Z" fill="#f3ead8"/><circle cx="18.5" cy="42" r="5" fill="#f8ecdd"/><path d="M13.4 42 C13 36.4 16 35.4 18.5 35.4 C21 35.4 24 36.4 23.6 42 C22 39.4 15 39.4 13.4 42 Z M18 31 H20 V36 H18 Z" fill="#2f2a2a"/>
+      <path d="M31 62 C33 52 37 47 41.5 46 C46 47 50 52 52 62 Z" fill="#cf6f7a"/><path d="M38 47 L41.5 54 L45 47 Z" fill="#f6d9c4"/><path d="M35.6 47 C34 41 36 35 41.5 35 C47 35 49 41 47.4 47 Z" fill="#2f2a2a"/><circle cx="41.5" cy="42" r="4.8" fill="#f8ecdd"/><path d="M36.8 41 C38 38 45 38 46.2 41 C46 36 37 36 36.8 41 Z" fill="#2f2a2a"/><path d="M37.5 35.4 L39 32.6 L41.5 34.6 L44 32.6 L45.5 35.4 Z" fill="#e3bd5c"/><path d="M16.8 42.4 h.8 M19.4 42.4 h.8 M39.8 42.6 h.8 M42.4 42.6 h.8" stroke="#3b2a1e" stroke-width=".9"/><path d="M18 44.6 h1 M41 44.8 h1" stroke="#c8483c" stroke-width=".9"/>`,
+    sakura: shade + `<path d="M30 43 C30 34 26 30 21 25 C17 21 14 15 13 9 M27 31 C33 28 38 22 41 14 M35 25 C40 24 44 25 48 23" stroke="#6b4a3a" stroke-width="1.7"/>` + vase('#a9bfae', '#d3e0d4') + [[13, 9, 3.4], [20, 20, 3.8], [41, 13, 3.7], [34, 23, 3.3], [48, 23, 3.1], [27, 30, 3.3], [15, 17, 2.4]].map(([x, y, r]) => five(x, y, r * .72, '#f2bfc8', '#d9778c')).join('') + `<circle cx="45" cy="17.4" r="1.5" fill="#e39aa9"/><circle class="fall" cx="38" cy="30" r="1.5" fill="#f2bfc8"/>`,
+    koi: shade + `<path d="M12 66 H24 L22 62 H14 Z" fill="#8a6239"/><path d="M17 6 H19 V63 H17 Z" fill="#b98d58"/><circle cx="18" cy="5" r="2.6" fill="#e3bd5c"/>` + [[12, '#3c3f4a', '#6a6f80', 1], [27, '#c4493d', '#e58a72', .92], [41, '#4c7fa6', '#8fb7d2', .8]].map(([y, a, b, s], i) => `<g class="koi" style="animation-delay:${-i * .5}s;transform-origin:19px ${y + 5}px"><g transform="translate(19 ${y}) scale(${s})"><path d="M0 1 C8 -1 20 -1 27 3 L36 -1 L33.4 5 L36 11 L27 7.4 C20 11 8 11 0 9 Z" fill="${a}"/><path d="M11 .2 C14 3 14 7 11 9.8 M17 .2 C20 3 20 7 17 9.8 M23 1.4 C25.4 3.6 25.4 6.4 23 8.6" stroke="${b}" stroke-width="1.2"/><circle cx="5" cy="4.2" r="2.1" fill="#fbf7ee"/><circle cx="5" cy="4.2" r="1" fill="#2b2222"/></g></g>`).join(''),
+    ajisai: shade + `<path d="M30 48 C30 42 30 38 30 32" stroke="#5c7a4a" stroke-width="2"/><path d="M29 42 C20 44 13 40 9 33 C18 30 26 34 29 42 Z" fill="#5f8c57"/><path d="M31 42 C40 45 48 41 52 34 C43 31 34 34 31 42 Z" fill="#4d7a4a"/><path d="M20 47 H40 C44 52 44 60 38 66 H22 C16 60 16 52 20 47 Z" fill="#7f93ab"/><path d="M20 47 H40 L41.4 49.4 H18.6 Z" fill="#5f7289"/><path d="M17.4 56 C25 58.6 35 58.6 42.6 56" stroke="#c9d5e0" stroke-width="1.4"/>` + [[30, 12], [22, 15], [38, 15], [17, 22], [26, 21], [34, 21], [43, 22], [21, 29], [30, 29], [39, 29], [26, 35], [35, 35]].map(([x, y], i) => { const c = ['#8e9bd0', '#a88cc8', '#7fa9d4', '#b79bd2'][i % 4]; return `<g transform="translate(${x} ${y}) rotate(${i * 31})"><circle cx="-2.4" r="2.9" fill="${c}"/><circle cx="2.4" r="2.9" fill="${c}"/><circle cy="-2.4" r="2.9" fill="${c}"/><circle cy="2.4" r="2.9" fill="${c}"/><circle r="1" fill="#f3efdf"/></g>`; }).join(''),
+    furin: `<path d="M30 0 V14" stroke="#8a6239" stroke-width="1"/><g class="sway"><path d="M17 31 C15 20 22 13 30 13 C38 13 45 20 43 31 Z" fill="#cfe4ea" opacity=".78"/><path d="M17 31 C15 20 22 13 30 13 C38 13 45 20 43 31" stroke="#8fb4c0" stroke-width="1.1"/><path d="M17 31 H43" stroke="#7da6b4" stroke-width="1.3"/><path d="M20.5 25 C20.8 20.4 23 17.6 26 16.4" stroke="#fff" stroke-width="1.6"/><path d="M27 24 C30 20.6 35 21 37 23.6 L41 21.6 L40 25 L41 28 L37 26.2 C34 28.6 30 27.6 27 24 Z" fill="#d8503e"/><circle cx="30.4" cy="23.7" r=".8" fill="#2b2222"/><path d="M30 28 V42" stroke="#8a6239" stroke-width=".9"/><circle cx="30" cy="33" r="1.8" fill="#6f9aa8"/><g class="tan"><path d="M25.5 42 H34.5 V64 H25.5 Z" fill="#f6ecd6"/><path d="M25.5 42 H34.5 V45 H25.5 Z" fill="#7fa9c4"/><path d="M27.5 58 C29.5 55.6 31 60 33 57.4" stroke="#7fa9c4" stroke-width="1"/></g></g>`,
+    tsukimi: `<ellipse cx="28" cy="66" rx="23" ry="2.4" fill="#5a3c1e" opacity=".22"/><g class="sway2"><path d="M47 52 C47 36 46 22 40 8 M48 52 C49 38 51 28 55 16 M47.5 52 C46 42 43 32 35 23" stroke="#b59a5a" stroke-width="1.1"/><path d="M40 8 C35 5.6 31 7 29 11 C34 11 38 11.6 42 15 Z M55 16 C52 12 48 12 45.6 15 C50 16 52.6 18 54.4 22.6 Z M35 23 C31 20.6 28 22 26 25.4 C30.4 25.4 34 26.6 37 29.6 Z" fill="#dcc48c"/></g><path d="M43 50 H52 C51.6 55 55 57 54 62 C53.4 65 51 66 47.5 66 C44 66 41.6 65 41 62 C40 57 43.4 55 43 50 Z" fill="#7d6a86"/>
+      <g transform="translate(-9 7) scale(.9)">${stand}</g>` + [[8.6, 47], [15.4, 47], [22.2, 47], [29, 47], [12, 41], [18.8, 41], [25.6, 41], [15.4, 35], [22.2, 35], [18.8, 29]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.9" fill="#f8f1e2"/><path d="M${x - 3.6} ${y + 1.4} A3.9 3.9 0 0 0 ${x + 3.6} ${y + 1.4} A6 6 0 0 1 ${x - 3.6} ${y + 1.4} Z" fill="#d9c9ac"/>`).join(''),
+    kabocha: shade + `<path d="M29 32 C28 27 30 23 35 22 L36.6 25 C33.4 26 32.6 29 33 32 Z" fill="#6d7a45"/><ellipse cx="17" cy="49" rx="10" ry="15.6" fill="#cf7228"/><ellipse cx="43" cy="49" rx="10" ry="15.6" fill="#b9601e"/><ellipse cx="24" cy="48.6" rx="10" ry="17" fill="#e08a36"/><ellipse cx="37" cy="48.6" rx="10" ry="17" fill="#d27a2a"/><ellipse cx="30.4" cy="48.6" rx="8" ry="17.4" fill="#e99743"/><g class="glow" fill="#ffe08a"><path d="M18 46 L23 38.6 L27 46 Z M34 46 L38 38.6 L43 46 Z M28.6 51 L30.5 47.6 L32.4 51 Z"/><path d="M16 52 C20 55 24 55.4 26 55 V57.4 H29.4 V55.4 H33 V57.6 H36.2 V55 C39 55 42 54 45 52 C43 60 37 62.6 30.5 62.6 C24 62.6 18 60 16 52 Z"/></g>`,
+    momiji: shade + `<path d="M30 43 C31 33 36 27 44 20 M31 35 C26 29 19 27 11 27 M34 28 C32 21 29 16 25 11" stroke="#6b4a3a" stroke-width="1.6"/>` + vase('#5f6f80', '#93a3b2') + maple(46, 17, 1.15, 24, '#c6452f') + maple(25, 11, 1.1, -14, '#d9742f') + maple(11, 26, 1.1, -52, '#b9362c') + maple(37, 25, .9, 40, '#e09a3a') + maple(20, 30, .85, -100, '#d9742f') + maple(33, 18, .75, 8, '#b9362c') + maple(41, 32, .8, 70, '#c6452f') + `<g class="leaf">${maple(46, 63.6, .62, 80, '#d9742f')}</g>`,
+  };
+})();
+const DECO_W = 52, DAY_FORCE = Number(new URLSearchParams(location.search).get('day'));   // ?day=1225 のように書くと、その日の飾りを確かめられる
+function placeDeco() {   // 棚を描き直すたびに置き直す
+  document.querySelectorAll('.deco').forEach(e => e.remove());
+  if (state.deco === false || state.view === 'grid' || editing || document.getElementById('q').value.trim()) return;
+  const d = new Date(), today = DAY_FORCE || (d.getMonth() + 1) * 100 + d.getDate(), [, name, key] = DECOS.find(x => today <= x[0]) || DECOS[0];
+  const room = catSpots(true).filter(s => s.width >= DECO_W), cat = s => s.width >= CAT_W + 8, keeps = s => s.width - DECO_W >= CAT_W + 8;
+  // 猫の入れない小さな空きか、飾っても2匹が並べる棚の、一番上。なければ、猫の居場所が残る棚
+  const s = room.find(s => !cat(s) || s.width - DECO_W >= MEET_W) || room.find(keeps) || (room.filter(cat).length > 1 ? room[0] : null);
+  if (!s) return;
+  const h = parseFloat(getComputedStyle(s.el).getPropertyValue('--lh')) || 112, e = document.createElement('div');
+  e.className = 'deco' + (key === 'furin' ? ' hang' : ''); e.style.cssText = `left:${s.left}px;top:${s.bottom - h}px;height:${h + 3}px`;
+  e.innerHTML = `<svg viewBox="0 0 60 70" role="img" aria-label="${name}" fill="none" stroke-linecap="round" stroke-linejoin="round">${DECO_ART[key]}</svg>`;
+  s.el.appendChild(e);
+}
+function toggleDeco() { state.deco = state.deco === false; saveState(); closeSheet('menuBg'); render(); }
 
 // ===== 起動 =====
 document.getElementById('fbtns').className = state.pos || 'tl';
