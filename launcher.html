@@ -331,6 +331,45 @@
   .cat-in .goro { position: absolute; left: 40px; top: -8px; font: 9px "Hiragino Mincho ProN", serif; color: #6b5a48; white-space: nowrap; animation: ctGoro 2.2s ease-out forwards; }
   @keyframes ctGoro { 0% { opacity: 0; transform: translateY(4px); } 20%, 70% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px); } }
 
+  /* 猫が持ってきた本: くわえている間も置いた後も、猫と同じ場所を基準に動かす */
+  .gift-lane { position: absolute; z-index: 2; height: 60px; pointer-events: none; clip-path: inset(-70px 0 -40px 0); }
+  .gift { position: absolute; left: 0; top: 0; width: 74px; height: 98px; transform-origin: 50% 50%; will-change: transform; }
+  .gift.on { pointer-events: auto; cursor: pointer; }
+  .gift.on::after { content: ''; position: absolute; inset: -34px -28px -14px; }   /* 小さい本でも押しやすく */
+  .gift .cover { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; transform: none; }
+  .gift-tag { position: absolute; top: 4px; transform: translateX(-50%); padding: 1px 5px; border-radius: 2px; background: #fbf6ea; color: #6b5036; box-shadow: 0 1px 2px rgba(60,40,20,.3);
+              font: 600 8.5px/1.5 "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif; white-space: nowrap; animation: gfTag .5s ease-out .3s both; }
+  @keyframes gfTag { from { opacity: 0; margin-top: 4px; } }
+  #list .lent { opacity: .32; }   /* 猫が持ち出している間、棚の本は薄くする（押せば今までどおり開く） */
+
+  /* ===== 月の読書だより ===== */
+  .mail { display: flex; align-items: center; gap: 12px; margin: 12px 2px 4px; cursor: pointer; }
+  .mail svg { flex: none; width: 84px; height: 60px; overflow: visible; filter: drop-shadow(0 3px 3px rgba(60,40,20,.28)); transform: rotate(-3deg); }
+  .mail .flap { transform-origin: 42px 6px; transition: transform .36s cubic-bezier(.5,0,.3,1); }
+  .mail .seal { transition: opacity .15s; }
+  .mail.open .flap { transform: scaleY(-.8); }
+  .mail.open .seal { opacity: 0; }
+  .mail b { display: block; font: 600 .92rem/1.5 "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif; letter-spacing: .06em; }
+  .mail small { color: var(--text2); font-size: .74rem; }
+  .sheet.letter { background: #fbf6ea; color: #46372a; font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif; }
+  .letter .lt-hd { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid #d9c8a8; }
+  .letter h3 { font-size: 1.25rem; line-height: 1.5; letter-spacing: .1em; margin: 0; }
+  .letter h3 small { font-size: .72rem; letter-spacing: .05em; color: #8a7358; font-weight: 400; }
+  .letter .pm { flex: none; width: 58px; height: 58px; border: 1.5px solid #a5463a; border-radius: 50%; color: #a5463a; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                font-size: .62rem; line-height: 1.35; transform: rotate(-12deg); opacity: .75; }
+  .letter p { margin: 14px 0; line-height: 1.9; font-size: .95rem; }
+  .letter h4 { margin: 18px 0 6px; font-size: .8rem; letter-spacing: .12em; color: #8a7358; font-weight: 600; }
+  .letter .lt-bk { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dotted #d9c8a8; font-size: .92rem; }
+  .letter .lt-bk > :first-child { flex: none; width: 32px; height: 32px; border-radius: 5px; object-fit: cover; background: #efe6d2; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .letter .lt-bk span { flex: 1; min-width: 0; }
+  .letter .lt-bk small { flex: none; color: #8a7358; font-size: .78rem; }
+  .letter .lt-cat { display: flex; align-items: flex-end; gap: 10px; margin: 20px 0 6px; }
+  .letter .lt-cat svg { flex: none; width: 84px; height: 70px; }
+  .letter .lt-cat div { flex: 1; padding: 10px 12px; border-radius: 10px 10px 10px 2px; background: #fffdf6; border: 1px solid #e2d3b4; font-size: .88rem; line-height: 1.7; }
+  .letter .lt-cat small { display: block; text-align: right; color: #8a7358; font-size: .72rem; }
+  .letter .lt-note { color: #8a7358; font-size: .72rem; margin: 10px 0 14px; }
+  .sheet.letter .acts { background: #fbf6ea; }
+
   /* ===== 棚の季節の飾り ===== */
   .deco { position: absolute; width: 50px; overflow: hidden; pointer-events: none; }
   .deco svg { position: absolute; left: 0; bottom: 0; width: 50px; height: 58.3px; overflow: visible; }
@@ -525,6 +564,7 @@
   <div class="status bknote" id="bkNote" onclick="openFullBackup()"></div>
 </div>
 
+<div id="mail"></div>
 <div id="list"></div>
 
 <div class="footer">ver <span id="app-ver"></span></div>
@@ -541,6 +581,7 @@
       <button id="catBtn" onclick="toggleCat()"></button>
       <button id="denBtn" onclick="closeSheet('menuBg'); openDen()"></button>
       <button id="decoBtn" onclick="toggleDeco()"></button>
+      <button onclick="closeSheet('menuBg'); openLetter()">✉️ 月の読書だより</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
@@ -567,6 +608,11 @@
 <!-- ねこの棚 -->
 <div class="sheet-bg" id="denBg" onclick="if(event.target===this)closeSheet('denBg')">
   <div class="sheet" id="denBody"></div>
+</div>
+
+<!-- 月の読書だより -->
+<div class="sheet-bg" id="letterBg" onclick="if(event.target===this)closeSheet('letterBg')">
+  <div class="sheet letter" id="letterBody"></div>
 </div>
 
 <div class="sheet-bg" id="editBg" onclick="if(event.target===this)closeSheet('editBg')">
@@ -881,6 +927,7 @@ function setTab(k) { state.tab = k; openFolderId = null; saveState(); render(); 
 
 function render() {
   document.body.classList.toggle('shelfview', state.view !== 'grid');
+  placeMail();
   placeDen();
   if (state.view !== 'grid') return renderShelf();
   normalizeOrder();
@@ -1087,6 +1134,7 @@ let fxAnims = [], fxDiag = null, fxSkipped = false;
 function recordOpen(id) {
   let arr = state.opens[id];
   if (!arr) { const r = state.recent.find(x => x.id === id); arr = r ? [r.t] : []; }   // 以前の「最近」から1件引き継ぐ
+  if (!isSecret(id)) logOpen(id, Date.now(), arr.length ? (Date.now() - arr[arr.length - 1]) / 864e5 : 0);
   const today = new Date().toDateString();
   state.opens[id] = arr.filter(t => new Date(t).toDateString() !== today).concat(Date.now()).slice(-12);
 }
@@ -1359,6 +1407,7 @@ async function bookClose(a, mode, dust, prefer) {
   const front = visible && el.classList.contains('cover');
   const rr = visible ? r : { right: innerWidth / 2 + 18, top: innerHeight * 0.4, width: 36, height: 140 };
   const { g, bk, lid, desk } = fxStart(a, rr, mode || 'close', dust, front);
+  document.querySelectorAll('#list .lent').forEach(e => e.classList.remove('lent'));   // 猫が持ってきた本も、元の棚へ戻る
   if (el) el.style.visibility = 'hidden';
   const opt = (d, e) => ({ duration: d, easing: e || 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   bk.style.transform = g.opened; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
@@ -1805,7 +1854,7 @@ function openApp(id, fromEl) {
     a.revised = 0; saveCache();
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
-  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) return openBook(a, fromEl);
+  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl); giftTaken(id); return r; }
   launchApp(a, false);
 }
 // アプリを起動する。viaBook のときは透明のまま読み込み、読み込み完了で解決する Promise を返す
@@ -2048,6 +2097,8 @@ CAT_POSE.wake = { ...CAT_POSE.sleep, h: [32,76,-2,1,-4,1], m: [-2,3.5,.8] };
 CAT_POSE.doze = { ...CAT_POSE.sleep, h: [31.5,78.6,-7,1,-3,0], m: [-3,6,2.6] };   // 寝たままなでられた時
 CAT_POSE.purr = { ...CAT_POSE.front, h: [60,37.6,-7,1,0,0], m: [-4,7,1.2] };
 CAT_POSE.nose = { ...CAT_POSE.side, b: [46,46, 40.5,58, 40,75, 43,92.5, 54,94, 70,94, 84,92, 87,77, 77,58, 63,44.5], h: [49.5,38.5,-7,1,-28,.75] };   // 相手へ鼻を寄せる
+CAT_POSE.carry = { ...CAT_POSE.stand, h: [31,48,-5,.95,-18,1] };   // 本をくわえて歩く（頭を少し上げる）
+CAT_POSE.put = { ...CAT_POSE.crouch, h: [38,54,4,.97,-18,.8] };   // 頭を下げて置く・拾う
 CAT_POSE.pivot = { ...CAT_POSE.front, h: [60,37,0,1,0,1], m: [0,0,.4], t: CAT_TAIL.map((v, i) => i % 2 ? 84 : 60) };   // 向き直る途中。しっぽは体に隠れる
 function catVec(name, flip) {   // 姿を1列の数値にする（右向きは左右を入れ替える）
   const p = CAT_POSE[name], X = 120;
@@ -2162,6 +2213,9 @@ MOCHI_POSE.hopL = { ...MOCHI_POSE.sit, f: [60,54,-2,1,-36,1,1], m: [-6,7,.2] };
 MOCHI_POSE.hopR = { ...MOCHI_POSE.sit, f: [60,54,2,1,36,1,1], t: MOCHI_TAIL.map((v, i) => i % 2 ? v : 120 - v), m: [6,7,.2] };
 MOCHI_POSE.noseL = { ...MOCHI_POSE.sit, b: [41,34, 29.5,45, 28,65, 32,86, 44,94, 76,94, 88,86, 90,64, 83,43, 69,32], e: [41,38,-4, 69,36,-4], f: [54,57,-7,1,-36,.8,1] };   // 相手へ鼻を寄せる
 MOCHI_POSE.noseR = { ...MOCHI_POSE.sit, b: [51,32, 37,43, 30,64, 32,86, 44,94, 76,94, 88,86, 92,65, 90.5,45, 79,34], e: [51,36,4, 79,38,4], f: [66,57,7,1,36,.8,1] };
+MOCHI_POSE.carryL = { ...MOCHI_POSE.hopL, f: [60,47,-4,1,-38,1,1] };   // 本をくわえて跳ねる
+MOCHI_POSE.carryR = { ...MOCHI_POSE.hopR, f: [60,47,4,1,38,1,1] };
+MOCHI_POSE.put = { ...MOCHI_POSE.noseL, f: [54,55,-7,1,-38,.8,1] };
 const MV = { t: 20, e: 28, p: 34, k: 38, f: 39, m: 46, n: 49 };
 function mochiVec(name) { const p = MOCHI_POSE[name]; return [...p.b, ...p.t, ...p.e, ...p.p, p.k, ...p.f, ...p.m]; }
 function mochiSvg() {
@@ -2217,6 +2271,9 @@ const HACHI = {
   duo: { face: r => [['side', 1, r]], nose: r => [['nose', 1, r]], purr: () => [['purr', 1]], front: () => [['front', 1]], left: () => [['side', 1]], right: () => [['side', 1, true]],   // 2匹でいる時の姿（r: 相手が右にいる）
     rest: () => [['side', 190], ['back', 1]], down: () => [['stand', 260], ['crouch', 190], ['side', 1]], sleep: up => [...(up ? [['stand', 200]] : [['side', 220]]), ['crouch', 230], ['wake', 700], ['sleep', 1]] },
   enter: 'stand',
+  // 本を運ぶ時: くわえる姿 / 口の位置（絵の座標）と、顔の向き / 左へ向き直る / 置いた後、座ってこちらを見る
+  carry: r => ['carry', 180, r], mouth: v => [v[CV.h] + 17 * Math.sin(v[CV.h + 4] * Math.PI / 180), v[CV.h + 1] + 8, Math.sin(v[CV.h + 4] * Math.PI / 180) * 3], turn: [['side', 160, true], ['pivot', 170], ['side', 160]],
+  give: look => [['stand', 200], ['crouch', 190], ['side', 300], ['front', 3400, false, look], ['side', 190]],
   move(c, dt) {   // ゆっくり歩き出し、手前で緩める
     const d = c.goal - c.x, want = Math.sign(d) * Math.min(CAT_SPEED * (c.called ? 1.8 : 1), Math.sqrt(2 * 70 * Math.abs(d)) + 2);
     c.v += Math.max(-150 * dt, Math.min(150 * dt, want - c.v));
@@ -2248,6 +2305,8 @@ const MOCHI = {
   duo: { face: r => [[r ? 'lookR' : 'lookL', 1]], nose: r => [[r ? 'noseR' : 'noseL', 1]], purr: () => [['purr', 1]], front: () => [['sit', 1]], left: () => [['lookL', 1]], right: () => [['lookR', 1]],
     rest: () => [['sit', 1]], down: () => [['sit', 450], ['lookL', 1]], sleep: () => [['sit', 260], ['wake', 700], ['sleep', 1]] },
   enter: 'hopL',
+  carry: r => [r ? 'carryR' : 'carryL', 180], mouth: v => [v[MV.f] + 27 * Math.sin(v[MV.f + 4] * Math.PI / 180), v[MV.f + 1] + 7, Math.sin(v[MV.f + 4] * Math.PI / 180) * 1.6], turn: [],
+  give: look => [['sit', 500], ['sit', 3400, false, look]],
   move(c, dt) {   // 跳ねる: 着いている間は進まず、空中にいる間だけ進む
     if (!c.hop) { const d = c.goal - c.x, n = Math.max(1, Math.round(Math.abs(d) / HOP_LEN)); c.hop = { from: c.x, len: d / n, n, t: 0 }; }
     const h = c.hop; h.t += dt / HOP_SEC * (c.called ? 1.6 : 1);
@@ -2269,7 +2328,7 @@ function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚�
   if (meet && (key !== catKey || ![meet.b.spot, meet.home].every(i => spots.some(s => s.i === i)))) {   // 居場所が変わったら、会うのはおしまい
     meet = null; cats.forEach(c => { if (!c.walking) catRest(c, c.rest); });
   }
-  if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); return; }
+  if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); placeGift(); return; }
   const first = !cats.length;
   if (key !== catKey) { cats.forEach(c => c.lane.remove()); cats = []; catKey = key; }   // 別の画面へ移ったら、居場所から決め直す
   const used = new Set();
@@ -2291,6 +2350,7 @@ function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚�
     if (c.stopped) { c.x = Math.max(0, Math.min(c.x, s.width - CAT_W)); catRest(c, c.rest === 'sleep' ? 'sleep' : 'back', true); c.stopped = false; }
     mountCat(c, s); paintCat(c);
   }
+  placeGift();
   if (!catLoopOn) { catLoopOn = true; catLast = 0; requestAnimationFrame(catLoop); }
 }
 function mountCat(c, s) {
@@ -2335,26 +2395,30 @@ function walkCat(c, to, at, then) {   // 右の端へ歩いて出て、次の空
   }
   c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
   if (den) cats.forEach(k => { k.front = k === c; k.lane.style.zIndex = k === c ? 1 : ''; });
+  const job = errand && errand.c === c ? errand : null;   // 本を取りに行く・返しに行くところか
   const enter = () => {
     const list = catSpots().filter(s => s.den || s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない（ねこの棚は別）
     if (c.called && list[0] && list[0].den) to = 'den';   // 途中で呼ばれたら、まっすぐ帰る
     const next = (to != null && list.find(s => s.i === to)) || list[(list.findIndex(s => s.i === c.spot) + 1) % list.length]; if (!next) return catRest(c, 'back');
-    c.spot = next.i; c.x = (next.exit || next.width) + 14; c.v = -CAT_SPEED; c.name = c.kind.enter;
+    if (job) giftEnter(job);
+    c.spot = next.i; c.x = (next.exit || next.width) + 14; c.v = -CAT_SPEED; c.name = job && job.phase === 'carry' ? c.kind.carry()[0] : c.kind.enter;
     c.out = den && !next.den ? 40 + Math.random() * 50 : 0; c.page = currentTab() + '|' + (openFolderId || '');
     c.tgt = c.kind.vec(c.name); c.vec = c.tgt.slice(); c.vel = c.vec.map(() => 0);
     catGo(c, at && next.i === to ? at : next.den ? denX(c, next, 0) : Math.random() * (next.width - CAT_W), then || (() => sitCat(c))); mountCat(c, next);
+    if (job) placeGift();
   };
   if (den && !catSeen(c.lane)) return enter();   // 画面の外にいる時は、歩いて出る所を省く
-  catDo(c, c.kind.rise(c), () => {
+  catDo(c, job && job.phase === 'back' ? [...c.kind.rise(c), c.kind.carry(true)] : c.kind.rise(c), () => {
     const here = catSpots().find(s => s.i === c.spot); if (!here) return catRest(c, 'back');
-    catGo(c, (here.exit || here.width) + 14, enter);
+    catGo(c, (here.exit || here.width) + 14, job ? () => catDo(c, [[c.name, 1500, true]], enter) : enter);   // 本棚まで行ってくる間、少し姿を消す
   });
 }
 const catSeen = el => { const r = el.getBoundingClientRect(); return r.bottom > 100 && r.top < innerHeight; };
 // ねこの棚の中の動き
 function denX(c, s, far) {   // もう1匹とくっつかず、いまの所から far 以上離れた場所を選ぶ
   const o = cats.find(k => k !== c), ox = o ? (o.goal != null ? o.goal : o.x) : -999, all = Array.from({ length: 40 }, () => Math.random() * (s.width - CAT_W));
-  return all.find(x => Math.abs(x - ox) >= 60 && Math.abs(x - c.x) >= far) || all.sort((a, b) => Math.abs(b - ox) - Math.abs(a - ox))[0];
+  const min = state.gift || errand ? GIFT_ROOM : 0;   // 持ってきた本の前はなるべく空ける
+  return all.find(x => x >= min && Math.abs(x - ox) >= 60 && Math.abs(x - c.x) >= far) || all.find(x => Math.abs(x - ox) >= 60 && Math.abs(x - c.x) >= far) || all.sort((a, b) => Math.abs(b - ox) - Math.abs(a - ox))[0];
 }
 function denWalk(c, goal, then) {
   const right = goal > c.x;
@@ -2430,11 +2494,12 @@ function catLoop(now) {
   const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
   // アプリを使っている間と、本が動いている間は止める
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
-  meetTick(dt); strollTick(dt);
+  meetTick(dt); strollTick(dt); giftTick(dt);
   for (const c of live) {
     stepCat(c, dt);
     const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
   }
+  paintGift(dt);
 }
 function stepCat(c, dt) {
   c.wait -= dt * 1000; if (c.wait <= 0) catNext(c);
@@ -2514,6 +2579,183 @@ function meetTick(dt) {
   m.wait -= dt; if (m.wait > 0) return;
   const next = m.beats.shift(); if (!next) return partCats();
   m.wait = next[0]; next[1]();
+}
+
+// ===== 猫が本を持ってくる =====  1日1冊、しばらく開いていない本をくわえてきて置く。押すと開き、放っておくと棚へ返しに行く。?gift=1 で何度でもすぐ確かめられる
+// state.gift = { id, at: 置いた時刻 } / state.giftDay: 持ってきた日 / state.gifts: 最近持ってきた本（同じ本を続けない）
+// errand = { c: 運ぶ猫, id, phase: go（取りに行く）→ carry（くわえてくる）→ drop（置く） / fetch（拾いに行く）→ back（返しに行く）, k: 置く動きの進み具合 }
+const GIFT_S = .38, GIFT_HOLD = .28, GIFT_X = 17, GIFT_ROOM = 20, GIFT_W = CAT_W + 30, GIFT_STAY = 240, GIFT_NOW = new URLSearchParams(location.search).has('gift');
+let errand = null, giftLane = null, giftAt = null, giftSeen = 0, giftCheck = 0, giftWait = GIFT_NOW ? 2 : 5 + Math.random() * 4;
+const lastOpen = id => Math.max(0, ...(state.opens[id] || []), ...state.recent.filter(r => r.id === id).map(r => r.t));
+function pickGift() {   // 埃の積もった本から1冊。なければ、2日以上開いていない本のうち古い方から
+  const l = visibleApps().filter(a => Date.now() - lastOpen(a.id) > 2 * 864e5), fresh = l.filter(a => !(state.gifts || []).includes(a.id)), all = fresh.length ? fresh : l;
+  const dusty = all.filter(a => dustLevel(a.id)), old = all.sort((a, b) => lastOpen(a.id) - lastOpen(b.id)).slice(0, Math.ceil(all.length / 3)), pool = dusty.length ? dusty : old;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+function giftNote(id) {   // 本に添える小さな札
+  const t = lastOpen(id), a = cache.apps[id];
+  return t ? `${Math.floor((Date.now() - t) / 864e5)}日ぶり` : a.firstSeen && Date.now() - a.firstSeen < NEW_MS ? 'あたらしい本' : 'ひさしぶり';
+}
+function giftOk() {   // 日が変わった・別の所から開いた・隠した本は、もう置いておかない
+  const g = state.gift, a = cache.apps[g.id];
+  return a && !state.hidden[g.id] && !isSecret(g.id) && lastOpen(g.id) < g.at && new Date(g.at).toDateString() === new Date().toDateString();
+}
+function placeGift() {   // 棚を描き直すたびに呼ばれる
+  if (errand && (!cats.includes(errand.c) || errand.c.stopped)) { errand = null; giftWait = 4; }
+  if (state.gift && Object.keys(cache.apps).length && !giftOk()) { state.gift = null; saveState(); }
+  document.querySelectorAll('#list .lent').forEach(e => e.classList.remove('lent'));
+  const id = errand ? (errand.phase === 'go' ? null : errand.id) : state.gift && state.gift.id;
+  const spots = !id || editing || !cats.length || cats.every(c => c.stopped) ? [] : catSpots(), page = currentTab() + '|' + (openFolderId || '');
+  const s = errand ? spots.find(x => x.i === errand.c.spot) : spots.find(x => x.den) || spots.find(x => giftAt && giftAt.page === page && giftAt.i === x.i) || spots.find(x => x.width >= GIFT_W);
+  if (!s || !cache.apps[id]) { if (giftLane) giftLane.remove(); giftLane = null; return; }
+  document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"]`).forEach(e => { if (!e.closest('.gift-lane')) e.classList.add('lent'); });
+  if (!giftLane || giftLane.dataset.id !== id) {
+    if (giftLane) giftLane.remove();
+    giftLane = document.createElement('div'); giftLane.className = 'gift-lane'; giftLane.dataset.id = id; giftLane.innerHTML = `<div class="gift">${cover(cache.apps[id])}</div>`;
+    giftLane.firstChild.addEventListener('click', () => { if (state.gift && !errand) openApp(id, giftLane.querySelector('.cover')); });
+  }
+  giftLane.style.cssText = `left:${s.left}px;width:${s.exit || s.width}px;top:${s.bottom - 60}px`;
+  if (giftLane.parentNode !== s.el) s.el.appendChild(giftLane);
+  if (!errand) { giftAt = { page, i: s.i }; setGift(GIFT_X, 60 - 49 * GIFT_S, 0, GIFT_S); giftReady(); }
+}
+function setGift(x, y, r, s) { giftLane.firstChild.style.transform = `translate3d(${(x - 37).toFixed(2)}px,${(y - 49).toFixed(2)}px,0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`; }   // x, y: 本の中心 / s: 大きさ（くわえている間は小さく、置くと手前に出てくる）
+function giftReady() {   // 置き終えて、押せるようになった
+  giftLane.firstChild.classList.add('on');
+  if (!giftLane.querySelector('.gift-tag')) giftLane.insertAdjacentHTML('beforeend', `<span class="gift-tag" style="left:${Math.max(GIFT_X, 29)}px">${giftNote(giftLane.dataset.id)}</span>`);
+}
+function giftTaken(id) {   // 開いた本が、猫の持ってきた本だった
+  if (!(state.gift && state.gift.id === id) && !(errand && errand.id === id && errand.phase !== 'go')) return;
+  state.gift = null; saveState(); if (errand) errand.phase = 'none';
+  if (giftLane) giftLane.remove(); giftLane = null;
+}
+function startGift() {
+  if (meet || editing || cats.some(c => c.walking || c.goal != null)) return;
+  const spots = catSpots(), able = cats.filter(c => { const s = spots.find(x => x.i === c.spot); return s && (s.den || !spots[0].den) && s.width >= GIFT_W && c.rest !== 'stretch' && !(c.petUntil > c.t) && catSeen(c.lane); });
+  const up = able.filter(c => c.rest !== 'sleep'), l = up.length ? up : able, c = l[Math.floor(Math.random() * l.length)]; if (!c) return;
+  const a = pickGift(); if (!a) { giftWait = 600; return; }
+  const job = errand = { c, id: a.id, phase: 'go', k: 0 }; strollWait = Math.max(strollWait, 40);
+  walkCat(c, c.spot, GIFT_X - 4, () => {
+    if (errand !== job || job.phase !== 'carry') return sitCat(c);
+    const look = () => { c.walking = false; c.el.insertAdjacentHTML('beforeend', '<span class="goro">どうぞ</span>'); };
+    catDo(c, [['put', 420], ['put', 160, false, () => { if (job.phase === 'carry') { job.phase = 'drop'; job.from = job.pos; } }], ...c.kind.give(look)], () => { c.called = false; catRest(c, 'back'); });
+  });
+}
+function giftEnter(job) {   // 棚の外で本をくわえた・返し終えた
+  if (job.phase === 'go') { job.phase = 'carry'; return; }
+  errand = null; if (giftLane) giftLane.remove(); giftLane = null;
+}
+function returnGift() {   // 放っておかれた本を、くわえて返しに行く
+  if (meet || editing || cats.some(c => c.walking || c.goal != null)) return;
+  const spots = catSpots(), l = cats.filter(c => (spots[0] && spots[0].den ? c.spot === 'den' : giftAt && c.spot === giftAt.i) && c.rest !== 'stretch' && !(c.petUntil > c.t)), up = l.filter(c => c.rest !== 'sleep'), c = up[0] || l[0];
+  if (!c) return;
+  const job = errand = { c, id: state.gift.id, phase: 'fetch', k: 0 }, right = c.x < GIFT_X - 4;
+  denWalk(c, GIFT_X - 4, () => {
+    if (errand !== job || job.phase !== 'fetch') return sitCat(c, right);
+    catDo(c, [...(right ? c.kind.turn : []), ['put', 520], [...c.kind.carry().slice(0, 1), 320, false, () => {
+      if (job.phase !== 'fetch') return;
+      job.phase = 'back'; job.k = 0; job.from = job.pos; state.gift = null; saveState();
+      const g = giftLane; if (g) { g.firstChild.classList.remove('on'); const t = g.querySelector('.gift-tag'); if (t) t.remove(); }
+    }]], () => { c.walking = false; c.rest = 'stretch'; walkCat(c, c.spot); });
+  });
+}
+function giftTick(dt) {
+  if (errand) { if (errand.phase === 'none' || (!errand.c.walking && errand.phase !== 'drop')) { errand = null; placeGift(); } return; }
+  if (state.gift) {
+    if (!giftLane) return;
+    giftSeen += dt; giftCheck += dt;
+    if (giftCheck > 2) { giftCheck = 0; if (!giftOk()) return placeGift(); }
+    if (giftSeen > GIFT_STAY) { giftSeen = GIFT_STAY - 5; returnGift(); }
+    return;
+  }
+  if (!GIFT_NOW && state.giftDay === new Date().toDateString()) return;
+  giftWait -= dt; if (giftWait <= 0) { giftWait = 5; startGift(); }
+}
+function paintGift(dt) {
+  const j = errand; if (!j || !giftLane || j.phase === 'go' || j.phase === 'none') return;
+  const rest = [GIFT_X, 60 - 49 * GIFT_S, 0, GIFT_S], ease = q => q * q * (3 - 2 * q), mix = (a, b, q) => a.map((v, i) => v + (b[i] - v) * q);
+  const m = j.c.kind.mouth(j.c.vec), up = (j.c.up || 0) * .55, hold = [j.c.x + m[0] * .55 + m[2] * 5, Math.min(9 + m[1] * .55 + 37 * GIFT_HOLD, 60.5 - 37 * GIFT_HOLD) - up, -84 + 4 * Math.sin(j.c.gait * 4 * Math.PI), GIFT_HOLD];   // 上の端を口にくわえ、横向きにぶら下げる
+  if (j.phase === 'carry') j.pos = hold;
+  else if (j.phase === 'fetch') j.pos = rest;
+  else {
+    j.k = Math.min(1, j.k + dt / (j.phase === 'drop' ? .5 : .3)); const q = ease(j.k);
+    j.pos = mix(j.from, j.phase === 'drop' ? rest : hold, q); if (j.phase === 'drop') j.pos[1] -= 5 * Math.sin(Math.PI * q);
+  }
+  setGift(...j.pos);
+  if (j.phase === 'drop' && j.k >= 1) {
+    const now = Date.now(); errand = null; giftSeen = 0;
+    state.gift = { id: j.id, at: now }; state.giftDay = new Date().toDateString(); state.gifts = [j.id, ...(state.gifts || []).filter(x => x !== j.id)].slice(0, 12); saveState();
+    placeGift();
+  }
+}
+
+// ===== 月の読書だより =====  月が替わると、先月の様子を書いた手紙が届く。?letter=1 で今月の途中の分をすぐ確かめられる
+// state.log['2026-12'] = { n: 本ごとの回数, d: 本ごとの開いた日, w: 曜日ごとの回数, b: 久しぶり（14日以上あけて）開いた本と、あいた日数 } / state.letterRead: 最後に読んだ月
+const LOG_KEEP = 13, BACK_DAYS = 14, ymOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+let letterNow = new URLSearchParams(location.search).has('letter');
+function logOpen(id, t, gap) {
+  const d = new Date(t), k = ymOf(d), m = state.log[k] = state.log[k] || { n: {}, d: {}, w: [0, 0, 0, 0, 0, 0, 0], b: {} };
+  m.n[id] = (m.n[id] || 0) + 1; m.w[d.getDay()]++;
+  const days = m.d[id] = m.d[id] || []; if (!days.includes(d.getDate())) days.push(d.getDate());
+  if (gap >= BACK_DAYS) m.b[id] = Math.max(m.b[id] || 0, Math.floor(gap));
+  Object.keys(state.log).sort().slice(0, -LOG_KEEP).forEach(x => delete state.log[x]);
+}
+if (!state.log) {   // 始めた時は、貸出カードの日付（1冊につき12日分）から組み立てる
+  state.log = {};
+  Object.entries(state.opens).forEach(([id, l]) => { if (!isSecret(id)) l.forEach((t, i) => logOpen(id, t, i ? (t - l[i - 1]) / 864e5 : 0)); });
+  saveState();
+}
+const logBooks = k => Object.keys((state.log[k] || { n: {} }).n).filter(id => cache.apps[id] && !state.hidden[id] && !isSecret(id));   // 隠した本とシークレットの本は書かない
+function mailKey() {   // 届いている手紙の月
+  const d = new Date(), now = ymOf(d); if (letterNow) return now;
+  const prev = ymOf(new Date(d.getFullYear(), d.getMonth() - 1, 1));
+  return logBooks(prev).length && (state.letterRead || '') < prev ? prev : null;
+}
+const KMON = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'], monthName = k => KMON[Number(k.slice(5)) - 1] + '月';
+function placeMail() {
+  const el = document.getElementById('mail'), k = editing || document.getElementById('q').value.trim() ? null : mailKey();
+  el.innerHTML = !k ? '' : `<div class="mail" role="button" onclick="openMail(this,'${k}')"><svg viewBox="0 0 84 60" aria-hidden="true" stroke-linejoin="round"><path d="M2 6 H82 V58 H2 Z" fill="#f3e8d0" stroke="#cdb98f"/><path d="M2 58 L34 32 M82 58 L50 32" stroke="#d9c8a4" fill="none"/><path class="flap" d="M2 6 H82 L42 38 Z" fill="#faf2df" stroke="#cdb98f"/>
+    <g class="seal"><circle cx="42" cy="36" r="8.5" fill="#a5362a"/><circle cx="42" cy="36" r="6.4" fill="none" stroke="#c9695c" stroke-width=".8"/><g fill="#e9b3a8"><ellipse cx="42" cy="38" rx="2.6" ry="2.1"/><circle cx="38.6" cy="35.4" r="1.1"/><circle cx="40.8" cy="33.4" r="1.1"/><circle cx="43.2" cy="33.4" r="1.1"/><circle cx="45.4" cy="35.4" r="1.1"/></g></g></svg>
+    <div><b>${monthName(k)}の読書だより</b><small>手紙が届いています。押すと開きます</small></div></div>`;
+}
+function openMail(el, k) {   // 封を開けてから、便箋を出す
+  if (el.classList.contains('open')) return;
+  el.classList.add('open');
+  setTimeout(() => { if (!letterNow) state.letterRead = k; letterNow = false; saveState(); openLetter(k); placeMail(); }, 400);
+}
+function letterCat(k, top, back, total, share, wd) {   // 猫からのひとこと。その月の様子に合うものから選ぶ
+  const h = hashOf(k), q = s => `「${esc(nameOf(cache.apps[s]))}」`;
+  const say = [
+    ...(back.length ? [`${q(back[0])}、ひさしぶりにひらいてもらえて、うれしそうでした。`] : []),
+    ...(share > .4 ? [`${q(top[0])}ばかりひらいていましたね。たまには、わたしもなでてください。`] : []),
+    ...(wd === 0 || wd === 6 ? ['お休みの日に棚がにぎやかで、昼寝のひまがありませんでした。'] : ['お仕事の日に、よく棚をひらいていましたね。おつかれさまです。']),
+    ...(total < 10 ? ['しずかな月でした。日なたの棚は、よく眠れます。'] : []),
+  ];
+  const kind = h % 2 ? HACHI : MOCHI, svg = kind.svg().replace(/\b(ct|om)([BWCHF])\b/g, 'lt$1$2');   // 棚の猫と、絵の部品の名前が重ならないようにする
+  return state.cat === false ? '' : `<div class="lt-cat" data-kind="${h % 2 ? 'h' : 'm'}">${svg}<div>${say[(h >>> 3) % say.length]}<small>― ${h % 2 ? 'ハチワレ' : 'おもち'}より</small></div></div>`;
+}
+function openLetter(k) {
+  const now = ymOf(new Date()), keys = Object.keys(state.log).filter(x => logBooks(x).length).sort();
+  if (!keys.includes(k)) k = keys.filter(x => x < now).pop() || keys[keys.length - 1];   // 指定がなければ、いちばん新しい締めた月
+  const body = document.getElementById('letterBody'), close = `<button onclick="closeSheet('letterBg')">閉じる</button>`;
+  document.getElementById('letterBg').classList.add('show'); body.scrollTop = 0;
+  if (!k) { body.innerHTML = `<h3>月の読書だより</h3><p>まだ記録がありません。アプリを使うと、ここに書きためていきます。</p><div class="acts">${close}</div>`; return; }
+  const m = state.log[k], ids = logBooks(k), i = keys.indexOf(k), [y, mo] = k.split('-').map(Number), since = new Date(state.opensSince);
+  const total = ids.reduce((t, id) => t + m.n[id], 0), top = ids.slice().sort((a, b) => m.n[b] - m.n[a] || m.d[b].length - m.d[a].length).slice(0, 3), back = ids.filter(id => m.b[id]).sort((a, b) => m.b[b] - m.b[a]).slice(0, 3);
+  const most = Math.max(...m.w), wds = m.w.map((v, d) => v === most ? d : -1).filter(d => d >= 0), cur = k === now;
+  const book = (id, note) => { const a = cache.apps[id], l = esc([...nameOf(a)][0] || '?'); return `<div class="lt-bk">${a.icon ? `<img src="${esc(a.icon)}" alt="">` : `<div>${l}</div>`}<span>${esc(nameOf(a))}</span><small>${note}</small></div>`; };
+  body.innerHTML = `<div class="lt-hd"><h3>${monthName(k)}の読書だより${cur ? '<br><small>今月の途中までの分です</small>' : ''}</h3><div class="pm"><span>${y}</span><b>${mo}月</b><span>書斎</span></div></div>
+    <p>${cur ? '今月は、これまでに' : 'この月は、'}${ids.length}冊の本を、のべ${total}回ひらきました。</p>
+    <h4>よくひらいた本</h4>${top.map(id => book(id, `${m.n[id]}回・${m.d[id].length}日`)).join('')}
+    <h4>ひさしぶりにひらいた本</h4>${back.length ? back.map(id => book(id, `${m.b[id]}日ぶり`)).join('') : '<p style="margin:4px 0">この月はありませんでした。</p>'}
+    <h4>いちばん棚をひらいた曜日</h4><p style="margin:4px 0">${wds.length > 3 ? 'どの曜日も、同じくらいでした。' : wds.map(d => '日月火水木金土'[d] + '曜日').join('と') + `（${wds.length > 1 ? 'それぞれ' : ''}${most}回）`}</p>
+    ${letterCat(k, top, back, total, m.n[top[0]] / total, wds[0])}
+    ${since.getDate() > 1 && ymOf(since) === k ? `<div class="lt-note">記録は${mo}月${since.getDate()}日から始めました。</div>` : ''}
+    <div class="acts"><button ${i > 0 ? '' : 'disabled'} onclick="openLetter('${keys[i - 1]}')">‹ 前の月</button><button ${i < keys.length - 1 ? '' : 'disabled'} onclick="openLetter('${keys[i + 1]}')">次の月 ›</button>${close}</div>`;
+  const cat = body.querySelector('.lt-cat');
+  if (cat) {   // 動かさず、1つの姿で描く
+    const K = {}, h = cat.dataset.kind === 'h', still = { breath: 0, sway: 0, blink: 1 }; cat.querySelectorAll('[data-k]').forEach(e => { K[e.dataset.k] = e; });
+    if (h) catDraw(K, catVec('front'), { ...still, bob: 0, step: [[0, 0], [0, 0], [0, 0], [0, 0]] }); else mochiDraw(K, mochiVec('sit'), { ...still, up: 0, squash: 0 });
+  }
 }
 
 // ===== 棚の季節の飾り =====  1年を11に分け、その時期の飾りを1つだけ棚の空いた所に置く。絵は 60×70、置く物は足元が y=66、風鈴だけは上から下げる
