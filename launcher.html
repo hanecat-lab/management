@@ -2330,10 +2330,10 @@ function bellSound(ctx) {
   room.buffer = ctx.bellRoom; out.gain.value = .17; wet.gain.value = .55;
   out.connect(ctx.destination); out.connect(room); room.connect(wet); wet.connect(ctx.destination);
   const t0 = ctx.currentTime + .02;
-  for (const [at, vol, tune] of [[0, 1, 1], [.13, .5, 1.01], [.31, .7, .996], [.52, .3, 1.006]]) {
-    for (const [hz, amp, len] of [[3300, .3, 2.6], [3304, .24, 2.6], [5080, .3, 1.9], [7420, .16, 1.1], [9900, .07, .5]]) {   // 近い高さの2音を重ね、余韻をゆらめかせる
+  for (const [at, vol, tune] of [[0, 1, 1], [.14, .4, 1.01], [.33, .55, .996], [.55, .22, 1.006]]) {
+    for (const [hz, amp, len] of [[1650, .1, 1.6], [3300, .34, 2.6], [3303, .26, 2.6], [5080, .11, 1.5], [7420, .03, .6]]) {   // 近い高さの2音を重ね、余韻をゆらめかせる。低い音を少し足し、高い音は控えてやわらかくする
       const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at;
-      o.frequency.value = hz * tune; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * vol, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+      o.frequency.value = hz * tune; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len);
       o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .02);
     }
   }
