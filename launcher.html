@@ -341,14 +341,13 @@
   .deco .koi { animation: dcKoi 2.4s ease-in-out infinite alternate; }
   .deco .fall { animation: dcFall 9s ease-in infinite; }
   /* ねこの棚: 本を置かない、猫と飾りのための段 */
-  .shelf.den { --lh: 88px; margin: 10px -4px 12px; }
+  .shelf.den { --lh: 94px; margin: 10px -4px 12px; }
   .den-room { width: 100%; height: var(--lh); }
-  .den-call { position: absolute; left: 50%; top: 15px; transform: translateX(-50%); padding: 4px 14px; border-radius: 4px; border: 1px solid #c9b48c; background: #f3ead6; color: #6b5a48;
-              font: 11px "Hiragino Mincho ProN", "Yu Mincho", serif; letter-spacing: .12em; box-shadow: 0 1px 2px rgba(60,35,12,.25); }
-  .den-call::before { content: ''; position: absolute; left: 14px; right: 14px; top: -6px; height: 6px; border: solid #b39a63; border-width: 0 1px; }   /* 吊りひも */
-  .den-call::after { content: ''; position: absolute; inset: -9px -14px -10px; }   /* 押せる範囲を広げる */
-  .den-call:active { transform: translateX(-50%) translateY(1px); }
-  .den.away .den-call { background: #24503f; border-color: #24503f; color: #f6eeda; }   /* 散歩に出ている猫がいる */
+  /* 猫をよぶ鈴。棚の天井から下がる。散歩に出ている猫がいる間は小さく揺れ、押すと大きく振れる */
+  .den-call { position: absolute; left: 50%; top: 10px; width: 48px; height: 46px; margin-left: -24px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+  .den-call svg { display: block; width: 34px; height: 44px; margin: 0 auto; overflow: visible; transform-origin: 50% 0; }
+  .den.away .den-call svg { animation: dcBell 1.8s ease-in-out infinite alternate; }
+  @keyframes dcBell { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
   .den .deco { cursor: pointer; }
   .den .deco svg { pointer-events: auto; }
   .den-seg { display: flex; gap: 6px; margin-bottom: 14px; }
@@ -358,7 +357,7 @@
   .den-items button { padding: 6px 2px; font-size: .66rem; line-height: 1.25; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .den-items button:disabled { opacity: .4; }
   .den-items svg { width: 40px; height: 46.7px; padding: 2px; border-radius: 6px; background: #ebe3d5; box-sizing: border-box; overflow: hidden; }
-  body:has(#bookFx.show) .deco *, body:has(#fbtns.show) .deco * { animation-play-state: paused !important; }
+  body:has(#bookFx.show) :is(.deco *, .den-call svg), body:has(#fbtns.show) :is(.deco *, .den-call svg) { animation-play-state: paused !important; }
   @keyframes dcTw { 50% { opacity: .55; } }
   @keyframes dcSway { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
   @keyframes dcSway2 { from { transform: rotate(-1.6deg); } to { transform: rotate(1.8deg); } }
@@ -2322,6 +2321,8 @@ function strollTick(dt) {
   if (trip && l.length) walkCat(l[Math.floor(Math.random() * l.length)], trip.i);
 }
 function callCats() {   // 「よぶ」: 散歩に出ている猫は急いで帰る。棚にいる猫は、こちらを向く
+  const bell = document.querySelector('.den-call svg');
+  if (bell) bell.animate([0, 24, -20, 15, -11, 7, -4, 0].map(d => ({ transform: `rotate(${d}deg)` })), { duration: 1100, easing: 'ease-out' });
   if (meet) return;
   strollWait = Math.max(strollWait, 40);
   for (const c of cats) {
@@ -2476,13 +2477,18 @@ function placeDeco() {   // 棚を描き直すたびに置き直す
 // ===== ねこの棚 =====  本の棚とは別の、猫と飾りだけの段。state.den = { pos: 'top'|'bottom', items: 飾り（'auto' は季節におまかせ）} / なければ置いていない
 const DEN_MAX = 3;
 let denKey = '';
+const BELL = `<svg viewBox="0 0 34 44" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs><radialGradient id="blG" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fbe9a8"/><stop offset=".45" stop-color="#e3b94a"/><stop offset="1" stop-color="#a87722"/></radialGradient></defs>
+  <path d="M17 0 V13" stroke="#b8433a" stroke-width="2"/><path d="M17 14 C12 8 6 8 6 12 C6 16 12 17 17 14 C22 17 28 16 28 12 C28 8 22 8 17 14 Z" fill="#cf4f43"/><path d="M17 14 L12.4 20 M17 14 L21.6 20" stroke="#b8433a" stroke-width="2.4"/><circle cx="17" cy="13.4" r="2.3" fill="#a5362a"/>
+  <circle cx="17" cy="29" r="11.5" fill="url(#blG)" stroke="#8f6420" stroke-width=".8"/><path d="M5.8 27.6 C11 30.4 23 30.4 28.2 27.6" stroke="#8f6420" stroke-width="1.1"/><path d="M6 30 C11 32.8 23 32.8 28 30" stroke="#f7dd8e" stroke-width=".9" opacity=".8"/>
+  <circle cx="17" cy="34" r="1.9" fill="#4a3312"/><path d="M17 35 V39.6" stroke="#4a3312" stroke-width="1.7"/><path d="M10 24.4 C11 21.8 13 20.6 15 20.2" stroke="#fff6d2" stroke-width="1.8" opacity=".9"/></svg>`;
 function placeDen() {   // 中身が変わった時だけ作り直す（猫の動きを途切れさせない）
   let el = document.querySelector('.shelf.den'); const list = document.getElementById('list'), d = state.den;
   if (!d || state.view === 'grid' || document.getElementById('q').value.trim()) { if (el) el.remove(); denKey = ''; return; }
   const items = [...new Set(d.items.map(k => k === 'auto' ? seasonDeco() : k))].filter(k => DECO_ART[k]), key = [d.pos, innerWidth, state.cat, ...items].join();
   if (el && key === denKey) return;
   if (el) el.remove();
-  el = document.createElement('div'); el.className = 'shelf den'; el.innerHTML = '<div class="den-room"></div>' + (state.cat === false ? '' : '<button class="den-call" onclick="callCats()">よぶ</button>');
+  el = document.createElement('div'); el.className = 'shelf den'; el.innerHTML = '<div class="den-room"></div>' + (state.cat === false ? '' : `<button class="den-call" aria-label="猫をよぶ" onclick="callCats()">${BELL}</button>`);
   list.insertAdjacentElement(d.pos === 'bottom' ? 'afterend' : 'beforebegin', el);
   denKey = key; catKey = '';
   const room = el.firstChild, fit = Math.floor((room.offsetWidth - 140) / DECO_W);   // 猫2匹の居場所は残す。左端・右端・左の2番目の順に置く
