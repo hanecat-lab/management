@@ -365,6 +365,7 @@
     font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: .8rem; letter-spacing: .04em; }
   #bookBar button.main { border-color: rgba(90,65,35,.6); font-weight: 700; }
   #bookBar button.warn { background: #f3dcd4; color: #8a2f24; border-color: rgba(138,47,36,.5); }
+  body.bookopen .sheet { overscroll-behavior: contain; }
   body.bookopen .sheet-bg { z-index: 1700; }   /* 見開きの上に「アプリの情報」を出す */
   /* 蔵書票の★の封緘（よく使うの本） */
   .plate-ex .seal { position: absolute; right: -9px; top: -10px; width: 26px; height: 26px; border-radius: 50%; display: none;
@@ -1530,9 +1531,17 @@ function onFxClick(e) {
     else if (!inRect(document.querySelector('#bookFx .bk-page')) && !inRect(document.querySelector('#bookFx .bk-inside'))) shelveBook();   // 本の外（机）を押したら棚に戻す
   } else if (bookState.phase === 'loading' && bookState.go) bookState.go();   // 読み込みを待たずに出す
 }
+// 本が動いている間・開いている間は、指でなぞっても後ろの棚を動かさない（上に出した入力欄の中だけは動かせる）
+function holdPage(e) {
+  const bg = e.target.closest('.sheet-bg'), sh = e.target.closest('.sheet');
+  if (bg && !document.body.classList.contains('bookopen')) return;
+  if (e.target.closest('textarea') || (sh && sh.scrollHeight > sh.clientHeight)) return;
+  e.preventDefault();
+}
+document.querySelectorAll('#bookFx, #bookBar, .sheet-bg').forEach(el => ['touchmove', 'wheel'].forEach(t => el.addEventListener(t, holdPage, { passive: false })));
 async function openBook(a, el) {
   const dust = dustLevel(a.id);
-  const bs = bookState = { a, el, dust, phase: 'anim' };
+  const bs = bookState = { a, el, dust, phase: 'anim', y: scrollY };
   await bookOpen(a, el, dust);
   if (bookState !== bs) return;
   bs.phase = 'spread'; fxSkipped = false;
@@ -1611,6 +1620,7 @@ async function shelveBook() {
   bookState = null;
   showBookBar(false);
   if (bs.dirty) render();   // よく使う・名前などを変えたら、棚を描き直してから戻す
+  if (Math.abs(scrollY - bs.y) > 1) window.scrollTo(0, bs.y);   // 文字入力などで画面がずれていたら、取り出した時の位置へ戻す
   await bookClose(bs.a, 'shelve', bs.dust, bs.kind);   // 使っていないので、日付印も埃もそのまま
   fxEnd('閉じる');
 }
