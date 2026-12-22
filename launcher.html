@@ -951,7 +951,7 @@ function fxEnd(kind) {
   if (fxDiag) {
     const ms = performance.now() - fxDiag.t0; fxDiag.running = false;
     window.lastFx = `${kind}: ${Math.round(fxDiag.frames * 1000 / ms)}fps / ${Math.round(ms)}ms`;
-    setStatus('本の動き ' + window.lastFx);
+    setStatus('本の動き ' + window.lastFx + (kind === '閉じる' && window.lastSpine ? ' ／ 背の題名 ' + window.lastSpine : ''));
     fxDiag = null;
   }
 }
@@ -1024,7 +1024,18 @@ async function bookClose(a, mode, dust) {
     await fxWait(bk.animate([{ transform: g.opened, opacity: 1 }, { transform: g.placed, opacity: 1, offset: 0.3 },
                              { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], flow), total);
   }
+  if (DIAG && visible) diagSpine(bk, el, g.s0);   // 観測用: 収まる直前の題名と、棚の題名の長さを比べる
   if (el) el.style.visibility = '';
+}
+// 観測用（?diag=1 のときだけ）: 背表紙の題名の文字列が画面上で何pxの長さに描かれているかを、動く本と棚の本で比べる
+function diagSpine(bk, el, s0) {
+  try {
+    const textLen = node => { if (!node || !node.firstChild) return 0; const rg = document.createRange(); rg.selectNodeContents(node);
+      const r = rg.getBoundingClientRect(); return Math.round(Math.max(r.width, r.height) * 10) / 10; };
+    const fxT = [...bk.querySelectorAll('.bk-spine > div')].pop(), realT = el.querySelector('.sp-nm');
+    const a = textLen(fxT), b = textLen(realT);
+    window.lastSpine = `動く本 ${a}px / 棚 ${b}px（差 ${Math.round((b - a) * 10) / 10}px）・文字 ${parseFloat(getComputedStyle(fxT).fontSize).toFixed(1)}px×${s0.toFixed(2)} / ${getComputedStyle(realT).fontSize}`;
+  } catch (e) { window.lastSpine = '測れませんでした: ' + e.message; }
 }
 
 function section(title, apps, sortKey) {
@@ -1413,6 +1424,7 @@ function diagRows() {
     'ランチャー 高さ': innerHeight,
     '視差効果を減らす(端末設定)': String(matchMedia('(prefers-reduced-motion: reduce)').matches) + '（ランチャーは無視して動かす）',
     '直前の本の動き': window.lastFx || 'まだなし',
+    '直前の背の題名の長さ': window.lastSpine || 'まだなし（?diag=1 で本を棚に戻すと測ります）',
     '枠 上/高さ': f ? Math.round(f.getBoundingClientRect().top) + '/' + Math.round(f.getBoundingClientRect().height) : 'なし',
   };
   try {
