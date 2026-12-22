@@ -293,6 +293,21 @@
   .spine.dragging, .cover.dragging { opacity: .35; }
 
   /* ===== 本を取り出す動き ===== */
+  /* 書斎の光: 時刻で朝の日差し・夕方の西日・夜のランプに移ろう。操作は受けない */
+  #light { position: fixed; inset: 0; pointer-events: none; z-index: 99; transition: opacity .25s; }
+  body:has(#bookFx.show) #light { z-index: 1550; }   /* 動いている本・見開きにも同じ光を当てる */
+  body:has(#fbtns.show) #light { opacity: 0; }       /* アプリを使っている間は消す */
+  #light > div { position: absolute; inset: 0; opacity: 0; }
+  #light .lt-morning { mix-blend-mode: screen;
+    background: radial-gradient(120% 70% at 0% 0%, rgba(255,226,170,.42), rgba(255,226,170,0) 62%),
+                linear-gradient(118deg, rgba(255,240,205,0) 26%, rgba(255,240,205,.16) 33%, rgba(255,240,205,0) 41%,
+                                         rgba(255,240,205,0) 52%, rgba(255,240,205,.12) 58%, rgba(255,240,205,0) 66%); }
+  #light .lt-evening { mix-blend-mode: multiply;
+    background: linear-gradient(250deg, rgba(255,176,110,.55), rgba(255,206,160,.28) 55%, rgba(236,200,170,.22)); }
+  #light .lt-night { mix-blend-mode: multiply;
+    background: radial-gradient(85% 55% at 50% 6%, rgba(255,226,180,.25), rgba(214,190,160,.35) 40%, rgba(60,44,30,.55) 100%); }
+  #light .lt-lamp { mix-blend-mode: screen;
+    background: radial-gradient(60% 34% at 50% 4%, rgba(255,188,105,.30), rgba(255,188,105,0) 70%); }
   #bookFx { position: fixed; inset: 0; z-index: 1500; display: none; perspective: 1100px; overflow: hidden; }
   #bookFx.show { display: block; }
   .fx-desk { position: absolute; inset: 0; opacity: 0;
@@ -414,6 +429,7 @@
 </head>
 <body>
 
+<div id="light" aria-hidden="true"><div class="lt-morning"></div><div class="lt-evening"></div><div class="lt-night"></div><div class="lt-lamp"></div></div>
 <div class="top">
   <div class="bar">
     <input type="search" id="q" placeholder="アプリを探す" oninput="render()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -1727,6 +1743,31 @@ function importAll(ev) {
   reader.readAsText(file);
   ev.target.value = '';
 }
+
+// ===== 書斎の光 =====
+// 朝 5〜10時 / 昼（光なし）/ 夕方 16〜19時 / 夜 19〜5時。境目は1時間かけて移り変わる。
+// ?light=morning|day|evening|night で時刻に関係なく確かめられる
+const LIGHT_FORCE = new URLSearchParams(location.search).get('light');
+function lightWeights(h) {
+  const tri = (h, a, b, c, d) => {   // a〜b で 0→1、c〜d で 1→0（24時をまたいでよい）
+    const w = x => ((x % 24) + 24) % 24;
+    const x = w(h - a), B = w(b - a), C = w(c - a), D = w(d - a);
+    return x < B ? x / B : x <= C ? 1 : x < D ? 1 - (x - C) / (D - C) : 0;
+  };
+  return { morning: tri(h, 5, 6, 9, 10), evening: tri(h, 15.5, 16.5, 18.5, 19.5), night: tri(h, 18.5, 19.5, 5, 6) };
+}
+function updateLight() {
+  const box = document.getElementById('light'); if (!box) return;
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+  const forced = { morning: 7.5, day: 13, evening: 17.5, night: 22 }[LIGHT_FORCE];
+  const w = lightWeights(forced != null ? forced : h);
+  box.querySelector('.lt-morning').style.opacity = w.morning;
+  box.querySelector('.lt-evening').style.opacity = w.evening;
+  box.querySelector('.lt-night').style.opacity = w.night;
+  box.querySelector('.lt-lamp').style.opacity = w.night;
+}
+updateLight(); setInterval(updateLight, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLight(); });
 
 // ===== 起動 =====
 document.getElementById('fbtns').className = state.pos || 'tl';
