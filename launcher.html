@@ -278,12 +278,15 @@
           background: linear-gradient(#b88f69, #a37b57); box-shadow: inset 0 2px 0 rgba(255,255,255,.25), 0 3px 6px rgba(0,0,0,.2);
           display: flex; flex-direction: column; align-items: center; }
   .flat { --c: #8a9; --tc: #fff; position: relative; height: 34px; border-radius: 2px; cursor: pointer;
-          display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--tc); font-size: .8rem; font-weight: 600;
+          color: var(--tc);
           background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,0) 40%, rgba(0,0,0,.18)), var(--c);
           box-shadow: 0 2px 2px rgba(0,0,0,.25); }
   .flat + .flat { margin-top: 1px; }
-  .flat img { width: 22px; height: 22px; border-radius: 5px; object-fit: cover; pointer-events: none; }
-  .flat span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lay { display: flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 10px; font-size: .8rem; font-weight: 600; }
+  .lay img { flex: none; width: 22px; height: 22px; border-radius: 5px; object-fit: cover; pointer-events: none; }
+  .lay .ly-nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lay .ly-t { flex: none; font-size: .68rem; font-weight: 400; opacity: .85; font-variant-numeric: tabular-nums; }
+  .desk-note { margin: 12px 2px 0; font-size: .76rem; color: var(--text2); }
   /* 本棚での編集モード：揺らさず、少し引き出した状態にする */
   .editing .spine, .editing .cover, .editing .flat { animation: none; }
   .editing .spine { transform: translateY(-8px); box-shadow: 0 10px 10px -6px rgba(0,0,0,.45); }
@@ -878,8 +881,15 @@ function cover(a) {
 }
 function flat(a) {
   const h = hashOf(a.id);
-  return `<div class="app flat" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)};width:${68 + h % 26}%;margin-left:${(h >>> 5) % 14 - 7}%">
-    ${a.icon ? `<img src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.remove()">` : ''}<span>${esc(nameOf(a))}</span></div>`;
+  return `<div class="app flat" data-id="${esc(a.id)}" style="--c:${bookColor(a)};--tc:${bookTc(a)};width:${80 + h % 15}%;margin-left:${(h >>> 5) % 10 - 5}%">${layHtml(a)}</div>`;
+}
+function layHtml(a) {   // 横に積んだ本の背: アイコン・名前・最後に使った日（棚の本と、飛んでいく本の両方で使う）
+  const r = state.recent.find(x => x.id === a.id);
+  return `<div class="lay">${a.icon ? `<img src="${esc(a.icon)}" alt="" draggable="false" onload="spineColor(this)" onerror="this.remove()">` : ''}<span class="ly-nm">${esc(nameOf(a))}</span><span class="ly-t">${r ? usedText(r.t) : ''}</span></div>`;
+}
+function usedText(t) {
+  const d = new Date(t), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((day(new Date()) - day(d)) / 864e5);
+  return n <= 0 ? `今日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : n === 1 ? '昨日' : n < 7 ? `${n}日前` : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 function shelf(apps, sortKey, emptyMsg) {
   if (!apps.length) return emptyMsg ? `<div class="shelf"><div class="shelf-empty">${esc(emptyMsg)}</div></div>` : '';
@@ -922,7 +932,7 @@ function renderShelf() {
       : '<div class="empty">まだありません。⚙︎ →「並べ替え・整理する」で ★ を付けると、ここに並びます</div>';
   } else if (tab === 'recent') {
     const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
-    list.innerHTML = rec.length ? `<div class="desk">${rec.map(flat).join('')}</div>` : '<div class="empty">まだありません</div>';
+    list.innerHTML = rec.length ? `<div class="desk-note">アプリを使うと、その本がいちばん上に載ります（20冊まで）</div><div class="desk">${rec.map(flat).join('')}</div>` : '<div class="empty">まだありません</div>';
   } else if (tab === 'all') {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));
     list.innerHTML =
@@ -1041,8 +1051,8 @@ function bookHtml(a, D, s0, mode, dust) {
       <!-- 背の文字とアイコンは、棚の背表紙と同じ大きさ（12px）で組み、縮小を打ち消して置く。
            大きく描いて縮めると、英数字は文字の大きさで字間が変わり、収まった瞬間に題名がずれるため -->
       <div class="bk-spf" style="width:${D * s0}px;height:${BK_H * s0}px;transform:scale(${1 / s0})">
-        ${a.icon ? `<img class="sp-ic" src="${esc(a.icon)}" alt="" onerror="const t=this.nextElementSibling;if(t)t.classList.add('noicon');this.remove()">` : ''}
-        <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>
+        ${D > BK_H ? layHtml(a) : `${a.icon ? `<img class="sp-ic" src="${esc(a.icon)}" alt="" onerror="const t=this.nextElementSibling;if(t)t.classList.add('noicon');this.remove()">` : ''}
+        <div class="sp-nm${a.icon ? '' : ' noicon'}">${esc(n)}</div>`}
       </div>
       ${dustHtml(dust)}
     </div>
