@@ -582,7 +582,6 @@
       <button id="denBtn" onclick="closeSheet('menuBg'); openDen()"></button>
       <button id="decoBtn" onclick="toggleDeco()"></button>
       <button onclick="closeSheet('menuBg'); openLetter()">✉️ 月の読書だより</button>
-      <button onclick="closeSheet('menuBg'); openTrace()">🔊 音の記録（調査用）</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
       <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
@@ -1905,46 +1904,22 @@ function closeApp() {
 const HUSH_SEC = .04;
 let soundLog = [];   // 観測用（?diag=1）: 音を止めた時の記録
 function noteSound(t) { soundLog = [...soundLog, new Date().toTimeString().slice(0, 8) + '.' + String(Date.now() % 1000).padStart(3, '0') + ' ' + t].slice(-8); }
-// 調査用: ホームへ出る時、どの知らせがどの順で届くか（音が止められるより前に来る合図があるか）を記録する。設定の「音の記録」で見る
-const TRACE_KEY = 'launcher_sound_trace';
-let trace = [];
-function traceOn(w, who) {
-  const add = t => { trace.push([Date.now(), who + ' ' + t]); trace = trace.slice(-60); };
-  const tell = e => { const t = e.changedTouches && e.changedTouches[0]; add(e.type + (t ? ` 高さ${Math.round(t.clientY / w.innerHeight * 100)}%` : e.type === 'visibilitychange' ? (w.document.hidden ? '→隠れた' : '→見えた') : '')); };
-  ['touchstart', 'touchend', 'touchcancel', 'blur', 'focus', 'pagehide', 'pageshow', 'resize'].forEach(n => w.addEventListener(n, e => { if (e.target === w || e.changedTouches) tell(e); }, { capture: true, passive: true }));
-  ['visibilitychange', 'freeze', 'resume'].forEach(n => w.document.addEventListener(n, tell, true));
-  return add;
-}
-const traceMain = traceOn(window, '外');
-document.addEventListener('visibilitychange', () => {   // 隠れた時刻を0として、その前2.5秒と後の分を残す（直近3回）
-  if (!document.hidden) return;
-  const t0 = Date.now(), save = () => { const l = trace.filter(x => x[0] > t0 - 2500 && x[0] < t0 + 3000).map(x => [x[0] - t0, x[1]]); if (!current && !l.some(x => /音/.test(x[1]))) return;
-    try { const old = JSON.parse(localStorage.getItem(TRACE_KEY) || '[]').filter(x => x.t !== t0); localStorage.setItem(TRACE_KEY, JSON.stringify([{ t: t0, app: current ? nameOf(current) : '', l }, ...old].slice(0, 3))); } catch (e) {} };
-  setTimeout(save, 0); setTimeout(save, 700); document.addEventListener('visibilitychange', save, { once: true });
-});
-function openTrace() {
-  let l = []; try { l = JSON.parse(localStorage.getItem(TRACE_KEY) || '[]'); } catch (e) {}
-  document.getElementById('editBody').innerHTML = `<h3>音の記録（調査用）ver ${APP_VERSION}</h3>` + (l.map(r => `<div style="margin-bottom:12px;font-size:.74rem;line-height:1.5"><b>${esc(new Date(r.t).toTimeString().slice(0, 8))} ${esc(r.app)}</b>` +
-    r.l.map(x => `<div><span style="display:inline-block;width:58px;text-align:right;margin-right:8px">${x[0]}ms</span>${esc(x[1])}</div>`).join('') + '</div>').join('') || '<p>まだ記録がありません。音の鳴るアプリを開いたままホームへ出て、戻ってくると残ります。</p>') +
-    `<div class="acts"><button onclick="closeSheet('editBg')">閉じる</button></div>`;
-  document.getElementById('editBg').classList.add('show');
-}
+try { localStorage.removeItem('launcher_sound_trace'); } catch (e) {}   // 以前の調査用の記録が残っていれば消す
 function watchSound(f) {
   const hook = () => {
     let w; try { w = f.contentWindow; if (!w || !w.document) return; } catch (e) { return; }   // 別のサイトのページは触れない
-    if (w.lnSound) { if (w.lnSound.doc !== w.document) { w.lnSound.doc = w.document; traceOn(w, '中'); if (IOS) watchSwipe(w); } return; }   // 中身が入れ替わったら、記録だけ付け直す
+    if (w.lnSound) { if (w.lnSound.doc !== w.document) { w.lnSound.doc = w.document; if (IOS) watchSwipe(w); } return; }   // 中身が入れ替わったら、はらう合図の見張りを付け直す
     const s = w.lnSound = { ctx: new Map(), media: new Set(), stop: false, doc: w.document };   // ctx: 音の出口ごとの、つまみ（はさめていない時は null）
     if (IOS) watchSwipe(w);
-    const say = traceOn(w, '中'), seen = c => c.addEventListener('statechange', () => say('音の状態 ' + c.state));
     const N = w.AudioNode && w.AudioNode.prototype, A = (w.AudioContext || w.webkitAudioContext || {}).prototype, H = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
     const off = w.OfflineAudioContext || w.webkitOfflineAudioContext, live = c => c && !(off && c instanceof off);   // 書き出し用の OfflineAudioContext は対象外
     if (N) {
       const link = N.connect, unlink = N.disconnect;
-      const knob = c => { let g = s.ctx.get(c); if (!g) { g = c.createGain(); link.call(g, c.destination); if (!s.ctx.has(c)) seen(c); s.ctx.set(c, g); } return g; };
+      const knob = c => { let g = s.ctx.get(c); if (!g) { g = c.createGain(); link.call(g, c.destination); s.ctx.set(c, g); } return g; };
       N.connect = function (to, ...a) { if (to && live(this.context) && to === this.context.destination) { link.call(this, knob(this.context), ...a); return to; } return link.call(this, to, ...a); };
       N.disconnect = function (...a) { if (a[0] && live(this.context) && a[0] === this.context.destination && s.ctx.get(this.context)) a[0] = s.ctx.get(this.context); return unlink.apply(this, a); };
     }
-    if (A && A.resume) { const o = A.resume; A.resume = function () { if (!s.ctx.has(this)) { s.ctx.set(this, null); seen(this); } return s.stop ? Promise.resolve() : o.call(this); }; }   // 閉じている間に、鳴らし直させない
+    if (A && A.resume) { const o = A.resume; A.resume = function () { if (!s.ctx.has(this)) s.ctx.set(this, null); return s.stop ? Promise.resolve() : o.call(this); }; }   // 閉じている間に、鳴らし直させない
     if (H) { const o = H.play; H.play = function () { s.media.add(this); return s.stop ? Promise.resolve() : o.call(this); }; }
   };
   hook(); const t = setInterval(hook, 30); f.addEventListener('load', () => { hook(); clearInterval(t); }); setTimeout(() => clearInterval(t), 15000);
@@ -1962,13 +1937,12 @@ function watchSwipe(w) {
   let from = null; const at = e => e.changedTouches[0].clientY / w.innerHeight, on = (n, fn) => w.addEventListener(n, fn, { capture: true, passive: true });
   on('touchstart', e => { unduck(); from = at(e) >= SWIPE_FROM ? at(e) : null; });
   const end = e => { if (from == null || !(e.type === 'touchcancel' || from - at(e) >= SWIPE_UP)) return; from = null;
-    if (ducked) return; traceMain('はらった合図で音を下げる'); turnKnobs(0, HUSH_SEC); ducked = setTimeout(unduck, SWIPE_WAIT); };
+    if (ducked) return; turnKnobs(0, HUSH_SEC); ducked = setTimeout(unduck, SWIPE_WAIT); };
   on('touchend', end); on('touchcancel', end);
 }
 function hushApp(f, all, why) {   // 鳴っている音を、無音にしてから止める。all なら audio/video も
   let s; try { s = f && f.contentWindow.lnSound; } catch (e) {} if (!s) return [];
   if (all) { s.stop = true; try { [...s.media, ...f.contentDocument.querySelectorAll('audio, video')].forEach(m => m.pause()); } catch (e) {} }
-  traceMain(`音を下げ始める（${[...s.ctx.keys()].map(c => c.state).join('、') || '音なし'}）`);
   noteSound(`${why}: ${[...s.ctx].map(([c, g]) => c.state + (g ? '' : '・つまみなし')).join('、') || '音なし'}`);
   return [...s.ctx].filter(([c]) => c.state === 'running').map(([c, g]) => {
     const x = { c, g, back: false };
