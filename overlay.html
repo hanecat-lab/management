@@ -23,18 +23,25 @@
     --success: #30d158;         /* iOS System Green */
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { touch-action: manipulation; }
-  /* 自動スクロール(入力欄フォーカス等)で操作対象が固定タブバー/プレビューの
-     下に潜り込まないよう、実測高さ分だけ余裕を空ける(--sticky-h は syncStickyOffsets が設定) */
-  html { scroll-padding-top: calc(env(safe-area-inset-top) + var(--sticky-h, 48px)); }
+  /* ページ自体はスクロールさせず、#app-scroll の中だけを動かす。
+     body がスクロールできると、iOS では固定表示のプレビューまで一緒に引っ張られて上下に動く */
+  html, body { touch-action: manipulation; height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Hiragino Sans", sans-serif;
     background: var(--bg); color: var(--text);
-    min-height: 100vh; padding: 16px;
-    padding-top: calc(16px + env(safe-area-inset-top));
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: calc(16px + env(safe-area-inset-top)) 16px 0;
   }
-  h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; text-align: center; letter-spacing: -0.01em; }
+  h1, .tabbar, .msg, .edit-sticky { flex: none; }
+  /* 固定部分から始めたスワイプでは何も動かさない */
+  h1, .tabbar, .edit-sticky { touch-action: none; }
+  .app-scroll {
+    flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none;
+    margin: 0 -16px; padding: 4px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; text-align: center; letter-spacing: -0.01em; }
+  /* 横向きなど高さが無いときは、操作部分を優先してタイトルを隠す */
+  @media (max-height: 500px) { h1 { display: none; } }
 
   /* ===== ボタン（線枠排除・押し込みアクション） ===== */
   button {
@@ -78,10 +85,8 @@
 
   /* ===== タブ（iOS Segmented Control ＆ すりガラス） ===== */
   .tabbar {
-    position: sticky; top: calc(env(safe-area-inset-top)); z-index: 10;
-    display: flex; gap: 4px; background: rgba(28, 28, 30, 0.85);
-    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    padding: 4px; border-radius: 14px; margin-bottom: 16px;
+    display: flex; gap: 4px; background: var(--bg2);
+    padding: 4px; border-radius: 14px; margin-bottom: 12px;
   }
   .tab-btn {
     flex: 1; text-align: center; border-radius: 10px; border: none;
@@ -121,17 +126,7 @@
   .acc-chevron.open { transform: rotate(180deg); }
 
   /* ===== 編集タブの固定領域(プレビュー + 常用ボタン + グループ切り替え) ===== */
-  .edit-sticky {
-    /* スクロールしてもプレビューを常時視認できるよう上部に固定する。
-       z-index は .tabbar(10) より小さくして、タブバーが常に手前に来るようにする。 */
-    position: sticky;
-    top: calc(env(safe-area-inset-top) + var(--tabbar-h, 48px));
-    z-index: 5;
-    background: var(--bg); margin-bottom: 16px;
-    /* body の左右16pxパディング分まで不透明帯を広げ、下のコントロールの覗き込みを防ぐ。
-       box-shadow ならレイアウトに影響なく縁を塗れる。 */
-    box-shadow: 0 0 0 16px var(--bg);
-  }
+  .edit-sticky { margin-bottom: 12px; }
   .edit-tools { display: flex; gap: 6px; margin-bottom: 8px; }
   .edit-tools button {
     flex: 1 1 auto; padding: 6px 4px; font-size: .72rem; border-radius: 8px; white-space: nowrap;
@@ -462,9 +457,7 @@
 
 <div id="msg" class="msg" style="display:none"></div>
 
-<!-- ===== 編集タブ ===== -->
-<section id="tab-edit" class="tab-panel active">
-  <!-- プレビュー・常用ボタン・グループ切り替えをひとまとめで上部に固定する -->
+  <!-- プレビュー・常用ボタン・グループ切り替えをひとまとめにした固定領域。スクロールする #app-scroll の外に置く -->
   <div class="edit-sticky" id="edit-sticky">
   <div class="preview-wrap" id="preview-wrap">
     <canvas id="preview-canvas" style="display:none"></canvas>
@@ -495,6 +488,10 @@
     </div>
   </div>
 
+<!-- スクロールするのはこの中だけ(タイトル・タブ・プレビューは動かさない) -->
+<div class="app-scroll" id="app-scroll">
+<!-- ===== 編集タブ ===== -->
+<section id="tab-edit" class="tab-panel active">
   <!-- 書き出し結果を開いて直している間だけ出る差し替え導線 -->
   <div class="row regen-row" id="regen-row" style="display:none">
     <button type="button" id="regen-btn" class="share-primary" style="flex:1"></button>
@@ -1351,6 +1348,9 @@
   <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
 </div>
 
+<div class="footer">ver <span id="app-ver"></span></div>
+</div>
+
 <!-- ===== 書き出し結果の全画面ビューア(素材の位置確認用) ===== -->
 <div id="bulk-viewer" style="display:none">
   <div class="viewer-bar">
@@ -1373,8 +1373,6 @@
   </div>
 </div>
 
-<div class="footer">ver <span id="app-ver"></span></div>
-
 <script>
 // ===== 基本設定 =====
 const APP_NAME = 'overlay';
@@ -1382,7 +1380,7 @@ const APP_KEY  = 'overlay_v1';
 const VER_FILE = 'overlay-ver.txt';
 
 // ===== AUTO UPDATE（kakeibo.html と同パターン、auto-version.yml が自動更新） =====
-const APP_VERSION = 213;
+const APP_VERSION = 214;
 (function checkUpdate() {
   fetch(VER_FILE + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r) { return r.ok ? r.text() : null; })
@@ -3482,6 +3480,7 @@ function switchTab(name) {
   if (name !== 'reel' && typeof stopReelPreview === 'function') stopReelPreview();
   document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.tab === name); });
   document.querySelectorAll('.tab-panel').forEach(function(s) { s.classList.toggle('active', s.id === 'tab-' + name); });
+  document.getElementById('edit-sticky').style.display = name === 'edit' ? '' : 'none';
   // 編集タブで比率を変えた後に戻ってきた場合に備えて、合計尺と比率警告を出し直す
   if (name === 'reel' && typeof renderReelTotal === 'function' && state.reelSlides.length) renderReelTotal();
 }
@@ -3511,11 +3510,7 @@ function setEditGroup(name) {
   document.querySelectorAll('.group-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.group === name); });
   document.querySelectorAll('.edit-group').forEach(function(g) { g.classList.toggle('active', g.dataset.group === name); });
   // 前のグループを下までスクロールしていても、新しいグループは先頭から見せる
-  var tab = document.getElementById('tab-edit');
-  if (tab.classList.contains('active')) {
-    var top = tab.getBoundingClientRect().top + window.scrollY - document.querySelector('.tabbar').offsetHeight - 16;
-    if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
-  }
+  document.getElementById('app-scroll').scrollTop = 0;
   queueChipScrollHints();
 }
 // 効いている設定があるグループに印を付ける(隠れていても気付けるように)
@@ -5557,7 +5552,13 @@ function setupEditTab() {
   setupDrag();
   document.getElementById('preview-collapse-btn').addEventListener('click', togglePreviewCollapsed);
   applyPreviewCollapsed();
-  window.addEventListener('resize', syncStickyOffsets);
+  // iOS はキーボードを出すとページごとずらすことがあるので、入力を終えたら元の位置へ戻す
+  document.addEventListener('focusout', function() {
+    setTimeout(function() {
+      var el = document.activeElement;
+      if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) window.scrollTo(0, 0);
+    }, 50);
+  });
   // scroll はバブルしないのでキャプチャ段で拾う
   document.addEventListener('scroll', function(e) {
     var t = e.target;
@@ -5585,17 +5586,6 @@ function queueChipScrollHints() {
   requestAnimationFrame(function() { _chipHintQueued = false; syncChipScrollHints(); });
 }
 
-// 固定表示するプレビューの top オフセット(タブバーの実測高さ + 余白)と、
-// 自動スクロール時に空けるべき固定領域の総高さ(タブバー + プレビュー)を CSS 変数へ反映
-function syncStickyOffsets() {
-  var root = document.documentElement;
-  var tb = document.querySelector('.tabbar');
-  var tabH = tb ? tb.offsetHeight + 8 : 48;
-  root.style.setProperty('--tabbar-h', tabH + 'px');
-  var pw = document.getElementById('edit-sticky');
-  var previewH = pw ? pw.offsetHeight : 0;
-  root.style.setProperty('--sticky-h', (tabH + previewH + 8) + 'px');
-}
 // くり抜きがあるのにJPEGだと、透明部分が黒く潰れて演出に使えない。
 // 気付かず書き出すのを防ぐため、PNGへ切り替えるか確認する。
 function confirmKnockoutFormat(items) {
@@ -5671,7 +5661,6 @@ function applyPreviewCollapsed() {
     btn.title = collapsed ? 'プレビューを表示' : 'プレビューを最小化';
   }
   redrawPreview();
-  syncStickyOffsets();
 }
 function togglePreviewCollapsed() {
   state.settings.previewCollapsed = !previewCollapsed();
