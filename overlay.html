@@ -85,8 +85,8 @@
   }
   .tab-btn {
     flex: 1; text-align: center; border-radius: 10px; border: none;
-    background: transparent; color: var(--text2); font-weight: 600; font-size: .85rem;
-    padding: 8px 0; transition: all 0.2s ease;
+    background: transparent; color: var(--text2); font-weight: 600; font-size: .78rem;
+    padding: 8px 0; transition: all 0.2s ease; white-space: nowrap;
   }
   .tab-btn.active {
     background: var(--accent); color: #ffffff;
@@ -108,7 +108,7 @@
   .filebtn { position: relative; overflow: hidden; }
   .section-title { font-size: .8rem; font-weight: 600; color: var(--text2); margin: 16px 0 8px 4px; text-transform: uppercase; letter-spacing: 0.03em; }
 
-  /* ===== 編集タブのアコーディオン(スクリム/ぼかし/水彩/ガラス/明るさ等) ===== */
+  /* ===== 編集タブのアコーディオン(スクリム/ぼかし/水彩/ガラス等) ===== */
   .acc-header {
     display: flex; align-items: center; gap: 8px; cursor: pointer;
     margin: 16px 0 8px 0; padding: 4px; border-radius: 8px; user-select: none;
@@ -120,19 +120,54 @@
   .acc-chevron { font-size: .7rem; color: var(--text2); flex: 0 0 auto; transition: transform .15s; }
   .acc-chevron.open { transform: rotate(180deg); }
 
-  /* ===== プレビュー ===== */
-  .preview-wrap {
+  /* ===== 編集タブの固定領域(プレビュー + 常用ボタン + グループ切り替え) ===== */
+  .edit-sticky {
     /* スクロールしてもプレビューを常時視認できるよう上部に固定する。
        z-index は .tabbar(10) より小さくして、タブバーが常に手前に来るようにする。 */
     position: sticky;
     top: calc(env(safe-area-inset-top) + var(--tabbar-h, 48px));
     z-index: 5;
-    background: var(--bg2); border-radius: 18px;
-    overflow: hidden; margin-bottom: 16px; min-height: 180px;
-    display: flex; align-items: center; justify-content: center;
+    background: var(--bg); margin-bottom: 16px;
     /* body の左右16pxパディング分まで不透明帯を広げ、下のコントロールの覗き込みを防ぐ。
-       box-shadow なら角丸(18px)を保ったままレイアウトに影響なく縁を塗れる。 */
+       box-shadow ならレイアウトに影響なく縁を塗れる。 */
     box-shadow: 0 0 0 16px var(--bg);
+  }
+  .edit-tools { display: flex; gap: 6px; margin-bottom: 8px; }
+  .edit-tools button {
+    flex: 1 1 auto; padding: 6px 4px; font-size: .72rem; border-radius: 8px; white-space: nowrap;
+  }
+  .group-bar { display: flex; gap: 2px; background: var(--bg2); border-radius: 14px; padding: 3px; }
+  .group-btn {
+    flex: 1 1 0; min-width: 0; position: relative;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    background: transparent; color: var(--text2); border: none; border-radius: 11px;
+    padding: 4px 0; font-size: .68rem; font-weight: 600; white-space: nowrap;
+  }
+  .group-icon { font-size: 1.05rem; line-height: 1.25; }
+  .group-btn.active { background: var(--accent); color: #fff; }
+  /* 使用中の設定があるグループの印 */
+  .group-btn.in-use::after {
+    content: ''; position: absolute; top: 5px; right: calc(50% - 18px);
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+  }
+  .group-btn.active.in-use::after { background: #fff; }
+  .edit-group { display: none; }
+  .edit-group.active { display: block; }
+  .item-tabs { display: flex; gap: 4px; background: var(--bg3); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+  .item-tab-btn {
+    flex: 1; background: transparent; color: var(--text2); border: none; border-radius: 8px;
+    padding: 7px 0; font-size: .8rem; font-weight: 600;
+  }
+  .item-tab-btn.active { background: var(--accent); color: #fff; }
+  .item-sub { display: none; }
+  .item-sub.active { display: block; }
+
+  /* ===== プレビュー ===== */
+  .preview-wrap {
+    position: relative;
+    background: var(--bg2); border-radius: 18px;
+    overflow: hidden; margin-bottom: 8px; min-height: 180px;
+    display: flex; align-items: center; justify-content: center;
   }
   #preview-canvas {
     /* 幅いっぱいだと縦長写真が画面の6割を占めるため高さに上限を設ける(アスペクト比は保持) */
@@ -252,6 +287,13 @@
     padding: 12px; font-size: 16px; outline: none;
   }
   .text-content:focus { box-shadow: 0 0 0 2px var(--accent); }
+  /* 縦書き用のスタイル定義 */
+  .text-content.is-vertical {
+    writing-mode: vertical-rl;
+    text-orientation: upright; /* 必要に応じて文字を正立させる場合 */
+    height: 20em;
+    max-height: 20em;
+  }
 
   /* ===== 設定パネル ===== */
   .item-panel { background: var(--bg2); border-radius: 18px; padding: 16px; margin-bottom: 16px; }
@@ -422,6 +464,8 @@
 
 <!-- ===== 編集タブ ===== -->
 <section id="tab-edit" class="tab-panel active">
+  <!-- プレビュー・常用ボタン・グループ切り替えをひとまとめで上部に固定する -->
+  <div class="edit-sticky" id="edit-sticky">
   <div class="preview-wrap" id="preview-wrap">
     <canvas id="preview-canvas" style="display:none"></canvas>
     <div id="preview-empty" class="preview-empty">
@@ -435,6 +479,38 @@
     <button type="button" id="zoom-reset-btn" class="zoom-reset-btn" style="display:none">🔍 100%</button>
     <button type="button" id="preview-collapse-btn" class="zoom-reset-btn" style="right:auto; left:8px;" title="プレビューを最小化">▲</button>
 </div>
+    <div class="edit-tools">
+    <button type="button" id="undo-btn">↩ 戻す</button>
+    <button type="button" id="redo-btn">↪ やり直す</button>
+    <button type="button" id="safe-guide-btn" class="panel-toggle-btn">📐 ガイド</button>
+    <button type="button" id="split-guide-btn" class="panel-toggle-btn">◫ 分割線</button>
+    <button type="button" id="handle-toggle-btn" class="panel-toggle-btn" title="操作ハンドルの表示/非表示">✅</button>
+    </div>
+    <div class="group-bar" id="group-bar">
+      <button type="button" class="group-btn active" data-group="photo"><span class="group-icon">📷</span>写真</button>
+      <button type="button" class="group-btn" data-group="layer"><span class="group-icon">✏️</span>レイヤー</button>
+      <button type="button" class="group-btn" data-group="adjust"><span class="group-icon">🎚</span>補正</button>
+      <button type="button" class="group-btn" data-group="fx"><span class="group-icon">✨</span>効果</button>
+      <button type="button" class="group-btn" data-group="save"><span class="group-icon">💾</span>保存</button>
+    </div>
+  </div>
+
+  <!-- 書き出し結果を開いて直している間だけ出る差し替え導線 -->
+  <div class="row regen-row" id="regen-row" style="display:none">
+    <button type="button" id="regen-btn" class="share-primary" style="flex:1"></button>
+    <button type="button" id="regen-cancel-btn">やめる</button>
+  </div>
+  <div class="regen-note" id="regen-note" style="display:none"></div>
+
+  <!-- ===== 写真 ===== -->
+  <div class="edit-group active" data-group="photo">
+    <div class="row">
+    <label class="filebtn">
+      <button type="button" onclick="document.getElementById('photo-input').click()">📷 写真を選ぶ</button>
+      <input type="file" id="photo-input" accept="image/*" style="display:none">
+    </label>
+    <button type="button" id="photo-pan-btn" class="panel-toggle-btn" title="ONの間は、素材が手前にあってもドラッグで背景写真だけを動かせます">🖐 写真だけ動かす</button>
+    </div>
 
   <div id="category-chips" class="chips"></div>
 
@@ -457,20 +533,6 @@
     </div>
   </div>
 
-  <!-- 書き出し結果を開いて直している間だけ出る差し替え導線 -->
-  <div class="row regen-row" id="regen-row" style="display:none">
-    <button type="button" id="regen-btn" class="share-primary" style="flex:1"></button>
-    <button type="button" id="regen-cancel-btn">やめる</button>
-  </div>
-  <div class="regen-note" id="regen-note" style="display:none"></div>
-
-  <div class="row">
-    <button type="button" id="safe-guide-btn" class="panel-toggle-btn">📐 ガイド</button>
-    <button type="button" id="split-guide-btn" class="panel-toggle-btn">◫ 分割線</button>
-    <button type="button" id="photo-rotate-btn" class="panel-toggle-btn" title="背景写真そのものを90°ずつ回転">🔄 写真全体を回転</button>
-    <span id="photo-rotation-value">0°</span>
-  </div>
-
   <div class="slider-row" id="photo-tilt-row">
     <div class="label-row">
       <span>水平補正</span>
@@ -481,63 +543,22 @@
     </div>
     <input type="range" id="photo-tilt-slider" min="-15" max="15" step="0.1" value="0" title="ステージの水平を微調整します。回転で空いた四隅は自動で少し拡大して埋めます">
   </div>
-
-  <div class="row">
-    <button type="button" id="photo-pan-btn" class="panel-toggle-btn" title="ONの間は、素材が手前にあってもドラッグで背景写真だけを動かせます">🖐 写真だけ動かす</button>
-    <div class="chip" id="quick-layer-delete-chip"><span class="chip-name">🗑 レイヤーを外す</span></div>
+    <div class="row" style="align-items:center">
+    <button type="button" id="photo-rotate-btn" class="panel-toggle-btn" title="背景写真そのものを90°ずつ回転">🔄 写真全体を回転</button>
+    <span id="photo-rotation-value">0°</span>
+    </div>
   </div>
 
-  <div class="row">
-    <label class="filebtn">
-      <button type="button" onclick="document.getElementById('photo-input').click()">📷 写真を選ぶ</button>
-      <input type="file" id="photo-input" accept="image/*" style="display:none">
-    </label>
-    <button type="button" id="undo-btn">↩ 戻す</button>
-    <button type="button" id="redo-btn">↪ やり直す</button>
-  </div>
-
+  <!-- ===== レイヤー ===== -->
+  <div class="edit-group" data-group="layer">
   <div class="row" style="display: flex; gap: 8px;">
   <button type="button" id="add-text-btn" style="flex: 1;">✏ テキスト追加</button>
   <button type="button" id="add-slot-btn" style="flex: 1;">🖼 差し替え枠を追加</button>
   </div>
 
   <div id="layer-list-head" class="layer-list-head" style="display:none">▲▼で1段ずつ入れ替え　上=前面 / 下=背面</div>
-  <div class="row" id="layer-order-row" style="display:none">
-    <button type="button" id="layer-to-front-btn" class="panel-toggle-btn" title="選択中のレイヤーを最前面へ">🔺 最前面へ</button>
-    <button type="button" id="layer-to-back-btn" class="panel-toggle-btn" title="選択中のレイヤーを最背面へ">🔻 最背面へ</button>
-    <button type="button" id="fit-item-btn" class="panel-toggle-btn" title="プレビュー全体に合わせる" style="display:none">⛶ 全体</button>
-    <button type="button" id="handle-toggle-btn" class="panel-toggle-btn" title="操作ハンドルの表示/非表示">✅</button>
-  </div>
-
-  <div class="row" id="slot-blend-row" style="display:none">
-    <button type="button" id="slot-pan-chip" class="panel-toggle-btn">🖐 写真を動かす</button>
-    <select id="slot-blend-select" style="flex:1">
-      <option value="source-over">通常</option>
-      <option value="multiply">乗算</option>
-      <option value="screen">スクリーン</option>
-      <option value="overlay">オーバーレイ</option>
-      <option value="lighter">加算</option>
-      <option value="soft-light">ソフトライト</option>
-      <option value="darken">比較(暗)</option>
-      <option value="lighten">比較(明)</option>
-    </select>
-  </div>
-
-  <div class="row" id="asset-blend-row" style="display:none">
-    <select id="asset-blend-select" style="flex:1">
-      <option value="source-over">通常</option>
-      <option value="lighter">加算(光向き)</option>
-      <option value="screen">スクリーン(光向き)</option>
-      <option value="overlay">オーバーレイ</option>
-      <option value="soft-light">ソフトライト</option>
-      <option value="multiply">乗算</option>
-      <option value="lighten">比較(明)</option>
-      <option value="darken">比較(暗)</option>
-    </select>
-  </div>
-
-  <div id="palette-chips-panel" class="chips" style="display:none"></div>
   <div id="chips" class="layer-list"></div>
+  <div id="slot-photo-list" style="display:none"></div>
 
   <div id="item-panel" class="item-panel" style="display:none">
     <div class="item-panel-header">
@@ -548,37 +569,62 @@
       </div>
     </div>
     <div id="item-panel-body">
-      <div id="text-quick-controls" style="display:none">
-        <div class="stepper-row">
-          <span class="label">縁取り</span>
-          <button type="button" id="outline-toggle-btn" class="panel-toggle-btn">OFF</button>
-          <input type="color" id="outline-color" class="color-input" style="display:none">
+      <div class="item-tabs" id="item-tabs">
+        <button type="button" class="item-tab-btn active" data-sub="main" id="item-tab-main">文字</button>
+        <button type="button" class="item-tab-btn" data-sub="look">見た目</button>
+        <button type="button" class="item-tab-btn" data-sub="place">配置</button>
+      </div>
+      <!-- 抽出カラーは「文字/画像」と「見た目」の両方で使うので、切り替えの外に置く -->
+      <div id="item-palette-wrap">
+  <div id="palette-chips-panel" class="chips" style="display:none"></div>
+      </div>
+
+      <!-- 文字 / 画像 -->
+      <div class="item-sub active" data-sub="main">
+        <div id="text-section">
+          <div class="slider-row">
+          <textarea id="text-content" class="text-content" rows="3" placeholder="テキストを入力（改行可）"></textarea>
+          </div>
+        <div class="row">
+          <button type="button" class="tag-insert" data-tag="{ライブ名}">＋ライブ名</button>
+          <button type="button" class="tag-insert" data-tag="{日付}">＋日付</button>
+          <button type="button" class="tag-insert" data-tag="{会場}">＋会場</button>
         </div>
-        <div class="slider-row" id="outline-width-row" style="display:none">
-          <div class="label-row"><span>縁取りの太さ</span><span id="outline-width-value"></span></div>
-          <input type="range" id="outline-width-slider" min="1" max="15" step="0.5">
-        </div>
-        <div class="slider-row">
-          <div class="label-row"><span>不透明度</span><span id="text-opacity-value"></span></div>
-          <input type="range" id="text-opacity-slider" min="0" max="1" step="0.01">
-        </div>
-        <div class="stepper-row">
-          <span class="label">背景帯</span>
-          <button type="button" id="text-bg-toggle-btn" class="panel-toggle-btn">OFF</button>
-          <input type="color" id="text-bg-color" class="color-input" style="display:none">
-        </div>
-        <div class="stepper-row">
-          <span class="label">くり抜き</span>
-          <button type="button" id="text-knockout-btn" class="panel-toggle-btn" title="文字の形に下の写真を削って透明にします。PNGで書き出すと穴が空いたまま保存され、動画アプリで拡大すると穴から次の映像が現れます">OFF</button>
-        </div>
-        <div id="text-knockout-note" style="display:none; font-size:.72rem; color:var(--text2); margin:-2px 0 8px 4px">
-          文字の形に穴が空きます。<b>PNGで書き出してください</b>(JPEGは透過を持てず穴が黒く潰れます)。
-          動画アプリでこのPNGを次の映像の上に重ね、100%→数千%へイーズ付きで拡大すると、
-          穴が広がって映像が現れる演出になります。
-        </div>
-        <div class="slider-row" id="text-bg-opacity-row" style="display:none">
-          <div class="label-row"><span>帯の濃さ</span><span id="text-bg-opacity-value"></span></div>
-          <input type="range" id="text-bg-opacity-slider" min="0.1" max="1" step="0.05">
+      <div class="row" id="text-font-row" style="display:none">
+        <select id="text-font-select" style="flex:1">
+          <option value="gothic">ゴシック</option>
+          <option value="mincho">明朝</option>
+          <option value="maru">丸ゴシック</option>
+          <option value="yusei">手書きマジック</option>
+          <option value="klee">教科書手書き</option>
+          <option value="hachimaru">ゆる丸ポップ</option>
+          <option value="yomogi">手書きよもぎ</option>
+          <option value="kurenaido">ペン字</option>
+          <option value="dela">極太ゴシック</option>
+          <option value="mochiy">もちいポップ</option>
+          <option value="rocknroll">ロックンロール</option>
+          <option value="reggae">レゲエ</option>
+          <option value="rampart">中抜き(ランパート)</option>
+          <option value="train">中抜き(トレイン)</option>
+          <option value="stick">細線(スティック)</option>
+          <option value="kiwi">丸文字(キウイ)</option>
+          <option value="yujiboku">筆文字(墨)</option>
+          <option value="yujisyuku">筆文字(宿)</option>
+          <option value="yujimai">筆文字(舞)</option>
+          <option value="tegomin">マーカー手書き</option>
+          <option value="zenantique">アンティーク楷書</option>
+          <option value="kaisei">海星明朝</option>
+          <option value="shippori">繊細明朝</option>
+        </select>
+        <button type="button" id="direction-toggle-btn">縦書きにする</button>
+      </div>
+        <div class="row">
+          <input type="color" id="text-color" class="color-input">
+          <div class="chips" style="flex:1; margin-bottom:0;">
+            <div class="chip" id="text-align-left-chip"><span class="chip-name">◀</span></div>
+            <div class="chip" id="text-align-center-chip"><span class="chip-name">🔵</span></div>
+            <div class="chip" id="text-align-right-chip"><span class="chip-name">▶</span></div>
+          </div>
         </div>
         <div class="slider-row">
           <div class="label-row"><span>字間</span><span id="text-letterspacing-value"></span></div>
@@ -588,8 +634,18 @@
           <div class="label-row"><span>行間</span><span id="text-lineheight-value"></span></div>
           <input type="range" id="text-lineheight-slider" min="1" max="2.2" step="0.05">
         </div>
-      </div>
-      <div id="slot-offset-section" style="display:none">
+        </div>
+        <div id="slot-offset-section" style="display:none">
+          <div class="row">
+    <button type="button" id="slot-pan-chip" class="panel-toggle-btn">🖐 写真を動かす</button>
+          </div>
+        <div class="row">
+          <input type="text" id="slot-name" placeholder="枠の名前">
+        </div>
+          <div class="chips">
+          <div class="chip" id="slot-fit-cover-chip"><span class="chip-name">枠いっぱい</span></div>
+          <div class="chip" id="slot-fit-contain-chip"><span class="chip-name">全体を収める</span></div>
+          </div>
         <div class="slider-row">
           <div class="label-row"><span>横位置</span><span id="slot-offsetx-value"></span></div>
           <input type="range" id="slot-offsetx-slider" min="0" max="100" step="1">
@@ -619,9 +675,91 @@
           <input type="range" id="slot-saturation-slider" min="-100" max="100" step="1">
         </div>
       </div>
+      <div id="tint-section" style="display:none">
+        <div class="section-title">色</div>
+        <div class="chips">
+          <div class="chip" id="tint-orig-chip"><span class="chip-name">元の色</span></div>
+          <div class="chip" id="tint-white-chip"><span class="chip-name">白</span></div>
+          <div class="chip" id="tint-black-chip"><span class="chip-name">黒</span></div>
+          <input type="color" id="tint-custom" class="color-input">
+        </div>
+      </div>
+      <div id="asset-color-section" style="display:none">
+        <div class="section-title">明るさ・コントラスト・彩度</div>
+        <div class="slider-row">
+          <div class="label-row"><span>明るさ</span><span id="asset-brightness-value"></span></div>
+          <input type="range" id="asset-brightness-slider" min="-100" max="100" step="1">
+        </div>
+        <div class="slider-row">
+          <div class="label-row"><span>コントラスト</span><span id="asset-contrast-value"></span></div>
+          <input type="range" id="asset-contrast-slider" min="-100" max="100" step="1">
+        </div>
+        <div class="slider-row">
+          <div class="label-row"><span>彩度</span><span id="asset-saturation-value"></span></div>
+          <input type="range" id="asset-saturation-slider" min="-100" max="100" step="1">
+        </div>
+      </div>
+      </div>
+
+      <!-- 見た目 -->
+      <div class="item-sub" data-sub="look">
+  <div class="row" id="slot-blend-row" style="display:none">
+    <select id="slot-blend-select" style="flex:1">
+      <option value="source-over">通常</option>
+      <option value="multiply">乗算</option>
+      <option value="screen">スクリーン</option>
+      <option value="overlay">オーバーレイ</option>
+      <option value="lighter">加算</option>
+      <option value="soft-light">ソフトライト</option>
+      <option value="darken">比較(暗)</option>
+      <option value="lighten">比較(明)</option>
+    </select>
+  </div>
+
+  <div class="row" id="asset-blend-row" style="display:none">
+    <select id="asset-blend-select" style="flex:1">
+      <option value="source-over">通常</option>
+      <option value="lighter">加算(光向き)</option>
+      <option value="screen">スクリーン(光向き)</option>
+      <option value="overlay">オーバーレイ</option>
+      <option value="soft-light">ソフトライト</option>
+      <option value="multiply">乗算</option>
+      <option value="lighten">比較(明)</option>
+      <option value="darken">比較(暗)</option>
+    </select>
+  </div>
       <div class="slider-row">
         <div class="label-row"><span>不透明度</span><span id="opacity-value"></span></div>
         <input type="range" id="opacity-slider" min="0" max="1" step="0.01">
+      </div>
+      <div id="text-quick-controls" style="display:none">
+        <div class="stepper-row">
+          <span class="label">縁取り</span>
+          <button type="button" id="outline-toggle-btn" class="panel-toggle-btn">OFF</button>
+          <input type="color" id="outline-color" class="color-input" style="display:none">
+        </div>
+        <div class="slider-row" id="outline-width-row" style="display:none">
+          <div class="label-row"><span>縁取りの太さ</span><span id="outline-width-value"></span></div>
+          <input type="range" id="outline-width-slider" min="1" max="15" step="0.5">
+        </div>
+        <div class="stepper-row">
+          <span class="label">背景帯</span>
+          <button type="button" id="text-bg-toggle-btn" class="panel-toggle-btn">OFF</button>
+          <input type="color" id="text-bg-color" class="color-input" style="display:none">
+        </div>
+        <div class="stepper-row">
+          <span class="label">くり抜き</span>
+          <button type="button" id="text-knockout-btn" class="panel-toggle-btn" title="文字の形に下の写真を削って透明にします。PNGで書き出すと穴が空いたまま保存され、動画アプリで拡大すると穴から次の映像が現れます">OFF</button>
+        </div>
+        <div id="text-knockout-note" style="display:none; font-size:.72rem; color:var(--text2); margin:-2px 0 8px 4px">
+          文字の形に穴が空きます。<b>PNGで書き出してください</b>(JPEGは透過を持てず穴が黒く潰れます)。
+          動画アプリでこのPNGを次の映像の上に重ね、100%→数千%へイーズ付きで拡大すると、
+          穴が広がって映像が現れる演出になります。
+        </div>
+        <div class="slider-row" id="text-bg-opacity-row" style="display:none">
+          <div class="label-row"><span>帯の濃さ</span><span id="text-bg-opacity-value"></span></div>
+          <input type="range" id="text-bg-opacity-slider" min="0.1" max="1" step="0.05">
+        </div>
       </div>
       <div class="stepper-row">
         <span class="label">影</span>
@@ -648,77 +786,10 @@
           <input type="range" id="slot-border-slider" min="0" max="15" step="0.5">
         </div>
       </div>
-      <div class="slider-row">
-        <div class="label-row">
-          <span>このレイヤーを回転</span>
-          <span style="display:flex; align-items:center; gap:8px">
-            <span id="rotation-value"></span>
-            <button type="button" id="rotation-reset-btn" class="panel-toggle-btn">0°に戻す</button>
-          </span>
-        </div>
-        <input type="range" id="rotation-slider" min="-180" max="180" step="1">
       </div>
-      <div class="row" id="text-font-row" style="display:none">
-        <select id="text-font-select" style="flex:1">
-          <option value="gothic">ゴシック</option>
-          <option value="mincho">明朝</option>
-          <option value="maru">丸ゴシック</option>
-          <option value="yusei">手書きマジック</option>
-          <option value="klee">教科書手書き</option>
-          <option value="hachimaru">ゆる丸ポップ</option>
-          <option value="yomogi">手書きよもぎ</option>
-          <option value="kurenaido">ペン字</option>
-          <option value="dela">極太ゴシック</option>
-          <option value="mochiy">もちいポップ</option>
-          <option value="rocknroll">ロックンロール</option>
-          <option value="reggae">レゲエ</option>
-          <option value="rampart">中抜き(ランパート)</option>
-          <option value="train">中抜き(トレイン)</option>
-          <option value="stick">細線(スティック)</option>
-          <option value="kiwi">丸文字(キウイ)</option>
-          <option value="yujiboku">筆文字(墨)</option>
-          <option value="yujisyuku">筆文字(宿)</option>
-          <option value="yujimai">筆文字(舞)</option>
-          <option value="tegomin">マーカー手書き</option>
-          <option value="zenantique">アンティーク楷書</option>
-          <option value="kaisei">海星明朝</option>
-          <option value="shippori">繊細明朝</option>
-        </select>
-      </div>
-      <!-- 切り替えボタンを追加 -->
-<button type="button" id="direction-toggle-btn" style="margin-bottom: 8px;">縦書きにする</button>
 
-<div id="text-section">
-        <div class="slider-row">
-          <!-- テキストエリアにIDまたはクラスを付与（ここでは text-content を利用） -->
-          <textarea id="text-content" class="text-content" rows="3" placeholder="テキストを入力（改行可）"></textarea>
-        </div>
-</div>
-
-<style>
-  /* 縦書き用のスタイル定義 */
-  .text-content.is-vertical {
-      writing-mode: vertical-rl;
-      text-orientation: upright; /* 必要に応じて文字を正立させる場合 */
-      height: 20em;
-      max-height: 20em;
-  }
-</style>
-
-        <div class="row">
-          <button type="button" class="tag-insert" data-tag="{ライブ名}">＋ライブ名</button>
-          <button type="button" class="tag-insert" data-tag="{日付}">＋日付</button>
-          <button type="button" class="tag-insert" data-tag="{会場}">＋会場</button>
-        </div>
-        <div class="row">
-          <input type="color" id="text-color" class="color-input">
-          <div class="chips" style="flex:1; margin-bottom:0;">
-            <div class="chip" id="text-align-left-chip"><span class="chip-name">◀</span></div>
-            <div class="chip" id="text-align-center-chip"><span class="chip-name">🔵</span></div>
-            <div class="chip" id="text-align-right-chip"><span class="chip-name">▶</span></div>
-          </div>
-        </div>
-      </div>
+      <!-- 配置 -->
+      <div class="item-sub" data-sub="place">
       <div class="slider-row">
         <div class="label-row"><span>サイズ</span><span id="width-value"></span></div>
         <input type="range" id="width-slider" min="1" max="300" step="1">
@@ -728,14 +799,19 @@
           <div class="label-row"><span>高さ</span><span id="slot-height-value"></span></div>
           <input type="range" id="slot-height-slider" min="2" max="300" step="1">
         </div>
-        <div class="row">
-          <input type="text" id="slot-name" placeholder="枠の名前">
-        </div>
         <div class="chips">
-          <div class="chip" id="slot-fit-cover-chip"><span class="chip-name">枠いっぱい</span></div>
-          <div class="chip" id="slot-fit-contain-chip"><span class="chip-name">全体を収める</span></div>
           <div class="chip" id="slot-square-chip"><span class="chip-name">⬜ スクエア</span></div>
         </div>
+      </div>
+      <div class="slider-row">
+        <div class="label-row">
+          <span>このレイヤーを回転</span>
+          <span style="display:flex; align-items:center; gap:8px">
+            <span id="rotation-value"></span>
+            <button type="button" id="rotation-reset-btn" class="panel-toggle-btn">0°に戻す</button>
+          </span>
+        </div>
+        <input type="range" id="rotation-slider" min="-180" max="180" step="1">
       </div>
       <div class="stepper-row">
         <span class="label">横余白</span>
@@ -753,29 +829,10 @@
         <button type="button" id="center-item-btn">⌖ 中央に戻す</button>
         <button type="button" id="duplicate-item-btn">⧉ 複製</button>
       </div>
-      <div id="tint-section" style="display:none">
-        <div class="section-title">色</div>
-        <div class="chips">
-          <div class="chip" id="tint-orig-chip"><span class="chip-name">元の色</span></div>
-          <div class="chip" id="tint-white-chip"><span class="chip-name">白</span></div>
-          <div class="chip" id="tint-black-chip"><span class="chip-name">黒</span></div>
-          <input type="color" id="tint-custom" class="color-input">
-        </div>
-      </div>
-      <div id="asset-color-section" style="display:none">
-        <div class="section-title">明るさ・コントラスト・彩度</div>
-        <div class="slider-row">
-          <div class="label-row"><span>明るさ</span><span id="asset-brightness-value"></span></div>
-          <input type="range" id="asset-brightness-slider" min="-100" max="100" step="1">
-        </div>
-        <div class="slider-row">
-          <div class="label-row"><span>コントラスト</span><span id="asset-contrast-value"></span></div>
-          <input type="range" id="asset-contrast-slider" min="-100" max="100" step="1">
-        </div>
-        <div class="slider-row">
-          <div class="label-row"><span>彩度</span><span id="asset-saturation-value"></span></div>
-          <input type="range" id="asset-saturation-slider" min="-100" max="100" step="1">
-        </div>
+  <div class="row" id="layer-order-row" style="display:none">
+    <button type="button" id="layer-to-front-btn" class="panel-toggle-btn" title="選択中のレイヤーを最前面へ">🔺 最前面へ</button>
+    <button type="button" id="layer-to-back-btn" class="panel-toggle-btn" title="選択中のレイヤーを最背面へ">🔻 最背面へ</button>
+    <button type="button" id="fit-item-btn" class="panel-toggle-btn" title="プレビュー全体に合わせる" style="display:none">⛶ 全体</button>
       </div>
       <div class="item-panel-header" style="margin-top:12px">
         <span class="item-panel-title">配置基準(アンカー)</span>
@@ -790,9 +847,103 @@
           <button class="anchor-btn" data-anchor="br">↘</button>
         </div>
       </div>
+      </div>
     </div>
   </div>
 
+    <div class="row">
+    <div class="chip" id="quick-layer-delete-chip"><span class="chip-name">🗑 レイヤーを外す</span></div>
+  <button type="button" id="clear-all-btn" onclick="clearAllItems()" style="flex: 1; background-color: #212529; border: 1px solid #495057; color: #ff6b6b; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 4px;">
+    🗑 一括で外す
+  </button>
+    </div>
+
+    <div class="acc-header" data-acc="event">
+      <span class="section-title">イベント情報(タグに自動反映)</span>
+      <span class="acc-summary" id="acc-summary-event"></span>
+      <span class="acc-chevron" id="acc-chevron-event">▼</span>
+    </div>
+    <div id="acc-body-event">
+  <div class="row">
+    <textarea id="event-paste" class="text-content" rows="3" style="flex:1" placeholder="ライブ情報をまとめて貼り付け(ライブ名・日付・会場を各行)→ 振り分け"></textarea>
+    <button type="button" id="event-paste-btn">振り分け</button>
+  </div>
+  <div class="row">
+    <input type="text" id="event-name" placeholder="ライブ名" style="flex:1">
+  </div>
+  <div class="row">
+    <input type="text" id="event-date" placeholder="日付" style="flex:1">
+    <input type="text" id="event-venue" placeholder="会場" style="flex:1">
+  </div>
+    </div>
+  </div>
+
+  <!-- ===== 補正 ===== -->
+  <div class="edit-group" data-group="adjust">
+  <div class="slider-row">
+    <div class="label-row"><span>明るさ</span><span id="brightness-value">0</span></div>
+    <input type="range" id="brightness-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>コントラスト</span><span id="contrast-value">0</span></div>
+    <input type="range" id="contrast-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>彩度</span><span id="saturation-value">0</span></div>
+    <input type="range" id="saturation-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>色温度</span><span id="temperature-value">0</span></div>
+    <input type="range" id="temperature-slider" min="-100" max="100" step="1">
+  </div>
+    <div class="acc-header" data-acc="levels">
+      <span class="section-title">明暗の細かい調整</span>
+      <span class="acc-summary" id="acc-summary-levels"></span>
+      <span class="acc-chevron" id="acc-chevron-levels">▼</span>
+    </div>
+    <div id="acc-body-levels">
+  <div class="slider-row">
+    <div class="label-row"><span>ハイライト</span><span id="highlights-value">0</span></div>
+    <input type="range" id="highlights-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>シャドウ</span><span id="shadows-value">0</span></div>
+    <input type="range" id="shadows-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>白レベル</span><span id="whites-value">0</span></div>
+    <input type="range" id="whites-slider" min="-100" max="100" step="1">
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>黒レベル</span><span id="blacks-value">0</span></div>
+    <input type="range" id="blacks-slider" min="-100" max="100" step="1">
+  </div>
+    </div>
+  <div class="row" style="margin-top:4px">
+    <button type="button" id="tone-reset-btn" class="panel-toggle-btn">↺ 初期化</button>
+  </div>
+  <div class="acc-header" data-acc="tone">
+    <span class="section-title">トーン合わせ</span>
+    <span class="acc-summary" id="acc-summary-tone"></span>
+    <span class="acc-chevron" id="acc-chevron-tone">▼</span>
+  </div>
+  <div id="acc-body-tone">
+  <div class="chips">
+    <div class="chip" id="tone-save-chip"><span class="chip-name">📌 この写真のトーンを記憶</span></div>
+    <div class="chip" id="tone-apply-chip"><span class="chip-name">▶ 次に開く写真へ適用</span></div>
+  </div>
+  <div class="chips">
+    <div class="chip" id="slot-tone-chip"><span class="chip-name">🎚 枠のトーン合わせ</span></div>
+  </div>
+  <div class="slider-row">
+    <div class="label-row"><span>補正の強さ</span><span id="tone-strength-value"></span></div>
+    <input type="range" id="tone-strength-slider" min="0" max="100" step="1">
+  </div>
+  </div>
+  </div>
+
+  <!-- ===== 効果 ===== -->
+  <div class="edit-group" data-group="fx">
   <div class="acc-header" data-acc="scrim">
     <span class="section-title">スクリム</span>
     <span class="acc-summary" id="acc-summary-scrim"></span>
@@ -825,7 +976,6 @@
   <div class="chips">
     <div class="chip" id="blur-toggle-chip"><span class="chip-name">🖌 ぼかしペン</span></div>
     <div class="chip" id="blur-eraser-chip"><span class="chip-name">🧽 消しゴム</span></div>
-    <div class="chip" id="slot-tone-chip"><span class="chip-name">🎚 枠のトーン合わせ</span></div>
   </div>
   <div class="chips" id="blur-line-row" style="display:none">
     <div class="chip" id="blur-line-chip"><span class="chip-name">📏 直線でぼかす</span></div>
@@ -840,6 +990,18 @@
   </div>
   <div class="row" id="blur-clear-row" style="display:none">
     <button type="button" id="blur-clear-btn">🧹 ぼかしを消す</button>
+  </div>
+  </div>
+
+  <div class="acc-header" data-acc="glass">
+    <span class="section-title">ガラス越しぼかし(全面)</span>
+    <span class="acc-summary" id="acc-summary-glass"></span>
+    <span class="acc-chevron" id="acc-chevron-glass">▼</span>
+  </div>
+  <div id="acc-body-glass">
+  <div class="slider-row">
+    <div class="label-row"><span>すりガラス感</span><span id="glass-blur-value"></span></div>
+    <input type="range" id="glass-blur-slider" min="0" max="15" step="0.6">
   </div>
   </div>
 
@@ -876,111 +1038,49 @@
   </div>
   </div>
 
-  <div class="acc-header" data-acc="glass">
-    <span class="section-title">ガラス越しぼかし(全面)</span>
-    <span class="acc-summary" id="acc-summary-glass"></span>
-    <span class="acc-chevron" id="acc-chevron-glass">▼</span>
-  </div>
-  <div id="acc-body-glass">
-  <div class="slider-row">
-    <div class="label-row"><span>すりガラス感</span><span id="glass-blur-value"></span></div>
-    <input type="range" id="glass-blur-slider" min="0" max="15" step="0.6">
-  </div>
-  </div>
-
-  <div class="acc-header" data-acc="brightness">
-    <span class="section-title">明るさ・コントラスト</span>
-    <span class="acc-summary" id="acc-summary-brightness"></span>
-    <span class="acc-chevron" id="acc-chevron-brightness">▼</span>
-  </div>
-  <div id="acc-body-brightness">
-  <div class="slider-row">
-    <div class="label-row"><span>明るさ</span><span id="brightness-value">0</span></div>
-    <input type="range" id="brightness-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>コントラスト</span><span id="contrast-value">0</span></div>
-    <input type="range" id="contrast-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>彩度</span><span id="saturation-value">0</span></div>
-    <input type="range" id="saturation-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>ハイライト</span><span id="highlights-value">0</span></div>
-    <input type="range" id="highlights-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>シャドウ</span><span id="shadows-value">0</span></div>
-    <input type="range" id="shadows-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>白レベル</span><span id="whites-value">0</span></div>
-    <input type="range" id="whites-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>黒レベル</span><span id="blacks-value">0</span></div>
-    <input type="range" id="blacks-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>色温度</span><span id="temperature-value">0</span></div>
-    <input type="range" id="temperature-slider" min="-100" max="100" step="1">
-  </div>
-  <div class="row" style="margin-top:4px">
-    <button type="button" id="tone-reset-btn" class="panel-toggle-btn">↺ 初期化</button>
-  </div>
-  </div>
-
-  <div class="acc-header" data-acc="tone">
-    <span class="section-title">トーン合わせ</span>
-    <span class="acc-summary" id="acc-summary-tone"></span>
-    <span class="acc-chevron" id="acc-chevron-tone">▼</span>
-  </div>
-  <div id="acc-body-tone">
-  <div class="chips">
-    <div class="chip" id="tone-save-chip"><span class="chip-name">📌 この写真のトーンを記憶</span></div>
-    <div class="chip" id="tone-apply-chip"><span class="chip-name">▶ 次に開く写真へ適用</span></div>
-  </div>
-  <div class="slider-row">
-    <div class="label-row"><span>補正の強さ</span><span id="tone-strength-value"></span></div>
-    <input type="range" id="tone-strength-slider" min="0" max="100" step="1">
-  </div>
-  </div>
-
-  <div class="row" style="display: flex; gap: 8px;">
-  <button type="button" id="clear-all-btn" onclick="clearAllItems()" style="flex: 1; background-color: #212529; border: 1px solid #495057; color: #ff6b6b; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 4px;">
-    🗑 一括で外す
-  </button>
-</div>
-
   <div class="row">
     <button type="button" id="flatten-btn" title="今の見た目(レイヤー・ぼかし・水彩など)を1枚の新しい写真として取り込み直します。取り込み後、改めてぼかしや水彩を掛けられます">🧩 統合して新しい写真にする</button>
   </div>
+  </div>
 
-  <div id="slot-photo-list" style="display:none"></div>
-
+  <!-- ===== 保存 ===== -->
+  <div class="edit-group" data-group="save">
   <div class="row">
     <select id="format-select">
       <option value="jpeg">JPEG</option>
       <option value="png">PNG</option>
     </select>
-    <button type="button" id="save-btn">💾 保存</button>
-    <button type="button" id="zoom-pair-btn" title="等倍とズームの2枚を書き出し(倍率はリールタブの「ズーム差分の倍率」で調整できます。動画アプリでズーム演出用)">🎞 ズーム差分</button>
+    <button type="button" id="save-btn" class="share-primary" style="flex:1">💾 保存</button>
   </div>
+    <div class="acc-header" data-acc="split">
+      <span class="section-title">分割して保存</span>
+      <span class="acc-summary" id="acc-summary-split">2・3・6・9分割</span>
+      <span class="acc-chevron" id="acc-chevron-split">▼</span>
+    </div>
+    <div id="acc-body-split">
   <div class="row">
     <button type="button" id="split2-btn" title="今の見た目をそのまま左右2等分してカルーセル用に保存">◫ 2分割保存</button>
     <button type="button" id="split3-btn" title="今の見た目をそのまま3等分してカルーセル用に保存">◫◫ 3分割保存</button>
     <button type="button" id="split6-btn" title="プロフィールグリッド用 3列×2行(各タイル3:4)。自動で9:8にクロップ">⊞ 6分割保存</button>
     <button type="button" id="split9-btn" title="プロフィールグリッド用 3列×3行(各タイル3:4)。自動で3:4にクロップ">⊞ 9分割保存</button>
   </div>
+    </div>
+    <div class="acc-header" data-acc="batch">
+      <span class="section-title">まとめて・動画用</span>
+      <span class="acc-summary" id="acc-summary-batch">一括合成・ズーム差分</span>
+      <span class="acc-chevron" id="acc-chevron-batch">▼</span>
+    </div>
+    <div id="acc-body-batch">
   <div class="row">
     <label class="filebtn">
       <button type="button" onclick="document.getElementById('bulk-input').click()">🗂 一括合成</button>
       <input type="file" id="bulk-input" accept="image/*" multiple style="display:none">
     </label>
+    <button type="button" id="zoom-pair-btn" title="等倍とズームの2枚を書き出し(倍率はリールタブの「ズーム差分の倍率」で調整できます。動画アプリでズーム演出用)">🎞 ズーム差分</button>
   </div>
-  <div class="acc-header" data-acc="quality" style="margin-top:0">
-    <span class="section-title" style="text-transform:none; font-size:.75rem; font-weight:500;">⚙ 書き出し詳細設定</span>
+    </div>
+  <div class="acc-header" data-acc="quality">
+    <span class="section-title">⚙ 書き出し詳細設定</span>
     <span class="acc-summary" id="acc-summary-quality"></span>
     <span class="acc-chevron" id="acc-chevron-quality">▼</span>
   </div>
@@ -1024,18 +1124,6 @@
     アプリ側の<b>自動保存(カメラロールの自動アップロード)</b>を有効にしておくと、端末に保存するだけで上がるので
     アップロード操作自体が不要になります(ただし通常のライブラリに入り、特定アルバムには振り分けられません)。
   </div>
-
-  <div class="section-title">イベント情報(タグに自動反映)</div>
-  <div class="row">
-    <textarea id="event-paste" class="text-content" rows="3" style="flex:1" placeholder="ライブ情報をまとめて貼り付け(ライブ名・日付・会場を各行)→ 振り分け"></textarea>
-    <button type="button" id="event-paste-btn">振り分け</button>
-  </div>
-  <div class="row">
-    <input type="text" id="event-name" placeholder="ライブ名" style="flex:1">
-  </div>
-  <div class="row">
-    <input type="text" id="event-date" placeholder="日付" style="flex:1">
-    <input type="text" id="event-venue" placeholder="会場" style="flex:1">
   </div>
 </section>
 
@@ -1294,7 +1382,7 @@ const APP_KEY  = 'overlay_v1';
 const VER_FILE = 'overlay-ver.txt';
 
 // ===== AUTO UPDATE（kakeibo.html と同パターン、auto-version.yml が自動更新） =====
-const APP_VERSION = 212;
+const APP_VERSION = 213;
 (function checkUpdate() {
   fetch(VER_FILE + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r) { return r.ok ? r.text() : null; })
@@ -3244,6 +3332,7 @@ function applyPaletteColor(hex) {
 
 // ===== プレビュー描画 =====
 function redrawPreview() {
+  renderGroupMarks();
   var canvas = document.getElementById('preview-canvas');
   var empty = document.getElementById('preview-empty');
   if (!currentPhoto) {
@@ -3402,6 +3491,65 @@ function setupTabs() {
   });
 }
 
+// ===== 編集タブ内のグループ切替(写真/レイヤー/補正/効果/保存) =====
+var editGroup = 'photo';
+var itemSubTab = 'main'; // 選択中レイヤーの設定の表示面(main=文字・画像 / look=見た目 / place=配置)
+function setEditGroup(name) {
+  if (name === editGroup) return;
+  // 操作ボタンが隠れたまま描画モードだけ残ると解除方法が分からなくなるので、離れる時に切る
+  if (editGroup === 'fx' && paintMode) {
+    paintMode = false;
+    blurLineDrag = null;
+    setBlurMode(false); setEraserMode(false);
+    renderBlurRow();
+  }
+  if (editGroup === 'photo' && photoPanMode) {
+    photoPanMode = false;
+    document.getElementById('photo-pan-btn').classList.remove('active');
+  }
+  editGroup = name;
+  document.querySelectorAll('.group-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.group === name); });
+  document.querySelectorAll('.edit-group').forEach(function(g) { g.classList.toggle('active', g.dataset.group === name); });
+  // 前のグループを下までスクロールしていても、新しいグループは先頭から見せる
+  var tab = document.getElementById('tab-edit');
+  if (tab.classList.contains('active')) {
+    var top = tab.getBoundingClientRect().top + window.scrollY - document.querySelector('.tabbar').offsetHeight - 16;
+    if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+  }
+  queueChipScrollHints();
+}
+// 効いている設定があるグループに印を付ける(隠れていても気付けるように)
+function renderGroupMarks() {
+  var c = state.current;
+  var lv = accordionIsActive('levels');
+  setAccSummary('levels', lv ? ('ハ' + (c.highlights || 0) + ' シ' + (c.shadows || 0) + ' 白' + (c.whites || 0) + ' 黒' + (c.blacks || 0)) : 'オフ', lv);
+  var ev = state.event || {};
+  setAccSummary('event', ev.name || ev.venue || ev.date || '未入力', !!(ev.name || ev.venue || ev.date));
+  var use = {
+    layer: c.items.length > 0,
+    adjust: !!(c.brightness || c.contrast || c.saturation || c.temperature || lv || slotToneOn || accordionIsActive('tone')),
+    fx: ['scrim', 'blur', 'watercolor', 'glass'].some(accordionIsActive)
+  };
+  document.querySelectorAll('.group-btn').forEach(function(b) { b.classList.toggle('in-use', !!use[b.dataset.group]); });
+}
+function renderItemSubTab() {
+  document.querySelectorAll('.item-tab-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.sub === itemSubTab); });
+  document.querySelectorAll('.item-sub').forEach(function(s) { s.classList.toggle('active', s.dataset.sub === itemSubTab); });
+  // 色を使わない面(配置、差し替え枠の画像)では抽出カラーを出さない
+  var item = selectedIndex != null ? state.current.items[selectedIndex] : null;
+  var noColor = itemSubTab === 'place' || (itemSubTab === 'main' && item && item.type === 'photoSlot');
+  document.getElementById('item-palette-wrap').style.display = noColor ? 'none' : '';
+  queueChipScrollHints();
+}
+function setupEditGroups() {
+  document.querySelectorAll('.group-btn').forEach(function(b) {
+    b.addEventListener('click', function() { setEditGroup(b.dataset.group); });
+  });
+  document.querySelectorAll('.item-tab-btn').forEach(function(b) {
+    b.addEventListener('click', function() { itemSubTab = b.dataset.sub; renderItemSubTab(); });
+  });
+}
+
 // ===== 素材チップ =====
 function markDirty() {
   state.current.appliedPresetId = null;
@@ -3445,8 +3593,8 @@ function renderChips() {
   wrap.innerHTML = '';
   var items = state.current.items;
   head.style.display = items.length > 1 ? 'flex' : 'none';
-  // 一覧の上のツールバー(最前面へ/最背面へ/全体/✅)。
-  // 全体・✅ は1枚でも使うのでレイヤーが1枚以上あれば表示し、
+  // 「配置」の重なり順ボタン(最前面へ/最背面へ/全体)。
+  // 全体は1枚でも使うのでレイヤーが1枚以上あれば表示し、
   // 各ボタンは未選択・すでに端にいる場合に個別で無効化する
   var orderRow = document.getElementById('layer-order-row');
   orderRow.style.display = items.length > 0 ? 'flex' : 'none';
@@ -3596,7 +3744,7 @@ function renderItemPanel() {
     (item && item.type === 'text') ? 'block' : 'none';
   if (!item || item.type !== 'photoSlot') slotPanMode = false;
   document.getElementById('slot-pan-chip').classList.toggle('active', slotPanMode);
-  // ✅(ハンドル表示)はパネル外(レイヤー一覧の上)にあるので、未選択でも状態を更新する
+  // ✅(ハンドル表示)はパネル外(プレビューの下)にあるので、未選択でも状態を更新する
   document.getElementById('handle-toggle-btn').textContent = handlesVisible ? '✅' : '❎';
   document.getElementById('handle-toggle-btn').classList.toggle('active', !handlesVisible);
   if (!item) { panel.style.display = 'none'; return; }
@@ -3610,6 +3758,9 @@ function renderItemPanel() {
     : (render ? render.name : '(不明)');
   document.getElementById('item-panel-body').style.display = itemPanelCollapsed ? 'none' : 'block';
   document.getElementById('panel-toggle-btn').textContent = itemPanelCollapsed ? '▼' : '▲';
+
+  document.getElementById('item-tab-main').textContent = isText ? '文字' : '画像';
+  renderItemSubTab();
 
   document.getElementById('text-section').style.display = isText ? 'block' : 'none';
   if (isText) {
@@ -3653,9 +3804,6 @@ function renderItemPanel() {
     var ls = item.letterSpacing || 0;
     document.getElementById('text-letterspacing-slider').value = ls;
     document.getElementById('text-letterspacing-value').textContent = ls + '%';
-    var top = item.opacity != null ? item.opacity : 1;
-    document.getElementById('text-opacity-slider').value = top;
-    document.getElementById('text-opacity-value').textContent = Math.round(top * 100) + '%';
   }
 
   document.getElementById('tint-section').style.display = (!isText && !isSlot) ? 'block' : 'none';
@@ -3767,7 +3915,6 @@ function setupItemPanel() {
     handlesVisible = !handlesVisible;
     renderItemPanel(); redrawPreview();
   });
-  // 並び替えはレイヤー一覧の直上にまとめている(アイテムパネルのヘッダーからは撤去済み)
   document.getElementById('layer-to-front-btn').addEventListener('click', function() {
     if (selectedIndex != null) moveItemToFront(selectedIndex);
   });
@@ -4115,13 +4262,6 @@ function setupItemPanel() {
     markDirty(); saveState(state);
     renderItemPanel(); redrawPreview();
   });
-  document.getElementById('text-opacity-slider').addEventListener('input', function(e) {
-    var item = selectedIndex != null ? state.current.items[selectedIndex] : null;
-    if (!item || item.type !== 'text') return;
-    item.opacity = +e.target.value;
-    markDirty(); saveState(state);
-    renderItemPanel(); redrawPreview();
-  });
   document.getElementById('panel-header-delete-btn').addEventListener('click', deleteSelectedLayer);
   document.getElementById('quick-layer-delete-chip').addEventListener('click', deleteSelectedLayer);
   document.getElementById('slot-tone-chip').addEventListener('click', toggleSlotToneMatch);
@@ -4306,6 +4446,7 @@ function renderToneChips() {
   document.getElementById('tone-strength-slider').value = ts;
   document.getElementById('tone-strength-value').textContent = ts + '%';
   setAccSummary('tone', state.settings.applySavedTone ? '次の写真へ適用中' : (st ? '記憶済み' : 'オフ'), !!state.settings.applySavedTone);
+  renderGroupMarks();
 }
 // 起動時: 保存済みの差し替え写真を現在の枠に復元する
 function restoreSlotPhotos() {
@@ -4517,8 +4658,7 @@ function renderBlurRow() {
   var blurOn = !!(state.current.blurMask && state.current.blurMask.points && state.current.blurMask.points.length);
   setAccSummary('blur', blurOn ? 'ON' : 'オフ', blurOn);
   setAccSummary('glass', gb ? gb : 'オフ', !!gb);
-  var brOn = !!(br || ct || sat || hi || sh || wh || bl || tp);
-  setAccSummary('brightness', brOn ? ('明' + br + ' コ' + ct + ' 彩' + sat) : 'オフ', brOn);
+  renderGroupMarks();
 }
 
 function setupBlurRow() {
@@ -5208,9 +5348,12 @@ function setupDrag() {
     if (painting) { painting = false; markDirty(); saveState(state); return; }
     snapGuide = { vx: null, hy: null };
     if (!dragState) return;
+    var movedLayer = dragState.mode === 'move';
     dragState = null;
     markDirty(); saveState(state);
     renderChips();
+    // 触ったレイヤーの設定をすぐ開けるようにする。操作中に画面が動かないよう、指を離してから切り替える
+    if (movedLayer) setEditGroup('layer');
   }
   function releasePointer(evt) {
     activePointers.delete(evt.pointerId);
@@ -5449,7 +5592,7 @@ function syncStickyOffsets() {
   var tb = document.querySelector('.tabbar');
   var tabH = tb ? tb.offsetHeight + 8 : 48;
   root.style.setProperty('--tabbar-h', tabH + 'px');
-  var pw = document.getElementById('preview-wrap');
+  var pw = document.getElementById('edit-sticky');
   var previewH = pw ? pw.offsetHeight : 0;
   root.style.setProperty('--sticky-h', (tabH + previewH + 8) + 'px');
 }
@@ -6836,6 +6979,7 @@ function clearBulkResults() {
       'OK … 破棄して続ける\nキャンセル … 中止する')) return false;
   bulkResults.forEach(function(r) { URL.revokeObjectURL(r.url); });
   bulkResults = [];
+  setEditGroup('save'); // 書き出し結果の一覧は「保存」にある
   return true;
 }
 // 一覧の全件を順に保存する。iOS Safari は連続ダウンロードを止めることがあるため、
@@ -6982,6 +7126,7 @@ async function openViewerSourceInEditor() {
     if (r.regenerable) setPendingRegen(r);
     closeBulkViewer();
     switchTab('edit');
+    setEditGroup('layer');
     showMessage('元の写真を編集タブに読み込みました', 'success');
   } catch (e) {
     showMessage(e.message, 'error');
@@ -7389,6 +7534,7 @@ function placeAssetToLayout(id) {
   selectedIndex = state.current.items.length - 1;
   markDirty(); saveState(state);
   switchTab('edit');
+  setEditGroup('layer');
   renderChips(); renderItemPanel(); redrawPreview();
   showMessage('レイアウトに追加しました', 'success');
 }
@@ -8174,8 +8320,8 @@ function renderScrimRow() {
   document.getElementById('scrim-range-value').textContent = scrim.range + '%';
   setAccSummary('scrim', on ? (scrim.pos === 'bottom' ? '下' : '上') + ' ' + Math.round(scrim.strength * 100) + '%' : 'オフ', on);
 }
-// ===== 編集タブのアコーディオン(スクリム/ぼかし/水彩/ガラス/明るさ/トーン合わせ) =====
-var ACCORDION_KEYS = ['scrim', 'blur', 'watercolor', 'glass', 'brightness', 'tone', 'quality'];
+// ===== 編集タブのアコーディオン(スクリム/ぼかし/水彩/ガラス/明暗/トーン合わせ/書き出し) =====
+var ACCORDION_KEYS = ['scrim', 'blur', 'watercolor', 'glass', 'levels', 'tone', 'split', 'batch', 'quality', 'event'];
 var accordionOpen = {};
 function setAccSummary(key, text, active) {
   var el = document.getElementById('acc-summary-' + key);
@@ -8199,9 +8345,7 @@ function accordionIsActive(key) {
     case 'blur': return !!(state.current.blurMask && state.current.blurMask.points && state.current.blurMask.points.length);
     case 'watercolor': return !!(state.current.watercolor && state.current.watercolor.on);
     case 'glass': return !!(state.current.glassBlur);
-    case 'brightness': return !!(state.current.brightness || state.current.contrast || state.current.saturation ||
-      state.current.highlights || state.current.shadows || state.current.whites || state.current.blacks ||
-      state.current.temperature);
+    case 'levels': return !!(state.current.highlights || state.current.shadows || state.current.whites || state.current.blacks);
     case 'tone': return !!state.settings.applySavedTone;
     case 'quality': return state.settings.format === 'jpeg' && Math.round((state.settings.quality != null ? state.settings.quality : 0.92) * 100) !== 92;
     default: return false;
@@ -8557,6 +8701,7 @@ async function init() {
   setupBlurRow();
   setupWatercolorRow();
   setupAccordions();
+  setupEditGroups();
   setupBulkViewer();
   setupRegenRow();
   setupGuideAssistant();

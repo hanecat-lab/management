@@ -1042,13 +1042,26 @@ function looseHtml(loose, block) {
     (split ? repos.map(r => block(r, byOrder(loose.filter(a => a.repo === r)))).join('') : block('', byOrder(loose.slice())));
 }
 function toggleRepos() { state.splitRepos = !state.splitRepos; saveState(); render(); }
+// ===== 改訂されたアプリ =====
+function revised() { return visibleApps().filter(a => a.revised).sort((x, y) => y.revised - x.revised); }
+function revisedHtml(title, draw) {   // 改訂を見つけた日ごとに、新しい順に並べる
+  const l = revised(), day = a => usedText(a.revised).split(' ')[0], days = [...new Set(l.map(day))];
+  return l.length ? '<div class="desk-note">前に開いた後で直されたアプリです。開くと、ここから外れます</div>' + days.map(d => title(d) + draw(l.filter(a => day(a) === d))).join('')
+                  : '<div class="empty">改訂されたアプリはありません</div>';
+}
+function revisedTab() {   // 開いて冊数が減ったら、札の数字も合わせる
+  const b = [...document.querySelectorAll('#tabs .tab')].find(x => x.dataset.tab === 'rev'), t = tabsList().find(x => x.key === 'rev');
+  if (b) { if (t) b.textContent = t.label; else b.remove(); }
+}
 function tabsList() {
-  const t = [{ key: 'fav', label: '★ よく使う' }, { key: 'recent', label: '最近' }, { key: 'all', label: 'すべて' }];
+  const t = [{ key: 'fav', label: '★ よく使う' }, { key: 'recent', label: '最近' }, { key: 'all', label: 'すべて' }], rev = revised().length;
+  if (rev || state.tab === 'rev') t.push({ key: 'rev', label: rev ? `改訂 ${rev}` : '改訂' });   // 改訂された本がある時だけ札を立てる（見ている間は、0冊になっても残す）
   cache.repos.forEach(r => t.push({ key: 'repo:' + r, label: r }));
   return t;
 }
 // 開いた時のタブは起動時に1回だけ決める（★を付けた途端に表示が切り替わらないように）
 const startTab = state.favs.some(id => cache.apps[id] && !state.hidden[id] && !isSecret(id)) ? 'fav' : 'all';
+if (state.tab === 'rev' && !revised().length) state.tab = '';   // 起動した時に1冊もなければ、いつものタブから始める
 function currentTab() {
   const keys = tabsList().map(t => t.key);
   if (state.tab && keys.includes(state.tab)) return state.tab;
@@ -1065,7 +1078,7 @@ function render() {
   document.body.classList.toggle('editing', editing);
   const tab = currentTab();
   document.getElementById('tabs').innerHTML = tabsList().map(t =>
-    `<button class="tab${t.key === tab ? ' on' : ''}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
+    `<button class="tab${t.key === tab ? ' on' : ''}" data-tab="${esc(t.key)}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
 
   const list = document.getElementById('list');
   const q = document.getElementById('q').value.trim().toLowerCase();
@@ -1095,6 +1108,8 @@ function render() {
   } else if (tab === 'recent') {
     const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
     list.innerHTML = section('', rec, null) || '<div class="empty">まだありません</div>';
+  } else if (tab === 'rev') {
+    list.innerHTML = revisedHtml(d => `<h2>${esc(d)}</h2>`, l => section('', l, null));
   } else if (tab === 'all') {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));   // フォルダーに入っていないアプリ
     list.innerHTML = `<h2>フォルダー</h2><div class="grid" data-sort="folders">${publicFolders().map(folderTile).join('')}
@@ -1170,7 +1185,7 @@ function renderShelf() {
   document.body.classList.toggle('editing', editing);
   const tab = currentTab();
   document.getElementById('tabs').innerHTML = tabsList().map(t =>
-    `<button class="tab${t.key === tab ? ' on' : ''}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
+    `<button class="tab${t.key === tab ? ' on' : ''}" data-tab="${esc(t.key)}" onclick="setTab('${t.key.replace(/'/g, "\\'")}')">${esc(t.label)}</button>`).join('');
   const list = document.getElementById('list');
   const q = document.getElementById('q').value.trim();
   const apps = visibleApps();
@@ -1200,6 +1215,8 @@ function renderShelf() {
   } else if (tab === 'recent') {
     const rec = state.recent.map(r => cache.apps[r.id]).filter(a => a && !state.hidden[a.id] && !isSecret(a.id));
     list.innerHTML = rec.length ? `<div class="desk-note">アプリを使うと、その本がいちばん上に載ります（20冊まで）</div><div class="desk">${rec.map(flat).join('')}</div>` : '<div class="empty">まだありません</div>';
+  } else if (tab === 'rev') {
+    list.innerHTML = revisedHtml(d => `<div class="shelf-title">${esc(d)}</div>`, l => coverShelf(l, null));
   } else if (tab === 'all') {
     const loose = apps.filter(a => !folderById(state.folderOf[a.id]));
     list.innerHTML =
@@ -2000,7 +2017,7 @@ function openApp(id, fromEl) {
   const a = cache.apps[id];
   if (!a) return;
   if (a.revised) {   // 開いたら改訂の帯を外す
-    a.revised = 0; saveCache();
+    a.revised = 0; saveCache(); revisedTab();
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
   if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl); giftTaken(id); return r; }
