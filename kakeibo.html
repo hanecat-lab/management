@@ -5202,7 +5202,8 @@ class AppErrorBoundary extends React.Component {
 ReactDOM.createRoot(document.getElementById("root")).render(<AppErrorBoundary><App /></AppErrorBoundary>);
 </script>
 <script>
-// 起動高速化ブートローダー：JSX変換結果をlocalStorageにキャッシュし、
+// 起動高速化ブートローダー：JSX変換結果をIndexedDBにキャッシュし、
+// （localStorageは全アプリ共用で約5MBしかないため、約440KBある変換結果は置かない）
 // 2回目以降はBabelのダウンロードも変換もスキップする。バージョンが変わると自動で再変換。
 (function () {
   var src = document.getElementById('appsrc').textContent;
@@ -5210,16 +5211,38 @@ ReactDOM.createRoot(document.getElementById("root")).render(<AppErrorBoundary><A
   var VER = m ? +m[1] : 0;
   var KEY = 'kb_compiled';
   function run(code) { (0, eval)(code); }
-  var cached = null;
-  try { cached = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-  if (cached && cached.v === VER && cached.code) { run(cached.code); return; }
+  try { localStorage.removeItem(KEY); } catch (e) {}   // 以前localStorageに置いていた控えを片付ける
+  function openDb(ok, ng) {
+    try {
+      var q = indexedDB.open('kb_cache', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('c'); };
+      q.onsuccess = function () { ok(q.result); };
+      q.onerror = q.onblocked = ng;
+    } catch (e) { ng(); }
+  }
+  var started = false;
+  function start(code) { if (started) return; started = true; if (code) run(code); else compile(); }
+  setTimeout(function () { start(); }, 1500);   // 控えを読めない時は待たずに変換する
+  openDb(function (db) {
+    try {
+      var g = db.transaction('c').objectStore('c').get(KEY);
+      g.onsuccess = function () { var c = g.result; db.close(); start(c && c.v === VER ? c.code : ''); };
+      g.onerror = function () { db.close(); start(); };
+    } catch (e) { start(); }
+  }, function () { start(); });
+  function compile() {
   var s = document.createElement('script');
   s.src = 'https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js';
   s.onload = function () {
     try {
       var out = Babel.transform(src, { presets: [['react', { runtime: 'classic' }]] }).code;
       run(out);
-      try { localStorage.setItem(KEY, JSON.stringify({ v: VER, code: out })); } catch (e) {}
+      openDb(function (db) {
+        try {
+          var t = db.transaction('c', 'readwrite'); t.objectStore('c').put({ v: VER, code: out }, KEY);
+          t.oncomplete = t.onerror = t.onabort = function () { db.close(); };
+        } catch (e) {}
+      }, function () {});
     } catch (e) {
   console.error(e);
 
@@ -5234,6 +5257,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(<AppErrorBoundary><A
     document.getElementById('root').innerHTML = '<div style="padding:40px;text-align:center;color:#C04040">ネットワークエラー。再読み込みしてください</div>';
   };
   document.head.appendChild(s);
+  }
 })();
 </script>
 </body>
