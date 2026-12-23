@@ -2241,15 +2241,17 @@ async function openFullBackup() {
   let dbs = [], usage = '';
   try { if (indexedDB.databases) dbs = (await indexedDB.databases()).map(d => d.name).filter(Boolean); } catch (e) {}
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.usage) usage = kb(e.usage); } } catch (e) {}
+  try { bkPhotos = await readPhotos(); } catch (e) { bkPhotos = null; }
+  const photoSize = (bkPhotos || []).reduce((t, x) => t + x.data.length, 0);
   document.getElementById('editBody').innerHTML = `<h3>全アプリのデータ</h3>
     <div style="font-size:.8rem">ランチャーの中で使ったアプリの記録・設定を、1つのファイルにまとめます。<br>
       前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
-    <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）</label>
+    <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）${!bkPhotos ? '<br>⚠ アプリの写真を読み出せませんでした。画面を開き直してください' : bkPhotos.length ? `＋アプリの写真 ${bkPhotos.length}枚（約${kb(photoSize)}）` : ''}</label>
     <label>アプリごとの大きさ（合計 約${kb(used)}・押すと内訳）</label>
     <div class="bklist">${groups.map(row).join('') || 'ありません'}</div>
     ${storeFull || storeLow ? '<div style="font-size:.76rem;margin-top:6px">⚠ 保存場所は全アプリで共用です。先に書き出してから、上にある大きい記録のアプリで、古い記録を整理してください。</div>' : ''}
-    <label>書き出さないもの: 作り直せる控え、AIの接続キー（戻した後に入れ直します）、写真・動画などの一時データ</label>
-    <div class="bklist">${dbs.length ? dbs.map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
+    <label>書き出さないもの: 作り直せる控え、AIの接続キー（戻した後に入れ直します）、写真・動画の編集途中のデータ</label>
+    <div class="bklist">${dbs.length ? dbs.filter(n => n !== PHOTO_DB).map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
       ${usage ? `<div style="margin-top:4px"><span>この端末でランチャー全体が使っている容量</span><span>約${usage}</span></div>` : ''}</div>
     <div style="font-size:.72rem;color:#a5362a;margin-top:6px">中身は実際の記録です。公開の場所には置かず、ファイルアプリか非公開の care-data-backup に保存してください。</div>
     <div class="acts"><button onclick="closeSheet('editBg')">閉じる</button>
@@ -2258,10 +2260,35 @@ async function openFullBackup() {
     <input type="file" id="fullImport" accept=".json,application/json" style="display:none" onchange="importAll(event)">`;
   document.getElementById('editBg').classList.add('show');
 }
+// ===== アプリの写真の控え =====
+// こみちは、写真を記録（localStorage）と別の IndexedDB に置いている。記録には写真の目印だけが残るので、写真も一緒に書き出す。
+// 入れ物の形（名前・版・store・keyPath）は、こみち（komichi.html の「写真の保存場所」）と同じにする
+const PHOTO_DB = 'komichi-photos', PHOTO_STORE = 'photos';
+let bkPhotos = [];   // 書き出しの画面を開いた時に読んでおく。null なら読めなかった
+function photoDb(make) {   // make でなければ、まだ無い時に作らず null を返す
+  return new Promise((ok, ng) => {
+    let none = false; const q = indexedDB.open(PHOTO_DB, 1), t = setTimeout(() => ng(new Error('返事がありません')), 6000);
+    q.onupgradeneeded = () => { if (make) q.result.createObjectStore(PHOTO_STORE, { keyPath: 'id' }); else { none = true; q.transaction.abort(); } };
+    q.onsuccess = () => { clearTimeout(t); ok(q.result); };
+    q.onerror = e => { clearTimeout(t); if (none) { e.preventDefault(); ok(null); } else ng(q.error); };
+  });
+}
+function photoRun(db, mode, fn) {
+  return new Promise((ok, ng) => { const t = db.transaction(PHOTO_STORE, mode), r = fn(t.objectStore(PHOTO_STORE)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ng(t.error); });
+}
+async function readPhotos() { const db = await photoDb(); if (!db) return []; try { return await photoRun(db, 'readonly', s => s.getAll()); } finally { db.close(); } }
+async function writePhotos(list) {   // 書いてから数え直し、そろっていなければ失敗にする
+  const db = await photoDb(true);
+  try {
+    await photoRun(db, 'readwrite', s => { list.forEach(x => s.put(x)); });
+    const ids = new Set(await photoRun(db, 'readonly', s => s.getAllKeys())); if (!list.every(x => ids.has(x.id))) throw new Error('書いた写真がそろいません');
+  } finally { db.close(); }
+}
 function exportAll() {
+  if (!bkPhotos && !confirm('アプリの写真を読み出せませんでした。写真の入らないファイルになります。\nこのまま書き出しますか？')) return;
   const items = {}; backupKeys().forEach(k => { items[k] = localStorage.getItem(k); });
   const now = new Date();
-  const data = { kind: FULL_BK_KIND, version: 1, exportedAt: now.toISOString(), origin: location.origin, count: Object.keys(items).length, items };
+  const data = { kind: FULL_BK_KIND, version: 1, exportedAt: now.toISOString(), origin: location.origin, count: Object.keys(items).length, items, photos: { [PHOTO_DB]: bkPhotos || [] } };
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   const p2 = n => String(n).padStart(2, '0');
@@ -2270,18 +2297,20 @@ function exportAll() {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   state.lastFullBackup = Date.now(); saveState();
   closeSheet('editBg'); updateBackupNote();
-  setStatus(`📦 ${data.count}件を書き出しました`);
+  setStatus(`📦 ${data.count}件${bkPhotos && bkPhotos.length ? `と写真${bkPhotos.length}枚` : ''}を書き出しました`);
 }
 function importAll(ev) {
   const file = ev.target.files[0]; if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     let data;
     try { data = JSON.parse(reader.result); } catch (e) { alert('ファイルを読めませんでした: ' + e.message); return; }
     if (!data || data.kind !== FULL_BK_KIND || !data.items || typeof data.items !== 'object') { alert('「全アプリのデータ」のファイルではありません'); return; }
     const keys = Object.keys(data.items).filter(k => typeof data.items[k] === 'string' && !REMAKE.includes(k));
     const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '日時不明';
     if (!confirm(`${when} に書き出した ${keys.length}件 を読み込みます。\n\n同じ名前の記録は、ファイルの内容で上書きされます。ファイルにない記録はそのまま残ります。\n心配なときは、先に今のデータを書き出してください。\n\n読み込みますか？`)) return;
+    const photos = ((data.photos || {})[PHOTO_DB] || []).filter(x => x && /^kphoto:[0-9a-f]{64}$/.test(x.id) && /^data:image\//.test(x.data));
+    if (photos.length) try { await writePhotos(photos); } catch (e) { alert('写真を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
     let ok = 0; const failed = [];
     keys.forEach(k => { try { localStorage.setItem(k, data.items[k]); ok++; } catch (e) { failed.push(k); } });
     alert(failed.length ? `${ok}件を読み込みました。容量が足りず ${failed.length}件 は読み込めませんでした:\n${failed.join('\n')}` : `${ok}件を読み込みました。画面を読み直します`);
