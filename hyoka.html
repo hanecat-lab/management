@@ -849,6 +849,14 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
+  /* ---- 見た目を変えずに、押せる範囲だけ広げる ---- */
+  .fav-btn, .wl-promote-btn, .store-url-btn, .blank-badge { position:relative; }
+  .fav-btn::after, .wl-promote-btn::after, .store-url-btn::after, .cast-diary-btn::after, .blank-badge::after { content:''; position:absolute; inset:-12px -4px; }
+  .cast-diary-btn::after { inset:-12px -10px; }
+  .blank-badge::after { inset:-8px 0; }
+  .fav-btn::after { inset:-8px -4px; }
+  .store-url-btn::after { inset:-12px -8px; }
+  .wl-row .wl-promote-btn::after { inset:-7px -6px; }
   /* ---- 保存ボタンの固定 ---- */
   .form-actions { position:sticky; bottom:-48px; z-index:5; margin:0 -16px; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--bg2) 78%, transparent); }
   .form-actions .submit-btn { margin-top:0; }
@@ -979,7 +987,7 @@
     <div class="modal-handle"></div>
     <div class="modal-title">
       <span id="form-title">新規記録</span>
-      <button class="modal-close" onclick="closeForm()">✕</button>
+      <button class="modal-close" onclick="requestCloseForm()">✕</button>
     </div>
     <div id="f-draft-info" style="display:none;align-items:center;gap:10px;margin-bottom:14px;padding:8px 12px;border:1px solid rgba(255,209,102,.4);background:rgba(255,209,102,.1);border-radius:10px;font-size:.8rem">
       <span style="flex:1">書きかけの内容を復元しました</span>
@@ -1011,8 +1019,8 @@
       <label class="form-label">指名キャスト名</label>
       <div class="ac-wrap" id="ac-cast-wrap">
         <input type="text" class="form-input" id="f-cast" placeholder="キャスト名を入力" autocomplete="off"
-          oninput="acFilter('cast');checkNewCast()" onfocus="acOpen('cast')"
-          onblur="acBlur('cast');checkNewCast()">
+          oninput="acFilter('cast')" onfocus="acOpen('cast')"
+          onblur="acBlur('cast')">
         <div class="ac-list" id="ac-cast-list"></div>
       </div>
     </div>
@@ -1318,6 +1326,7 @@ document.querySelectorAll('.modal-overlay').forEach(function(m) {
       m.style.setProperty('--drag', dy + 'px');
       sheet.style.transition = sheet.style.transform = '';
       m.querySelector('.modal-close').click();
+      if (m.classList.contains('open')) m.style.removeProperty('--drag');
     } else {
       sheet.style.transition = 'transform .2s ease-out';
       sheet.style.transform = '';
@@ -1386,6 +1395,7 @@ function scrollToTop() {
 // ===== 新規記録の下書き =====
 const DRKEY = 'hyoka_drafts_v1';
 var draftKey = null;      // null = 下書き対象外（編集中など）
+var editBaseline = '';    // 編集フォームを開いた直後の内容
 var draftBaseline = '';   // 開いた直後の内容。これと同じなら下書きは残さない
 const DRAFT_FIELDS = ['f-date','f-store','f-cast','f-location','f-amount','f-course','f-episode','f-bd-base','f-bd-nominate','f-bd-option','f-bd-transport'];
 function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRKEY) || '{}'); } catch(e) { return {}; } }
@@ -1400,7 +1410,6 @@ function writeForm(o) {
   formCospa = o.cospa || '';
   document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.cospa === formCospa); });
   selectCat(o.cat || '');
-  checkNewCast();
   showBreakdown(hasBreakdownInput());
 }
 function beginDraft(key) {
@@ -2246,8 +2255,6 @@ function openAddForm() {
   formCospa = '';
   document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.remove('active'); });
   document.getElementById('f-kiss').checked = false;
-  var kg = document.getElementById('kiss-form-group');
-  if (kg) kg.style.display = '';
   renderCatSelect();
   document.getElementById('delete-btn').style.display = 'none';
   document.getElementById('form-modal').classList.add('open');
@@ -2275,16 +2282,22 @@ function openEditForm(id) {
   document.getElementById('f-kiss').checked = e.kiss || false;
   selectCat(e.category);
   document.getElementById('delete-btn').style.display = 'block';
+  editBaseline = JSON.stringify(readForm());
   document.getElementById('form-modal').classList.add('open');
 }
 
+// 利用者の操作で閉じるとき。編集中は下書きが残らないため、変更があれば確認する
+function requestCloseForm() {
+  if (editId && JSON.stringify(readForm()) !== editBaseline && !confirm('変更を保存せずに閉じますか？')) return;
+  closeForm();
+}
 function closeForm() {
   pendingWlPromote = null;
   if (draftKey !== null && loadDrafts()[draftKey]) showToast('下書きを残しました');
   draftKey = null;
   hideModal('form-modal');
 }
-function bgCloseForm(e) { if (e.target.id === 'form-modal') closeForm(); }
+function bgCloseForm(e) { if (e.target.id === 'form-modal') requestCloseForm(); }
 
 function selectCat(cat) {
   formCat = cat;
@@ -2525,6 +2538,7 @@ function refreshSliderBg(sl) {
 }
 
 function saveEntry() {
+  if (!document.getElementById('f-cast').value.trim() && !confirm('キャスト名が空です。このまま保存しますか？')) return;
   const list = load();
   const entry = {
     id:           editId || uid(),
@@ -3251,7 +3265,6 @@ function openAddFormForCast(castKey, category) {
   document.getElementById('f-cast').value = parts[0] || '';
   if (category) selectCat(category);
   applyStoreLoc(parts[1] || '');
-  checkNewCast();
   fillFromLastVisit(castKey);
   beginDraft('cast:' + castKey);
 }
@@ -3281,7 +3294,6 @@ function promoteWatchlist(storeName, id, category, ev) {
   document.getElementById('f-cast').value = item.name || '';
   if (category) selectCat(category);
   applyStoreLoc(storeName);
-  checkNewCast();
   pendingWlPromote = { storeName: storeName, id: id };
   beginDraft('wl:' + id);
 }
@@ -3582,19 +3594,6 @@ function getCastNames() {
   return names.sort();
 }
 
-function checkNewCast() {
-  var castName = (document.getElementById('f-cast') || {}).value || '';
-  var storeName = (document.getElementById('f-store') || {}).value || '';
-  castName = castName.trim();
-  var kissGroup = document.getElementById('kiss-form-group');
-  if (!kissGroup) return;
-  if (!castName.length) { kissGroup.style.display = ''; return; }
-  var alreadyKissed = load().some(function(e) {
-    return e.castName === castName && e.storeName === storeName.trim() && e.kiss;
-  });
-  kissGroup.style.display = alreadyKissed ? 'none' : '';
-}
-
 function acOpen(field) {
   acFilter(field);
 }
@@ -3623,8 +3622,7 @@ function acPick(field, value) {
   const input = document.getElementById('f-' + field);
   if (input) input.value = value;
   acClose(field);
-  if (field === 'store') { applyStoreLoc(value); checkNewCast(); }
-  if (field === 'cast') checkNewCast();
+  if (field === 'store') applyStoreLoc(value);
   saveDraft();
 }
 
