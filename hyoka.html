@@ -849,6 +849,28 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
+  /* ---- 保存ボタンの固定 ---- */
+  .form-actions { position:sticky; bottom:-48px; z-index:5; margin:0 -16px; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--bg2) 78%, transparent); }
+  .form-actions .submit-btn { margin-top:0; }
+  /* ---- 絞り込み・並び替え ---- */
+  #filter-row { display:flex; align-items:center; gap:8px; padding:8px 12px 4px; }
+  #filter-toggle { flex:1; min-width:0; display:flex; align-items:center; gap:6px; padding:8px 12px; border-radius:18px; border:1px solid var(--border); background:var(--bg2); color:var(--text2); font-size:.78rem; cursor:pointer; text-align:left; }
+  #filter-toggle.on { border-color:var(--neon-cyan); color:var(--neon-cyan); }
+  #filter-summary { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row-btn { flex-shrink:0; padding:8px 12px; border-radius:18px; border:1px solid var(--border); background:var(--bg2); color:var(--text2); font-size:.76rem; white-space:nowrap; cursor:pointer; }
+  #filter-row .add-btn { width:36px; height:36px; flex-shrink:0; }
+  #app.filters-closed #tag-filter-bar, #app.filters-closed .sort-bar, #app.filters-closed #cast-sort-bar, #app.filters-closed #store-sort-bar { display:none !important; }
+  /* ---- 未記入 ---- */
+  .blank-badge { padding:3px 9px; border-radius:8px; border:1px solid rgba(255,209,102,.5); background:rgba(255,209,102,.1); color:var(--gold); font-size:.72rem; cursor:pointer; }
+  /* ---- 横スワイプ ---- */
+  .cast-card { touch-action:pan-y; }
+  .swipe-hint { position:fixed; z-index:50; display:flex; align-items:center; justify-content:center; overflow:hidden; white-space:nowrap; border-radius:12px; font-size:.8rem; font-weight:700; pointer-events:none; color:var(--text2); background:rgba(255,255,255,.05); }
+  .swipe-hint.ready { color:#000; background:var(--neon-cyan); }
+  .swipe-hint.fav.ready { background:var(--gold); }
+  /* ---- 金額の内訳 ---- */
+  .bd-toggle { padding:6px 12px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text2); font-size:.78rem; cursor:pointer; }
+  .bd-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin-top:10px; }
+  #f-amount[readonly] { opacity:.65; }
   </style>
 </head>
 <body>
@@ -883,7 +905,7 @@
 <div id="app">
   <div class="header">
     <div class="header-top">
-      <span class="app-title">評価</span>
+      <span class="app-title" role="button" style="cursor:pointer" onclick="scrollToTop()">評価</span>
       <div class="view-toggle">
         <button class="view-btn active" id="view-btn-casts" onclick="switchView('casts')">キャスト</button>
         <button class="view-btn" id="view-btn-stores" onclick="switchView('stores')">店舗</button>
@@ -901,6 +923,12 @@
   </div>
 
   <div id="backup-reminder" style="display:none"></div>
+  <div id="filter-row">
+    <button id="filter-toggle" onclick="toggleFilterPanel()"><span id="filter-summary"></span><span id="filter-arrow" style="flex-shrink:0">▾</span></button>
+    <button class="row-btn" id="filter-clear" onclick="clearAllFilters()">✕ 解除</button>
+    <button class="row-btn" id="wl-all-btn" onclick="openWatchlistAll()">👀 気になる一覧</button>
+    <button class="add-btn" id="store-add-btn" onclick="openStoreAddModal()">＋</button>
+  </div>
   <div id="tag-filter-bar"></div>
   <div class="sort-bar">
     <span class="sort-label">ソート：</span>
@@ -926,8 +954,6 @@
     <button class="sort-btn active" data-ssort="lastDate" onclick="setStoreSort(this,'lastDate')">最終訪問日</button>
     <button class="sort-btn" data-ssort="count" onclick="setStoreSort(this,'count')">訪問回数</button>
     <button class="sort-btn" data-ssort="amount" onclick="setStoreSort(this,'amount')">合計金額</button>
-    <button class="sort-btn" style="margin-left:auto" onclick="openWatchlistAll()">👀 気になる一覧</button>
-    <button class="add-btn" onclick="openStoreAddModal()">＋</button>
   </div>
   <div id="store-list"></div>
   <div id="stats-view"></div>
@@ -1017,6 +1043,19 @@
       </div>
     </div>
 
+    <div class="form-group">
+      <button type="button" class="bd-toggle" id="bd-toggle" onclick="toggleBreakdown()">内訳を入力 ▾</button>
+      <div id="bd-panel" style="display:none">
+        <div class="bd-grid">
+          <div><label class="form-label">基本料金</label><input type="number" class="form-input" id="f-bd-base" placeholder="0" inputmode="numeric" oninput="syncBreakdown()"></div>
+          <div><label class="form-label">指名料</label><input type="number" class="form-input" id="f-bd-nominate" placeholder="0" inputmode="numeric" oninput="syncBreakdown()"></div>
+          <div><label class="form-label">オプション</label><input type="number" class="form-input" id="f-bd-option" placeholder="0" inputmode="numeric" oninput="syncBreakdown()"></div>
+          <div><label class="form-label">交通費</label><input type="number" class="form-input" id="f-bd-transport" placeholder="0" inputmode="numeric" oninput="syncBreakdown()"></div>
+        </div>
+        <div class="settings-hint" style="margin-top:6px">合計が「金額」に自動で入ります。</div>
+      </div>
+    </div>
+
     <div class="form-group" id="kiss-form-group" style="margin-top:12px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.9rem;color:var(--text2)">
         <input type="checkbox" id="f-kiss" style="width:18px;height:18px;accent-color:var(--neon-pink);cursor:pointer">
@@ -1031,7 +1070,7 @@
       <textarea class="form-input form-textarea" id="f-episode" rows="4" placeholder="この日のキャストとのエピソードを記録…"></textarea>
     </div>
 
-    <button class="submit-btn" onclick="saveEntry()">保存する</button>
+    <div class="form-actions"><button class="submit-btn" onclick="saveEntry()">保存する</button></div>
     <button class="delete-btn" id="delete-btn" style="display:none" onclick="deleteEntry()">この記録を削除</button>
   </div>
 </div>
@@ -1288,11 +1327,67 @@ document.querySelectorAll('.modal-overlay').forEach(function(m) {
   sheet.addEventListener('pointercancel', end);
 });
 
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+}
+// キャストカードの横スワイプ：右で「＋記録」、左で「★」
+(function() {
+  var list = document.getElementById('cast-list');
+  var THRESHOLD = 80;
+  var s = null, swallowClick = false;
+  list.addEventListener('pointerdown', function(ev) {
+    var card = ev.target.closest('.cast-card');
+    if (!card || !ev.isPrimary) return;
+    s = { card: card, x: ev.clientX, y: ev.clientY, dx: 0, hint: null };
+  });
+  list.addEventListener('pointermove', function(ev) {
+    if (!s) return;
+    var dx = ev.clientX - s.x, dy = ev.clientY - s.y;
+    if (!s.hint) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { s = null; return; }
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      s.rect = s.card.getBoundingClientRect();
+      s.hint = document.createElement('div');
+      document.body.appendChild(s.hint);
+      s.card.setPointerCapture(ev.pointerId);
+      s.card.style.transition = 'none';
+      document.body.style.webkitUserSelect = document.body.style.userSelect = 'none';
+    }
+    s.dx = Math.max(-130, Math.min(130, dx));
+    var right = s.dx > 0, w = Math.max(0, Math.abs(s.dx) - 6);
+    s.card.style.transform = 'translateX(' + s.dx + 'px)';
+    s.hint.className = 'swipe-hint' + (right ? '' : ' fav') + (Math.abs(s.dx) >= THRESHOLD ? ' ready' : '');
+    s.hint.textContent = right ? '＋記録' : (s.card.classList.contains('fav-card') ? '★を外す' : '★ 登録');
+    s.hint.style.cssText = 'top:' + s.rect.top + 'px;height:' + s.rect.height + 'px;width:' + w + 'px;left:' + (right ? s.rect.left : s.rect.right - w) + 'px';
+  });
+  function end(ev) {
+    if (!s) return;
+    var g = s;
+    s = null;
+    if (!g.hint) return;
+    g.hint.remove();
+    g.card.style.transition = 'transform .2s ease-out';
+    g.card.style.transform = '';
+    document.body.style.webkitUserSelect = document.body.style.userSelect = '';
+    swallowClick = true;
+    setTimeout(function() { swallowClick = false; }, 60);
+    if (ev.type !== 'pointerup' || Math.abs(g.dx) < THRESHOLD) return;
+    var btn = g.card.querySelector(g.dx > 0 ? '[data-addreckey]' : '[data-favkey]');
+    if (g.dx > 0) openAddFormForCast(btn.dataset.addreckey, btn.dataset.addreccat);
+    else toggleCastFav(btn);
+  }
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+  list.addEventListener('click', function(ev) {
+    if (swallowClick) { swallowClick = false; ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
+})();
+
 // ===== 新規記録の下書き =====
 const DRKEY = 'hyoka_drafts_v1';
 var draftKey = null;      // null = 下書き対象外（編集中など）
 var draftBaseline = '';   // 開いた直後の内容。これと同じなら下書きは残さない
-const DRAFT_FIELDS = ['f-date','f-store','f-cast','f-location','f-amount','f-course','f-episode'];
+const DRAFT_FIELDS = ['f-date','f-store','f-cast','f-location','f-amount','f-course','f-episode','f-bd-base','f-bd-nominate','f-bd-option','f-bd-transport'];
 function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRKEY) || '{}'); } catch(e) { return {}; } }
 function readForm() {
   var o = { cat: formCat, cospa: formCospa, kiss: document.getElementById('f-kiss').checked };
@@ -1306,6 +1401,7 @@ function writeForm(o) {
   document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.cospa === formCospa); });
   selectCat(o.cat || '');
   checkNewCast();
+  showBreakdown(hasBreakdownInput());
 }
 function beginDraft(key) {
   draftKey = key;
@@ -1701,6 +1797,7 @@ function renderList() {
             ${e.cospa ? `<div class="entry-cospa">${esc(e.cospa)}</div>` : ''}
           </div>
         </div>
+        ${isBlankEntry(e) ? '<span class="blank-badge">✏️ エピソード未記入</span>' : ''}
         ${e.memo ? `
         <div class="entry-memo-wrap">
           <button class="memo-toggle" onclick="toggleMemo('${e.id}', event)">
@@ -1830,6 +1927,8 @@ function switchView(view) {
   if (view !== 'stats') staggerIn({ casts: 'cast-list', stores: 'store-list', records: 'entry-list' }[view]);
 }
 
+function isBlankEntry(e) { return !e.episode && !e.memo; }
+
 function aggregateCasts() {
   const entries = load();
   const map = {};
@@ -1844,7 +1943,10 @@ function aggregateCasts() {
         count: 0,
         lastDate: '',
         totalAmount: 0,
-        kissCount: 0
+        kissCount: 0,
+        blankCount: 0,
+        blankId: '',
+        blankDate: ''
       };
     }
     const c = map[key];
@@ -1852,6 +1954,10 @@ function aggregateCasts() {
     if (!c.lastDate || e.date > c.lastDate) c.lastDate = e.date;
     c.totalAmount += (parseInt(e.amount) || 0);
     if (e.kiss) c.kissCount++;
+    if (isBlankEntry(e)) {
+      c.blankCount++;
+      if (!c.blankId || (e.date||'') >= c.blankDate) { c.blankId = e.id; c.blankDate = e.date || ''; }
+    }
   });
   var tagMaster = loadTagMaster();
   return Object.values(map).map(function(c) {
@@ -1900,6 +2006,17 @@ function setCastSort(btn, sort) {
   renderCasts();
 }
 
+function toggleCastFav(favBtn) {
+  var castKey = favBtn.dataset.favkey;
+  var ratings = loadCastRatings();
+  if (!ratings[castKey]) ratings[castKey] = {};
+  var on = ratings[castKey].favorite = !ratings[castKey].favorite;
+  saveCastRatings(ratings);
+  favBtn.textContent = on ? '★' : '☆';
+  favBtn.closest('.cast-card').classList.toggle('fav-card', on);
+  if (on) burstStar(favBtn);
+}
+
 function renderCasts() {
   renderTagFilterBar();
   const container = document.getElementById('cast-list');
@@ -1926,6 +2043,7 @@ function renderCasts() {
   }
   if (currentQuickFilter === 'fav')    casts = casts.filter(function(c){ return c.favorite; });
   if (currentQuickFilter === 'kiss')   casts = casts.filter(function(c){ return c.kissCount > 0; });
+  if (currentQuickFilter === 'blank')  casts = casts.filter(function(c){ return c.blankCount > 0; });
   if (currentQuickFilter === 'gosata') casts = casts.filter(function(c){
     return c.lastDate && Math.floor((Date.now() - new Date(c.lastDate)) / 86400000) >= 30;
   });
@@ -1983,6 +2101,7 @@ function renderCasts() {
       + '<div class="cast-ratings">'
       + '<div class="cast-rating-item">また会いたい度 <span style="color:var(--gold)">' + starsStr(c.wantToMeetAgain) + '</span> <span>' + c.wantToMeetAgain + '</span></div>'
       + '</div>'
+      + (c.blankCount ? '<div style="margin-top:8px"><button class="blank-badge" data-blankid="' + esc(c.blankId) + '">✏️ エピソード未記入' + (c.blankCount > 1 ? ' ' + c.blankCount + '件' : '') + '</button></div>' : '')
       + (c.nextMemo ? '<div class="cast-memo-wrap">'
         + '<button class="memo-toggle" onclick="toggleCastMemo(\'' + esc(castKey).replace(/'/g,"\\'") + '\',event)">'
         + '<span class="memo-toggle-icon" id="cm-icon-' + safeKey + '">▶</span> 次回メモ'
@@ -1994,6 +2113,8 @@ function renderCasts() {
   }).join('');
   container.onclick = function(ev) {
     if (ev.target.closest('a[href]')) return;
+    var blankBtn = ev.target.closest('[data-blankid]');
+    if (blankBtn) { openEditForm(blankBtn.dataset.blankid); return; }
     var addBtn = ev.target.closest('[data-addreckey]');
     if (addBtn) {
       openAddFormForCast(addBtn.dataset.addreckey, addBtn.dataset.addreccat);
@@ -2021,17 +2142,7 @@ function renderCasts() {
     }
     var favBtn = ev.target.closest('[data-favkey]');
     if (favBtn) {
-      var castKey = favBtn.dataset.favkey;
-      var ratings = loadCastRatings();
-      if (!ratings[castKey]) ratings[castKey] = {};
-      ratings[castKey].favorite = !ratings[castKey].favorite;
-      saveCastRatings(ratings);
-      favBtn.textContent = ratings[castKey].favorite ? '★' : '☆';
-      var card = favBtn.closest('.cast-card');
-      if (card) {
-        if (ratings[castKey].favorite) { card.classList.add('fav-card'); burstStar(favBtn); }
-        else card.classList.remove('fav-card');
-      }
+      toggleCastFav(favBtn);
       return;
     }
     var card = ev.target.closest('.cast-card');
@@ -2063,10 +2174,52 @@ function renderCasts() {
   container.ontouchmove = cancelDiaryLp;
 }
 function setSort(btn, sort) {
-  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.sort-bar .sort-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   currentSort = sort;
   renderList();
+  renderFilterRow();
+}
+
+// ===== 金額の内訳 =====
+const BREAKDOWN_ITEMS = [
+  { key:'base',      label:'基本' },
+  { key:'nominate',  label:'指名' },
+  { key:'option',    label:'オプション' },
+  { key:'transport', label:'交通費' }
+];
+function breakdownInput(key) { return document.getElementById('f-bd-' + key); }
+function hasBreakdownInput() { return BREAKDOWN_ITEMS.some(function(b) { return breakdownInput(b.key).value !== ''; }); }
+function readBreakdown() {
+  var o = {};
+  BREAKDOWN_ITEMS.forEach(function(b) { var v = parseInt(breakdownInput(b.key).value) || 0; if (v) o[b.key] = v; });
+  // 基本料金だけなら「金額」と同じなので、内訳としては残さない
+  return BREAKDOWN_ITEMS.some(function(b) { return b.key !== 'base' && o[b.key]; }) ? o : null;
+}
+function setBreakdown(o) {
+  BREAKDOWN_ITEMS.forEach(function(b) { breakdownInput(b.key).value = (o && o[b.key]) || ''; });
+  showBreakdown(!!o);
+}
+function showBreakdown(open) {
+  document.getElementById('bd-panel').style.display = open ? '' : 'none';
+  document.getElementById('bd-toggle').textContent = open ? '内訳を閉じる ▴' : '内訳を入力 ▾';
+  document.getElementById('f-amount').readOnly = hasBreakdownInput();
+}
+function toggleBreakdown() {
+  var open = document.getElementById('bd-panel').style.display === 'none';
+  var amount = document.getElementById('f-amount');
+  if (open && !hasBreakdownInput()) breakdownInput('base').value = amount.value;
+  if (!open && !readBreakdown()) breakdownInput('base').value = '';
+  showBreakdown(open);
+}
+function syncBreakdown() {
+  var sum = BREAKDOWN_ITEMS.reduce(function(a, b) { return a + (parseInt(breakdownInput(b.key).value) || 0); }, 0);
+  document.getElementById('f-amount').value = sum || '';
+  document.getElementById('f-amount').readOnly = hasBreakdownInput();
+}
+function breakdownText(o) {
+  return BREAKDOWN_ITEMS.filter(function(b) { return o[b.key]; })
+    .map(function(b) { return b.label + ' ' + Number(o[b.key]).toLocaleString(); }).join('　');
 }
 
 // ===== FORM =====
@@ -2087,6 +2240,7 @@ function openAddForm() {
   document.getElementById('f-cast').value = '';
   document.getElementById('f-location').value = '';
   document.getElementById('f-amount').value = '';
+  setBreakdown(null);
   document.getElementById('f-course').value = '';
   document.getElementById('f-episode').value = '';
   formCospa = '';
@@ -2113,6 +2267,7 @@ function openEditForm(id) {
   document.getElementById('f-cast').value = e.castName || '';
   document.getElementById('f-location').value = e.locationMemo || '';
   document.getElementById('f-amount').value = e.amount || '';
+  setBreakdown(e.breakdown);
   document.getElementById('f-course').value = e.course || '';
   document.getElementById('f-episode').value = e.episode || '';
   formCospa = e.cospa || '';
@@ -2159,7 +2314,52 @@ function toggleTagGroupOpen(gid) {
   renderTagFilterBar();
 }
 
+var filterPanelOpen = false;
+function toggleFilterPanel() {
+  filterPanelOpen = !filterPanelOpen;
+  renderFilterRow();
+}
+function clearAllFilters() {
+  currentQuickFilter = null;
+  currentTagFilter = [];
+  renderCasts();
+}
+function renderFilterRow() {
+  var view = currentView;
+  document.getElementById('app').classList.toggle('filters-closed', !filterPanelOpen);
+  document.getElementById('filter-row').style.display = view === 'stats' ? 'none' : '';
+  document.getElementById('wl-all-btn').style.display = view === 'stores' ? '' : 'none';
+  document.getElementById('store-add-btn').style.display = view === 'stores' ? '' : 'none';
+  if (view === 'stats') return;
+  var bar = { casts: '#cast-sort-bar', stores: '#store-sort-bar', records: '.sort-bar' }[view];
+  var active = document.querySelector(bar + ' .sort-btn.active');
+  var filters = [];
+  if (view === 'casts') {
+    var q = QUICK_FILTERS.find(function(f) { return f.key === currentQuickFilter; });
+    if (q) filters.push(q.label);
+    var tags = loadTagMaster();
+    currentTagFilter.forEach(function(id) {
+      var t = tags.find(function(x) { return x.id === id; });
+      if (t) filters.push(t.name);
+    });
+  }
+  document.getElementById('filter-summary').textContent =
+    (filters.length ? '🔍 ' + filters.join('・') + '　' : '') + '↕ ' + (active ? active.textContent : '');
+  document.getElementById('filter-arrow').textContent = (view === 'casts' ? '絞り込み ' : '') + (filterPanelOpen ? '▴' : '▾');
+  document.getElementById('filter-toggle').classList.toggle('on', filters.length > 0);
+  document.getElementById('filter-clear').style.display = filters.length ? '' : 'none';
+}
+const QUICK_FILTERS = [
+  { key:'fav',    label:'★のみ' },
+  { key:'gosata', label:'ご無沙汰30日+' },
+  { key:'kiss',   label:'💋あり' },
+  { key:'blank',  label:'✏️未記入' }
+];
 function renderTagFilterBar() {
+  buildTagFilterBar();
+  renderFilterRow();
+}
+function buildTagFilterBar() {
   var bar = document.getElementById('tag-filter-bar');
   if (!bar) return;
   if (currentView !== 'casts') { bar.innerHTML = ''; bar.classList.remove('has-tags'); return; }
@@ -2169,11 +2369,6 @@ function renderTagFilterBar() {
   var html = '';
 
   // クイックフィルタチップ（常時表示）
-  var QUICK_FILTERS = [
-    { key:'fav',    label:'★のみ' },
-    { key:'gosata', label:'ご無沙汰30日+' },
-    { key:'kiss',   label:'💋あり' }
-  ];
   html += '<div style="display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;scrollbar-width:none">';
   QUICK_FILTERS.forEach(function(f) {
     var on = currentQuickFilter === f.key;
@@ -2347,6 +2542,8 @@ function saveEntry() {
     kiss:         document.getElementById('f-kiss').checked,
   };
 
+  const breakdown = readBreakdown();
+  if (breakdown) entry.breakdown = breakdown;
   const newKey = entry.castName + '|' + entry.storeName;
   let oldKey = '';
   if (editId) {
@@ -2817,6 +3014,7 @@ function setStoreSort(btn, sort) {
   btn.classList.add('active');
   currentStoreSort = sort;
   renderStores();
+  renderFilterRow();
 }
 
 function renderStores() {
@@ -3065,6 +3263,7 @@ function fillFromLastVisit(castKey) {
   if (!last) return;
   document.getElementById('f-course').value = last.course || '';
   document.getElementById('f-amount').value = last.amount || '';
+  setBreakdown(last.breakdown);
   var lines = ['前回 ' + (last.date || '日付なし') + (last.course || last.amount ? '（コース・金額は前回の内容です）' : '')];
   var next = getCastRating(castKey).nextMemo;
   if (next) lines.push('📝 次回メモ：' + next);
@@ -3207,6 +3406,21 @@ function makeBarChart(labels, values, color) {
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;margin-top:6px">' + s + '</svg>';
 }
 
+function breakdownStatsHtml(entries) {
+  var list = entries.filter(function(e) { return e.breakdown; });
+  if (!list.length) return '';
+  var sums = BREAKDOWN_ITEMS.map(function(b) {
+    return { label: b.label, sum: list.reduce(function(a, e) { return a + (e.breakdown[b.key] || 0); }, 0) };
+  });
+  var total = sums.reduce(function(a, x) { return a + x.sum; }, 0);
+  return '<div class="stats-section"><div class="stats-title">金額の内訳（入力済み' + list.length + '件）</div>'
+    + sums.map(function(x) {
+        return '<div class="cat-stat-row"><span class="cat-stat-name">' + x.label + '</span>'
+          + '<span class="cat-stat-count">' + Math.round(x.sum / total * 100) + '%</span>'
+          + '<span class="cat-stat-amount">¥' + x.sum.toLocaleString() + '</span></div>';
+      }).join('') + '</div>';
+}
+
 function castRankingHtml() {
   var ratings = loadCastRatings();
   var casts = aggregateCasts().filter(function(c) { return c.castName; });
@@ -3312,6 +3526,7 @@ function renderStats() {
     + '</div>'
     + '<div class="stats-section"><div class="stats-title">月別訪問回数（直近12ヶ月）</div>' + (countChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
     + '<div class="stats-section"><div class="stats-title">月別支出額（直近12ヶ月）</div>' + (amountChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
+    + breakdownStatsHtml(entries)
     + castRankingHtml()
     + '<div class="stats-section"><div class="stats-title">カテゴリー内訳</div>' + catRowsHtml + '</div>'
     + (function() {
@@ -3554,6 +3769,8 @@ function openCastDetail(castKey) {
            + '</span>';
       row += '<span style="font-size:.88rem;color:var(--gold)">¥' + Number(e.amount||0).toLocaleString() + '</span>';
       row += '</div>';
+      if (e.breakdown) row += '<div style="font-size:.72rem;color:var(--text2);text-align:right;margin-bottom:4px">' + breakdownText(e.breakdown) + '</div>';
+      if (isBlankEntry(e)) row += '<div style="margin-bottom:4px"><span class="blank-badge">✏️ エピソード未記入</span></div>';
       if (e.course || e.kiss) {
         row += '<div style="font-size:.78rem;color:var(--text2);margin-bottom:4px">';
         if (e.course) row += esc(e.course);
