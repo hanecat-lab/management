@@ -1562,9 +1562,10 @@ function stampToday() {   // 貸出カードの今日の欄に日付印を押す
 }
 async function bookClose(a, mode, dust, prefer) {
   const q = `[data-id="${CSS.escape(a.id)}"]`;
-  const el = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || document.querySelector(`#list .app${q}`);
+  const shelfEl = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || [...document.querySelectorAll(`#list .app${q}`)].find(e => !e.closest('.tidy'));
+  const tidy = shelfEl ? null : tidyLand(a), el = shelfEl || (tidy && tidy.lane.querySelector('.cover'));   // 「改訂」の一覧から外れた本は、猫のところへ降ろして運んでもらう
   const r = el ? el.getBoundingClientRect() : null;
-  const visible = r && r.width && r.bottom > 0 && r.top < innerHeight;
+  const visible = r && r.width && (tidy || (r.bottom > 0 && r.top < innerHeight));   // 猫のいる段が画面の外なら、そこへ向かって画面の外まで動かす
   const front = visible && el.classList.contains('cover');
   const rr = visible ? r : { right: innerWidth / 2 + 18, top: innerHeight * 0.4, width: 36, height: 140 };
   const { g, bk, lid, desk } = fxStart(a, rr, mode || 'close', dust, front);
@@ -1593,6 +1594,7 @@ async function bookClose(a, mode, dust, prefer) {
   }
   if (DIAG && visible) diagSpine(bk, el, g.s0);   // 観測用: 収まる直前の題名と、棚の題名の長さを比べる
   if (el) el.style.visibility = '';
+  if (tidy) tidy.phase = 'wait';
 }
 // 観測用（?diag=1 のときだけ）: 背表紙の題名の文字列が画面上で何pxの長さに描かれているかを、動く本と棚の本で比べる
 function diagSpine(bk, el, s0) {
@@ -2671,7 +2673,7 @@ function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚�
   if (meet && (key !== catKey || ![meet.b.spot, meet.home].every(i => spots.some(s => s.i === i)))) {   // 居場所が変わったら、会うのはおしまい
     meet = null; cats.forEach(c => { if (!c.walking) catRest(c, c.rest); });
   }
-  if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); placeGift(); return; }
+  if (!spots.length) { cats.forEach(c => { c.lane.remove(); c.stopped = true; }); placeGift(); placeTidy([]); return; }
   const first = !cats.length;
   if (key !== catKey) { cats.forEach(c => c.lane.remove()); cats = []; catKey = key; }   // 別の画面へ移ったら、居場所から決め直す
   const used = new Set();
@@ -2693,7 +2695,7 @@ function placeCat() {   // 棚を描き直すたびに呼ばれる。同じ棚�
     if (c.stopped) { c.x = Math.max(0, Math.min(c.x, s.width - CAT_W)); catRest(c, c.rest === 'sleep' ? 'sleep' : 'back', true); c.stopped = false; }
     mountCat(c, s); paintCat(c);
   }
-  placeGift();
+  placeGift(); placeTidy(spots);
   if (!catLoopOn) { catLoopOn = true; catLast = 0; requestAnimationFrame(catLoop); }
 }
 function mountCat(c, s) {
@@ -2738,7 +2740,7 @@ function walkCat(c, to, at, then) {   // 右の端へ歩いて出て、次の空
   }
   c.walking = true; c.el.querySelectorAll('.goro').forEach(e => e.remove());
   if (den) cats.forEach(k => { k.front = k === c; k.lane.style.zIndex = k === c ? 1 : ''; });
-  const job = errand && errand.c === c ? errand : null;   // 本を取りに行く・返しに行くところか
+  const job = errand && errand.c === c ? errand : tidies.find(j => j.c === c) || null;   // 本を取りに行く・返しに行くところか
   const enter = () => {
     const list = catSpots().filter(s => s.den || s.i === c.spot || !cats.some(o => o !== c && o.spot === s.i));   // もう1匹がいる棚には行かない（ねこの棚は別）
     if (c.called && list[0] && list[0].den) to = 'den';   // 途中で呼ばれたら、まっすぐ帰る
@@ -2837,12 +2839,12 @@ function catLoop(now) {
   const dt = catLast ? Math.min(.05, (now - catLast) / 1000) : 0; catLast = now;
   // アプリを使っている間と、本が動いている間は止める
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
-  meetTick(dt); strollTick(dt); giftTick(dt);
+  tidyTick(); meetTick(dt); strollTick(dt); giftTick(dt);
   for (const c of live) {
     stepCat(c, dt);
     const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
   }
-  paintGift(dt);
+  paintGift(dt); paintTidy(dt);
 }
 function stepCat(c, dt) {
   c.wait -= dt * 1000; if (c.wait <= 0) catNext(c);
@@ -2961,7 +2963,7 @@ function placeGift() {   // 棚を描き直すたびに呼ばれる
   if (giftLane.parentNode !== s.el) s.el.appendChild(giftLane);
   if (!errand) { giftAt = { page, i: s.i }; setGift(GIFT_X, 60 - 49 * GIFT_S, 0, GIFT_S); giftReady(); }
 }
-function setGift(x, y, r, s) { giftLane.firstChild.style.transform = `translate3d(${(x - 37).toFixed(2)}px,${(y - 49).toFixed(2)}px,0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`; }   // x, y: 本の中心 / s: 大きさ（くわえている間は小さく、置くと手前に出てくる）
+function setGift(x, y, r, s, lane = giftLane) { lane.firstChild.style.transform = `translate3d(${(x - 37).toFixed(2)}px,${(y - 49).toFixed(2)}px,0) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(4)})`; }   // x, y: 本の中心 / s: 大きさ（くわえている間は小さく、置くと手前に出てくる）
 function giftReady() {   // 置き終えて、押せるようになった
   giftLane.firstChild.classList.add('on');
   if (!giftLane.querySelector('.gift-tag')) giftLane.insertAdjacentHTML('beforeend', `<span class="gift-tag" style="left:${Math.max(GIFT_X, 29)}px">${giftNote(giftLane.dataset.id)}</span>`);
@@ -2985,6 +2987,7 @@ function startGift() {
 }
 function giftEnter(job) {   // 棚の外で本をくわえた・返し終えた
   if (job.phase === 'go') { job.phase = 'carry'; return; }
+  if (job.lane) return dropTidy(job);
   errand = null; if (giftLane) giftLane.remove(); giftLane = null;
 }
 function returnGift() {   // 放っておかれた本を、くわえて返しに行く
@@ -3013,10 +3016,14 @@ function giftTick(dt) {
   if (!GIFT_NOW && state.giftDay === new Date().toDateString()) return;
   giftWait -= dt; if (giftWait <= 0) { giftWait = 5; startGift(); }
 }
+function giftHold(c) {   // くわえている本の位置。上の端を口にくわえ、横向きにぶら下げる
+  const m = c.kind.mouth(c.vec), up = (c.up || 0) * .55;
+  return [c.x + m[0] * .55 + m[2] * 5, Math.min(9 + m[1] * .55 + 37 * GIFT_HOLD, 60.5 - 37 * GIFT_HOLD) - up, -84 + 4 * Math.sin(c.gait * 4 * Math.PI), GIFT_HOLD];
+}
 function paintGift(dt) {
   const j = errand; if (!j || !giftLane || j.phase === 'go' || j.phase === 'none') return;
   const rest = [GIFT_X, 60 - 49 * GIFT_S, 0, GIFT_S], ease = q => q * q * (3 - 2 * q), mix = (a, b, q) => a.map((v, i) => v + (b[i] - v) * q);
-  const m = j.c.kind.mouth(j.c.vec), up = (j.c.up || 0) * .55, hold = [j.c.x + m[0] * .55 + m[2] * 5, Math.min(9 + m[1] * .55 + 37 * GIFT_HOLD, 60.5 - 37 * GIFT_HOLD) - up, -84 + 4 * Math.sin(j.c.gait * 4 * Math.PI), GIFT_HOLD];   // 上の端を口にくわえ、横向きにぶら下げる
+  const hold = giftHold(j.c);
   if (j.phase === 'carry') j.pos = hold;
   else if (j.phase === 'fetch') j.pos = rest;
   else {
@@ -3028,6 +3035,59 @@ function paintGift(dt) {
     const now = Date.now(); errand = null; giftSeen = 0;
     state.gift = { id: j.id, at: now }; state.giftDay = new Date().toDateString(); state.gifts = [j.id, ...(state.gifts || []).filter(x => x !== j.id)].slice(0, 12); saveState();
     placeGift();
+  }
+}
+
+// ===== 読み終えた本を猫が運ぶ =====  「改訂」から開いた本は、閉じると一覧に戻る場所がない。猫のそばへ降ろし、くわえて棚の外へ運んでもらう
+// tidies: 運ぶ本。1冊 = { id, spot: どの段か, page, x: 本の中心, lane, c: 運ぶ猫, phase: land（降りてくる）→ wait（猫を待つ）→ fetch（拾いに行く）→ back（運ぶ）, k: くわえる動きの進み具合 }
+let tidies = [];
+const tidyRest = j => [j.x, 60 - 49 * GIFT_S, 0, GIFT_S];
+const tidyFree = c => !c.walking && c.goal == null && !c.stopped && !(c.petUntil > c.t);
+function tidyLand(a) {   // 本を降ろす場所を決める。猫がいなければ null
+  if (currentTab() !== 'rev' || state.hidden[a.id] || isSecret(a.id) || !cache.apps[a.id]) return null;
+  const spots = catSpots(), home = spots.filter(s => (s.den || !spots[0].den) && cats.some(c => c.spot === s.i && !c.stopped)); if (!home.length) return null;
+  const list = home.flatMap(s => cats.filter(c => c.spot === s.i).map(c => ({ s, c, x: Math.max(GIFT_X, Math.min(c.x, s.width - CAT_W) + 4) })));
+  const busy = ({ s, x }) => (s.den && state.gift && x < 60) || tidies.some(j => j.spot === s.i && Math.abs(j.x - x) < 32);   // もう本が置いてある所
+  const cost = p => (tidyFree(p.c) ? 0 : 8) + (busy(p) ? 4 : 0) + (cats.some(o => o !== p.c && o.spot === p.s.i && o.x < p.x && o.x + CAT_W > p.x - 6) ? 2 : 0) + (p.c.rest === 'sleep' ? 1 : 0);   // 手の空いた猫の、左どなりが空いている所
+  const p = list.sort((m, n) => cost(m) - cost(n))[0];
+  for (let i = 0; busy(p) && i < 8; i++) p.x = p.x + 36 > p.s.width - 14 ? GIFT_X : p.x + 36;
+  const lane = document.createElement('div'); lane.className = 'gift-lane tidy'; lane.innerHTML = `<div class="gift">${cover(a)}</div>`;
+  const j = { id: a.id, spot: p.s.i, page: currentTab() + '|' + (openFolderId || ''), x: p.x, lane, c: null, phase: 'land', k: 0 };
+  tidies.push(j); mountTidy(j, p.s); setGift(...tidyRest(j), lane);
+  return j;
+}
+function mountTidy(j, s) {
+  j.lane.style.cssText = `left:${s.left}px;width:${s.exit || s.width}px;top:${s.bottom - 60}px`;
+  if (j.lane.parentNode !== s.el) s.el.appendChild(j.lane);
+}
+function dropTidy(j) { j.lane.remove(); tidies = tidies.filter(x => x !== j); }
+function placeTidy(spots) {   // 棚を描き直すたびに呼ばれる
+  const page = currentTab() + '|' + (openFolderId || '');
+  for (const j of tidies.slice()) {
+    const s = spots.find(x => x.i === j.spot);
+    if (!s || (!s.den && j.page !== page)) dropTidy(j); else mountTidy(j, s);
+  }
+}
+function tidyTick() {
+  for (const j of tidies) {
+    if (j.c && (!cats.includes(j.c) || !j.c.walking)) { j.c = null; j.phase = 'wait'; j.k = 0; setGift(...tidyRest(j), j.lane); }   // 運ぶ猫がいなくなったら、置いた所からやり直す
+    if (j.phase !== 'wait') continue;
+    const l = cats.filter(c => c.spot === j.spot && tidyFree(c)).sort((a, b) => Math.abs(a.x + 4 - j.x) - Math.abs(b.x + 4 - j.x)), c = l[0]; if (!c) continue;
+    if (meet) { meet = null; cats.forEach(o => { if (o !== c && !o.walking) catRest(o, o.rest); }); }   // 2匹でいるところなら、おしまいにして運ぶ
+    const right = c.x < j.x - 4; j.c = c; j.phase = 'fetch'; strollWait = Math.max(strollWait, 20);
+    denWalk(c, j.x - 4, () => {
+      if (j.c !== c) return sitCat(c, right);
+      catDo(c, [...(right ? c.kind.turn : []), ['put', 420], [c.kind.carry()[0], 320, false, () => { j.phase = 'back'; j.k = 0; }]], () => {
+        c.walking = false; c.rest = 'stretch'; if (c.spot === 'den') c.called = true;   // 少し急いで運ぶ
+        walkCat(c, c.spot);
+      });
+    });
+  }
+}
+function paintTidy(dt) {
+  for (const j of tidies) if (j.phase === 'back') {
+    j.k = Math.min(1, j.k + dt / .3); const q = j.k * j.k * (3 - 2 * j.k), from = tidyRest(j), to = giftHold(j.c);
+    setGift(...from.map((v, i) => v + (to[i] - v) * q), j.lane);
   }
 }
 
