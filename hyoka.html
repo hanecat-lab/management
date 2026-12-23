@@ -845,10 +845,32 @@
   .stagger > :nth-child(5) { animation-delay:.16s; }
   .stagger > :nth-child(6) { animation-delay:.2s; }
   .stagger > :nth-child(7) { animation-delay:.24s; }
-  @keyframes cardIn { from { opacity:0; transform:translateY(14px); } }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
-  }
+  @keyframes cardIn { from { opacity:0; transform:translate(var(--sx,0px),var(--sy,14px)); } }
+  #app { overflow-x:clip; } /* 横から入る動きで画面が横に揺れないように */
+  /* ---- ロックと解錠 ---- */
+  .locked .modal-overlay, .locked #toast { visibility:hidden !important; opacity:0 !important; transition:none !important; }
+  #pin-screen.unlocking { position:fixed; z-index:1000; pointer-events:none; justify-content:flex-start; }
+  #pin-screen.unlocking > * { animation:pinOut .22s ease-in forwards; }
+  #pin-screen.unlocking > #unlock-icon { display:block; animation:unlockPop .6s ease-out forwards; }
+  #unlock-icon { display:none; position:absolute; left:50%; top:42%; width:90px; margin-left:-45px; text-align:center; font-size:4rem; line-height:1; }
+  #app.app-in { animation:appIn .45s ease-out both; }
+  @keyframes pinOut { to { opacity:0; transform:scale(.92); } }
+  @keyframes unlockPop { 0% { opacity:0; transform:scale(.5); } 25%,45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(2.6); } }
+  @keyframes appIn { from { opacity:0; } }
+  /* ---- 取り消しボタン付きの通知 ---- */
+  #toast.has-action.show { pointer-events:auto; }
+  #toast button { margin:-6px -8px -6px 14px; padding:8px 14px; border:none; border-radius:16px; background:var(--neon-cyan); color:#000; font-size:.85rem; font-weight:700; cursor:pointer; }
+  /* ---- コースの候補・次回の判断 ---- */
+  #course-chips { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; margin-bottom:14px; }
+  #course-chips:empty { display:none; }
+  .pick-chip { flex-shrink:0; padding:8px 13px; border-radius:18px; border:1px solid var(--border); background:var(--bg2); color:var(--text2); font-size:.8rem; white-space:nowrap; cursor:pointer; }
+  .pick-chip.active { border-color:var(--neon-cyan); color:var(--neon-cyan); background:rgba(0,229,255,.15); font-weight:700; }
+  .verdict-row { display:flex; gap:8px; }
+  .verdict-btn { flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--border); background:transparent; color:var(--text2); font-size:.82rem; white-space:nowrap; cursor:pointer; }
+  .verdict-btn.active { font-weight:700; border-color:var(--vc); color:var(--vc); background:rgba(255,255,255,.07); }
+  .verdict-badge { padding:2px 9px; border-radius:8px; border:1px solid var(--vc); color:var(--vc) !important; font-size:.72rem; white-space:nowrap; }
+  /* 端末の「視差効果を減らす」ではなく、アプリの設定だけに従う */
+  .no-motion *, .no-motion *::before, .no-motion *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   /* ---- 見た目を変えずに、押せる範囲だけ広げる ---- */
   .fav-btn, .wl-promote-btn, .store-url-btn, .blank-badge { position:relative; }
   .fav-btn::after, .wl-promote-btn::after, .store-url-btn::after, .cast-diary-btn::after, .blank-badge::after { content:''; position:absolute; inset:-12px -4px; }
@@ -887,6 +909,7 @@
 
 <!-- PIN SCREEN -->
 <div id="pin-screen">
+  <div id="unlock-icon" aria-hidden="true"></div>
   <div class="pin-title">評価</div>
   <div class="pin-subtitle">暗証番号を入力してください</div>
   <div class="pin-dots">
@@ -1053,6 +1076,8 @@
       </div>
     </div>
 
+    <div id="course-chips"></div>
+
     <div class="form-group">
       <button type="button" class="bd-toggle" id="bd-toggle" onclick="toggleBreakdown()">内訳を入力 ▾</button>
       <div id="bd-panel" style="display:none">
@@ -1074,6 +1099,11 @@
     </div>
 
 
+
+    <div class="form-group">
+      <label class="form-label">次回の判断</label>
+      <div class="verdict-row" id="f-verdict"></div>
+    </div>
 
     <div class="form-group" style="margin-top:0">
       <label class="form-label">エピソード</label>
@@ -1126,6 +1156,13 @@
       <input type="password" class="form-input" id="pin-new2" placeholder="新しい暗証番号（確認）" maxlength="4" inputmode="numeric" style="margin-bottom:8px">
       <button class="submit-btn" style="margin-top:0" onclick="changePin()">暗証番号を変更する</button>
     </div>
+
+    <div class="section-label">アニメーション</div>
+    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.9rem;padding:6px 0">
+      <input type="checkbox" id="motion-toggle" onchange="setMotion(this.checked)" style="width:20px;height:20px;accent-color:var(--neon-cyan)">
+      <span>動きをつける</span>
+    </label>
+    <div class="settings-hint">iPhoneの「視差効果を減らす」に関係なく、ここの設定で決まります。</div>
 
     <div class="section-label">カテゴリー管理</div>
     <div id="cat-manager"></div>
@@ -1254,7 +1291,14 @@ fetch('hyoka-ver.txt?t=' + Date.now(), { cache: 'no-store' })
   .catch(function() {});
 
 // ===== MOTION =====
-function reducedMotion() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+const MOKEY = 'hyoka_motion_v1';
+function reducedMotion() { return localStorage.getItem(MOKEY) === 'off'; }
+function applyMotion() { document.documentElement.classList.toggle('no-motion', reducedMotion()); }
+function setMotion(on) {
+  localStorage.setItem(MOKEY, on ? 'on' : 'off');
+  applyMotion();
+}
+applyMotion();
 function hideModal(id) {
   var m = document.getElementById(id);
   if (!m.classList.contains('open')) return;
@@ -1266,12 +1310,19 @@ function hideModal(id) {
   }, 230);
 }
 var toastTimer = null;
-function showToast(text) {
+function showToast(text, actionLabel, onAction) {
   var t = document.getElementById('toast');
   t.textContent = text;
+  t.classList.toggle('has-action', !!actionLabel);
+  if (actionLabel) {
+    var b = document.createElement('button');
+    b.textContent = actionLabel;
+    b.onclick = function() { b.onclick = null; onAction(); };
+    t.appendChild(b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function() { t.classList.remove('show'); }, 1600);
+  toastTimer = setTimeout(function() { t.classList.remove('show'); }, actionLabel ? 6000 : 1600);
 }
 function playOnce(el, cls) {
   el.classList.add(cls);
@@ -1315,8 +1366,11 @@ function burstStar(btn) {
     setTimeout(function(el) { el.remove(); }, 600, p);
   }
 }
-function staggerIn(id) {
+// dir: 右の画面へ進むと 1、左へ戻ると -1、同じ画面なら 0（下から出る）
+function staggerIn(id, dir) {
   var el = document.getElementById(id);
+  el.style.setProperty('--sx', dir * 45 + 'vw');
+  el.style.setProperty('--sy', dir ? '0px' : '14px');
   el.classList.add('stagger');
   clearTimeout(el._staggerTimer);
   el._staggerTimer = setTimeout(function() { el.classList.remove('stagger'); }, 650);
@@ -1412,6 +1466,86 @@ function scrollToTop() {
   }, true);
 })();
 
+// ===== 次回の判断 =====
+const VERDICTS = [
+  { key:'again', label:'💗 また指名', color:'var(--neon-pink)' },
+  { key:'maybe', label:'🤔 迷う',     color:'var(--gold)' },
+  { key:'no',    label:'👋 もういい', color:'var(--text2)' }
+];
+function getVerdict(castKey) { return (loadCastRatings()[castKey] || {}).verdict || ''; }
+function setVerdict(castKey, v) {
+  var r = loadCastRatings();
+  if (!r[castKey]) r[castKey] = {};
+  if (v) r[castKey].verdict = v; else delete r[castKey].verdict;
+  saveCastRatings(r);
+}
+function verdictButtonsHtml(current, fn) {
+  return VERDICTS.map(function(v) {
+    return '<button type="button" class="verdict-btn' + (v.key === current ? ' active' : '') + '" style="--vc:' + v.color + '" onclick="' + fn + '(\'' + v.key + '\')">' + v.label + '</button>';
+  }).join('');
+}
+function verdictBadgeHtml(key) {
+  var v = VERDICTS.find(function(x) { return x.key === key; });
+  return v ? '<span class="verdict-badge" style="--vc:' + v.color + '">' + v.label + '</span>' : '';
+}
+function pickDetailVerdict(v) {
+  var next = getVerdict(currentCastKey) === v ? '' : v;
+  setVerdict(currentCastKey, next);
+  document.getElementById('cr-verdict').innerHTML = verdictButtonsHtml(next, 'pickDetailVerdict');
+  renderCasts();
+}
+// フォーム側：押したときだけ保存する。verdictBase はそのキャストの今の判断
+var formVerdict = '', verdictBase = '';
+function pickFormVerdict(v) {
+  formVerdict = formVerdict === v ? '' : v;
+  renderFormVerdict();
+}
+function renderFormVerdict() {
+  document.getElementById('f-verdict').innerHTML = verdictButtonsHtml(formVerdict, 'pickFormVerdict');
+}
+function resetFormVerdict() {
+  formVerdict = verdictBase = '';
+  refreshFormExtras();
+}
+// 店名・キャスト名・コースに合わせて、判断の表示とコースの候補を更新する
+function refreshFormExtras() {
+  var touched = formVerdict !== verdictBase;
+  verdictBase = getVerdict(document.getElementById('f-cast').value.trim() + '|' + document.getElementById('f-store').value.trim());
+  if (!touched) formVerdict = verdictBase;
+  renderFormVerdict();
+  renderCourseChips();
+}
+
+// ===== コースの候補 =====
+function courseCandidates(store) {
+  var map = {};
+  load().forEach(function(e) {
+    if (!e.course) return;
+    var c = map[e.course] || (map[e.course] = { name: e.course, here: 0, all: 0 });
+    c.all++;
+    if (store && e.storeName === store) c.here++;
+  });
+  return Object.values(map).sort(function(a, b) { return b.here - a.here || b.all - a.all; })
+    .slice(0, 8).map(function(c) { return c.name; });
+}
+function renderCourseChips() {
+  var now = document.getElementById('f-course').value.trim();
+  document.getElementById('course-chips').innerHTML = courseCandidates(document.getElementById('f-store').value.trim()).map(function(n) {
+    return '<button type="button" class="pick-chip' + (n === now ? ' active' : '') + '" data-course="' + esc(n) + '">' + esc(n) + '</button>';
+  }).join('');
+}
+document.getElementById('course-chips').addEventListener('click', function(ev) {
+  var chip = ev.target.closest('[data-course]');
+  if (!chip) return;
+  var input = document.getElementById('f-course');
+  input.value = input.value.trim() === chip.dataset.course ? '' : chip.dataset.course;
+  // 並びは変えず、選択中の印だけ付け替える（横スクロールの位置を保つ）
+  document.querySelectorAll('#course-chips .pick-chip').forEach(function(c) { c.classList.toggle('active', c.dataset.course === input.value); });
+});
+['f-store','f-cast','f-course'].forEach(function(id) {
+  document.getElementById(id).addEventListener('input', refreshFormExtras);
+});
+
 // ===== 新規記録の下書き =====
 const DRKEY = 'hyoka_drafts_v1';
 var draftKey = null;      // null = 下書き対象外（編集中など）
@@ -1420,7 +1554,7 @@ var draftBaseline = '';   // 開いた直後の内容。これと同じなら下
 const DRAFT_FIELDS = ['f-date','f-store','f-cast','f-location','f-amount','f-course','f-episode','f-bd-base','f-bd-nominate','f-bd-option','f-bd-transport'];
 function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRKEY) || '{}'); } catch(e) { return {}; } }
 function readForm() {
-  var o = { cat: formCat, cospa: formCospa, kiss: document.getElementById('f-kiss').checked };
+  var o = { cat: formCat, cospa: formCospa, kiss: document.getElementById('f-kiss').checked, verdict: formVerdict === verdictBase ? null : formVerdict };
   DRAFT_FIELDS.forEach(function(id) { o[id] = document.getElementById(id).value; });
   return o;
 }
@@ -1431,9 +1565,12 @@ function writeForm(o) {
   document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.cospa === formCospa); });
   selectCat(o.cat || '');
   showBreakdown(hasBreakdownInput());
+  resetFormVerdict();
+  if (o.verdict != null) { formVerdict = o.verdict; renderFormVerdict(); }
 }
 function beginDraft(key) {
   draftKey = key;
+  resetFormVerdict();
   draftBaseline = JSON.stringify(readForm());
   var saved = loadDrafts()[key];
   if (saved) writeForm(saved);
@@ -1485,11 +1622,56 @@ function refreshDots() {
   }
 }
 
+// ===== 自動ロック =====
+const LOCK_AFTER = 60 * 1000;
+var appReady = false;     // 一度でも開いたか。ロックからの復帰では入力途中の状態をそのまま残す
+var hiddenAt = 0;
+var lockedScroll = 0;
+function lockApp() {
+  var pin = document.getElementById('pin-screen');
+  if (!appReady || document.body.classList.contains('locked')) return;
+  if (document.activeElement) document.activeElement.blur();
+  lockedScroll = window.scrollY;
+  document.body.classList.add('locked');
+  document.getElementById('app').style.display = 'none';
+  pin.classList.remove('unlocking');
+  pin.style.display = '';
+  pinBuf = '';
+  refreshDots();
+}
+function markHidden() { if (!hiddenAt) hiddenAt = Date.now(); }
+function checkAutoLock() {
+  if (document.visibilityState !== 'visible' || !hiddenAt) return;
+  var away = Date.now() - hiddenAt;
+  hiddenAt = 0;
+  if (away >= LOCK_AFTER) lockApp();
+}
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') markHidden(); else checkAutoLock();
+});
+window.addEventListener('pagehide', markHidden);
+window.addEventListener('pageshow', checkAutoLock);
+
+function playUnlock() {
+  var pin = document.getElementById('pin-screen'), app = document.getElementById('app'), icon = document.getElementById('unlock-icon');
+  if (reducedMotion()) { pin.style.display = 'none'; return; }
+  icon.textContent = '🔒';
+  pin.classList.add('unlocking');
+  app.classList.add('app-in');
+  setTimeout(function() { icon.textContent = '🔓'; }, 170);
+  setTimeout(function() {
+    pin.style.display = 'none';
+    pin.classList.remove('unlocking');
+    app.classList.remove('app-in');
+  }, 600);
+}
+
 function checkPin() {
   if (pinBuf === getPin()) {
-    document.getElementById('pin-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-    initApp();
+    document.body.classList.remove('locked');
+    if (appReady) window.scrollTo(0, lockedScroll); else initApp();
+    playUnlock();
   } else {
     for (let i = 0; i < 4; i++) {
       const d = document.getElementById('pd' + i);
@@ -1716,6 +1898,7 @@ function filterCatName(btn, cat) {
 
 
 function initApp() {
+  appReady = true;
   ensureDefaultTagGroups();
   renderCatTabs();
   switchView(currentView);
@@ -1932,7 +2115,9 @@ function renderCurrentView() {
   else if (currentView === 'stats') renderStats();
 }
 
+const VIEW_ORDER = ['casts','stores','records','stats'];
 function switchView(view) {
+  const dir = Math.sign(VIEW_ORDER.indexOf(view) - VIEW_ORDER.indexOf(currentView));
   currentView = view;
   ['records','casts','stores','stats'].forEach(function(v) {
     const btn = document.getElementById('view-btn-' + v);
@@ -1953,7 +2138,7 @@ function switchView(view) {
   else if (view === 'stats') renderStats();
   else renderList();
   renderTagFilterBar();
-  if (view !== 'stats') staggerIn({ casts: 'cast-list', stores: 'store-list', records: 'entry-list' }[view]);
+  staggerIn({ casts: 'cast-list', stores: 'store-list', records: 'entry-list', stats: 'stats-view' }[view], dir);
 }
 
 function isBlankEntry(e) { return !e.episode && !e.memo; }
@@ -1997,6 +2182,7 @@ function aggregateCasts() {
       favorite:        cr.favorite  || false,
       diaryUrl:        cr.diaryUrl  || '',
       nextMemo:        cr.nextMemo  || '',
+      verdict:         getVerdict(castKey),
       tags: getCastTagIds(castKey).map(function(id) {
         var t = tagMaster.find(function(x){ return x.id === id; });
         return t ? t.name : null;
@@ -2072,6 +2258,7 @@ function renderCasts() {
   }
   if (currentQuickFilter === 'fav')    casts = casts.filter(function(c){ return c.favorite; });
   if (currentQuickFilter === 'kiss')   casts = casts.filter(function(c){ return c.kissCount > 0; });
+  if (['again','maybe','no'].includes(currentQuickFilter)) casts = casts.filter(function(c){ return c.verdict === currentQuickFilter; });
   if (currentQuickFilter === 'blank')  casts = casts.filter(function(c){ return c.blankCount > 0; });
   if (currentQuickFilter === 'gosata') casts = casts.filter(function(c){
     return c.lastDate && Math.floor((Date.now() - new Date(c.lastDate)) / 86400000) >= 30;
@@ -2129,6 +2316,7 @@ function renderCasts() {
       + '</div>'
       + '<div class="cast-ratings">'
       + '<div class="cast-rating-item">また会いたい度 <span style="color:var(--gold)">' + starsStr(c.wantToMeetAgain) + '</span> <span>' + c.wantToMeetAgain + '</span></div>'
+      + verdictBadgeHtml(c.verdict)
       + '</div>'
       + (c.blankCount ? '<div style="margin-top:8px"><button class="blank-badge" data-blankid="' + esc(c.blankId) + '">✏️ エピソード未記入' + (c.blankCount > 1 ? ' ' + c.blankCount + '件' : '') + '</button></div>' : '')
       + (c.nextMemo ? '<div class="cast-memo-wrap">'
@@ -2261,6 +2449,7 @@ function openAddForm() {
   document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.remove('active'); });
   document.getElementById('f-kiss').checked = false;
   renderCatSelect();
+  resetFormVerdict();
   document.getElementById('delete-btn').style.display = 'none';
   document.getElementById('form-modal').classList.add('open');
 }
@@ -2287,6 +2476,7 @@ function openEditForm(id) {
   document.getElementById('f-kiss').checked = e.kiss || false;
   selectCat(e.category);
   document.getElementById('delete-btn').style.display = 'block';
+  resetFormVerdict();
   editBaseline = JSON.stringify(readForm());
   document.getElementById('form-modal').classList.add('open');
 }
@@ -2371,7 +2561,10 @@ const QUICK_FILTERS = [
   { key:'fav',    label:'★のみ' },
   { key:'gosata', label:'ご無沙汰30日+' },
   { key:'kiss',   label:'💋あり' },
-  { key:'blank',  label:'✏️未記入' }
+  { key:'blank',  label:'✏️未記入' },
+  { key:'again',  label:'💗また指名' },
+  { key:'maybe',  label:'🤔迷う' },
+  { key:'no',     label:'👋もういい' }
 ];
 function renderTagFilterBar() {
   buildTagFilterBar();
@@ -2576,7 +2769,9 @@ function saveEntry() {
   var promote = pendingWlPromote;
   pendingWlPromote = null;
   save(list);
+  const verdict = formVerdict, verdictChanged = formVerdict !== verdictBase;
   if (oldKey && oldKey !== newKey) carryOverCastData(list, oldKey, newKey);
+  if (verdictChanged) setVerdict(newKey, verdict);
   clearDraft();
   closeForm();
   renderCurrentView();
@@ -2663,13 +2858,26 @@ function renameCast() {
 function deleteEntry() {
   if (!editId) return;
   if (!confirm('この記録を削除しますか？')) return;
-  save(load().filter(e => e.id !== editId));
+  const before = load();
+  const index = before.findIndex(e => e.id === editId);
+  const removed = before[index];
+  save(before.filter(e => e.id !== editId));
   closeForm();
   renderCurrentView();
+  if (!removed) return;
+  showToast('削除しました', '元に戻す', function() {
+    const list = load();
+    if (!list.some(e => e.id === removed.id)) list.splice(index, 0, removed);
+    save(list);
+    renderCurrentView();
+    showToast('✓ 元に戻しました');
+    flashSavedCard(removed);
+  });
 }
 
 // ===== SETTINGS =====
 function openSettings() {
+  document.getElementById('motion-toggle').checked = !reducedMotion();
   renderCatManager();
   renderBackupList();
   var av = document.getElementById('app-ver');
@@ -3683,6 +3891,7 @@ function acPick(field, value) {
   if (input) input.value = value;
   acClose(field);
   if (field === 'store') applyStoreLoc(value);
+  refreshFormExtras();
   saveDraft();
 }
 
@@ -3748,6 +3957,9 @@ function openCastDetail(castKey) {
   // ── ■ 現在の評価 ──
   html += '<div style="padding:14px 0 16px;border-bottom:2px solid var(--border)">';
   html += '<div style="font-size:.8rem;color:var(--text2);letter-spacing:.05em;margin-bottom:12px;font-weight:600">■ 現在の評価</div>';
+
+  html += '<div style="font-size:.82rem;color:var(--text2);margin-bottom:6px">次回の判断</div>';
+  html += '<div class="verdict-row" id="cr-verdict" style="margin-bottom:16px">' + verdictButtonsHtml(getVerdict(castKey2), 'pickDetailVerdict') + '</div>';
 
   // また会いたい度スライダー
   html += '<div style="margin-bottom:14px">';
