@@ -141,6 +141,12 @@
     width: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--card); color: var(--text); margin-bottom: 10px; font-family: inherit; }
   .sheet textarea { min-height: 80px; resize: vertical; }
+  .bkdone { text-align: center; padding: 14px 4px 20px; }
+  .bkdone .mark { width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 50%; background: #2f6f5b; color: #fff; font-size: 44px; line-height: 76px; font-weight: 700; }
+  .bkdone h3 { font-size: 1.45rem; margin-bottom: 8px; }
+  .bkdone .what { font-size: 1.1rem; font-weight: 700; }
+  .bkdone .when, .bkdone .file, .bkdone .hint { font-size: .78rem; color: var(--text2); margin-top: 6px; overflow-wrap: anywhere; }
+  .bkdone .hint { margin-top: 14px; text-align: left; }
   .sheet .acts { display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0;
                  background: var(--bg); padding-top: 10px; }
   .prow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -2296,8 +2302,17 @@ function exportAll() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   state.lastFullBackup = Date.now(); saveState();
-  closeSheet('editBg'); updateBackupNote();
-  setStatus(`📦 ${data.count}件${bkPhotos && bkPhotos.length ? `と写真${bkPhotos.length}枚` : ''}を書き出しました`);
+  updateBackupNote();
+  const what = `${data.count}件${bkPhotos && bkPhotos.length ? `と写真${bkPhotos.length}枚` : ''}`;
+  setStatus(`📦 ${what}を書き出しました`);
+  // 閉じるまで残る完了の画面に替える（本棚の上の1行だけでは気づけないため）
+  const body = document.getElementById('editBody');
+  body.innerHTML = `<div class="bkdone" role="status"><div class="mark">✓</div>
+      <h3>書き出しました</h3><div class="what">${esc(what)}</div><div class="when">${now.toLocaleString('ja-JP')}</div>
+      <div class="file">${esc(a.download)}</div>
+      <div class="hint">保存の確認が出たら「ダウンロード」を押してください。ファイルは、ファイルアプリの「ダウンロード」に入ります。</div></div>
+    <div class="acts"><button class="primary" onclick="closeSheet('editBg')">閉じる</button></div>`;
+  body.scrollTop = 0;
 }
 function importAll(ev) {
   const file = ev.target.files[0]; if (!file) return;
