@@ -678,18 +678,41 @@ const DIAG = new URLSearchParams(location.search).has('diag');
 // auto-version.yml が push 時に APP_VERSION と VER_FILE を自動で書き換える。
 // 手動でこの数字を変更しないこと。
 const APP_VERSION = 60;
-(function checkUpdate() {
+// 起動した時と、別の画面から戻ってきた時に確かめる。使っている最中には読み直さず、手が空くまで待つ
+let verAsked = 0, newVer = 0, askList = false, settleTimer = null, lastTouch = 0;
+function checkUpdate(again) {
+  verAsked = Date.now();
   fetch(VER_FILE + '?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r) { return r.ok ? r.text() : null; })
     .then(function(t) {
       var n = parseInt(t);
-      if (n && n > APP_VERSION && sessionStorage.getItem(APP_KEY + '_vreload') !== String(n)) {
-        sessionStorage.setItem(APP_KEY + '_vreload', String(n));
-        location.replace(location.pathname + '?v=' + n + (DIAG ? '&diag=1' : ''));
-      }
+      if (n && n > APP_VERSION && sessionStorage.getItem(APP_KEY + '_vreload') !== String(n)) { newVer = n; settle(); }
     })
-    .catch(function() {});
-})();
+    .catch(function() { if (again) verAsked = 0; else setTimeout(function() { checkUpdate(true); }, 3000); });   // 戻った直後は通信がまだつながらないことがある
+}
+function resting() {   // アプリ・本・設定の画面・検索・並べ替えのどれも使っておらず、3秒触れていない
+  return !document.hidden && !current && !bookState && !editing && !document.querySelector('#bookFx.show, .sheet-bg.show')
+    && !document.getElementById('q').value && document.activeElement !== document.getElementById('q') && Date.now() - lastTouch > 3000;
+}
+function settle() {
+  clearTimeout(settleTimer);
+  if (!newVer && !askList) return;
+  if (!resting()) { settleTimer = setTimeout(settle, 1500); return; }
+  if (newVer) {
+    sessionStorage.setItem(APP_KEY + '_vreload', String(newVer));
+    sessionStorage.setItem(APP_KEY + '_back', JSON.stringify({ y: scrollY, folder: openFolderId }));   // 読み直した後、同じ所を見せる
+    location.replace(location.pathname + '?v=' + newVer + (DIAG ? '&diag=1' : ''));
+    return;
+  }
+  askList = false; refresh(false, true).then(readMetas);
+}
+document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => {   // 別の画面から戻ってきた
+  if (document.hidden) return;
+  if (Date.now() - verAsked > 60000) checkUpdate();
+  if (Date.now() - cache.checkedAt >= REFRESH_MS) { askList = true; clearTimeout(settleTimer); settleTimer = setTimeout(settle, 1500); }
+});
+checkUpdate();
 document.getElementById('app-ver').textContent = APP_VERSION;
 
 // ===== localStorage 保存・読込 =====
@@ -732,7 +755,13 @@ async function gh(path) {
 function baseOf(repo) { return repo.toLowerCase() === (OWNER + '.github.io').toLowerCase() ? '/' : '/' + repo + '/'; }
 
 let refreshing = false;
-async function refresh(force) {
+function paint() {   // 一覧の更新による描き直し。本が動いている間や見開きの間は、済んでから描く
+  if (current) return;   // アプリを閉じる時に描き直す
+  if (bookState) { bookState.dirty = true; return; }
+  if (document.querySelector('#bookFx.show')) { setTimeout(paint, 400); return; }
+  render();
+}
+async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動の更新。失敗しても知らせず、次の機会に集め直す
   if (refreshing) return;
   if (!force && Date.now() - cache.checkedAt < REFRESH_MS) return;
   refreshing = true; setStatus('一覧を更新しています…');
@@ -770,12 +799,12 @@ async function refresh(force) {
     cache.repos = repos.map(r => r.name).filter(n => Object.values(found).some(a => a.repo === n));
     cache.checkedAt = Date.now();
     if (moved.length) saveState();
-    saveCache(); render();
+    saveCache(); paint();
     await readMetas();
     const tell = moved.filter(id => !isSecret(id)).map(id => nameOf(found[id]));   // シークレットの本の名前は出さない
     setStatus(tell.length ? `置き場所の変わった本の設定を引き継ぎました（${tell.join('・')}）` : '');
   } catch (e) {
-    setStatus(e.message);
+    setStatus(quiet ? '' : e.message);
   } finally {
     refreshing = false;
   }
@@ -830,9 +859,9 @@ async function readMetas() {
       // 読み取りに失敗したら「読み取り済み」にしない（次回もう一度読む）
       if (await fetchMeta(a)) { a.metaSha = a.sha; a.metaVer = META_VER; }
       done++;
-      if (done % 8 === 0 || done === need.length) { saveCache(); render(); setStatus('名前とアイコンを読み取り中… ' + done + '/' + need.length); }
+      if (done % 8 === 0 || done === need.length) { saveCache(); paint(); setStatus('名前とアイコンを読み取り中… ' + done + '/' + need.length); }
     });
-    saveCache(); render(); setStatus('');
+    saveCache(); paint(); setStatus('');
   } finally {
     readingMeta = false;
   }
@@ -3036,8 +3065,11 @@ function toggleDeco() { state.deco = state.deco === false; saveState(); closeShe
 
 // ===== 起動 =====
 document.getElementById('fbtns').className = state.pos || 'tl';
+let back = null; try { back = JSON.parse(sessionStorage.getItem(APP_KEY + '_back')); sessionStorage.removeItem(APP_KEY + '_back'); } catch (e) {}
+if (back && publicFolders().some(f => f.id === back.folder)) openFolderId = back.folder;
 render();
 showResume();
+if (back) window.scrollTo(0, back.y);
 refresh(false).then(readMetas);
 setTimeout(() => { if (!current) checkRoom(); }, 3000);
 </script>
