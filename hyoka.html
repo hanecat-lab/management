@@ -43,19 +43,16 @@
       overflow-x: hidden;
     }
 
-    /* glowing moon, top-right of the night sky */
-    body::before {
-      content: '';
-      position: fixed;
-      top: -40px; right: -30px;
-      width: 130px; height: 130px;
-      border-radius: 50%;
-      background: radial-gradient(circle at 38% 38%, #ffffff 0%, var(--moon) 45%, #c9d4ff 70%, #aab6ee 100%);
-      box-shadow: 0 0 60px 12px rgba(200,214,255,0.45), inset -16px -12px 28px rgba(120,140,210,0.55);
-      opacity: 0.9;
-      pointer-events: none;
-      z-index: 0;
-    }
+    /* 夜空：星・流れ星・実際の満ち欠けに合わせた月 */
+    #sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+    #moon { position: absolute; top: 34px; right: 22px; width: 88px; height: 88px; overflow: visible; opacity: .92; }
+    .stars { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: .85; animation: twinkle 5s ease-in-out infinite; }
+    .stars:nth-of-type(2) { animation-duration: 7s; animation-delay: -2s; }
+    .stars:nth-of-type(3) { animation-duration: 3.6s; animation-delay: -1s; }
+    @keyframes twinkle { 50% { opacity: .2; } }
+    body:has(.modal-overlay.open) .stars { animation-play-state: paused; }
+    .meteor { position: absolute; width: 120px; height: 2px; border-radius: 2px; background: linear-gradient(to right, #fff, rgba(160,220,255,0)); animation: meteor .95s ease-in forwards; }
+    @keyframes meteor { 0% { opacity: 0; transform: rotate(-32deg) translateX(0) scaleX(.3); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(-32deg) translateX(-62vw) scaleX(1); } }
 
     /* ===== PIN SCREEN ===== */
     #pin-screen {
@@ -563,7 +560,7 @@
 
   /* ===== MOON & NEON THEME ENHANCEMENTS ===== */
   #pin-screen, #app { position: relative; z-index: 1; }
-  #pin-screen { background: transparent; }
+  #pin-screen { background: transparent; min-height: 100vh; min-height: 100dvh; }
   .header { background: rgba(11,14,34,0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid rgba(0,229,255,0.25); }
 
   /* neon titles */
@@ -850,7 +847,7 @@
   /* ---- ロックと解錠 ---- */
   .locked .modal-overlay, .locked #toast { visibility:hidden !important; opacity:0 !important; transition:none !important; }
   /* 数字キーが消える → 鍵穴が回る → つるが跳ね上がる → 鍵が消えて一覧が現れる */
-  #pin-screen.unlocking { position:fixed; z-index:1000; justify-content:flex-start; }
+  #pin-screen.unlocking { position:fixed; z-index:1000; }
   #pin-screen.unlocking > * { animation:pinOut .16s ease-in forwards; }
   #pin-screen.unlocking > #unlock-icon { display:block; animation:lockIn .22s .08s cubic-bezier(.3,1.5,.5,1) both, lockOut .3s .95s ease-in forwards; }
   #unlock-icon { display:none; position:absolute; left:50%; top:50%; width:132px; height:165px; margin:-95px 0 0 -66px; filter:drop-shadow(0 0 14px rgba(0,229,255,.55)); }
@@ -866,6 +863,30 @@
   @keyframes shackleOpen { 0% { transform:translateY(0) rotate(0deg); } 45% { transform:translateY(-16px) rotate(0deg); } 100% { transform:translateY(-16px) rotate(32deg); } }
   @keyframes lockRing { 0% { opacity:.9; transform:scale(.4); } 100% { opacity:0; transform:scale(1.7); } }
   @keyframes appIn { from { opacity:0; } }
+  /* ---- カードが広がって詳細になる ---- */
+  .modal-overlay.from-card .modal-sheet { animation:none; }
+  .modal-overlay.from-card.open { animation:overlayIn .3s ease-out; }
+  @keyframes overlayIn { from { background:rgba(0,0,0,0); } }
+  .card-ghost { position:fixed !important; z-index:201; margin:0 !important; pointer-events:none; }
+  /* ---- 光の粒子 ---- */
+  .light { position:fixed; z-index:300; border-radius:50%; pointer-events:none; opacity:0; background:radial-gradient(circle, #fff 0%, var(--c) 35%, transparent 70%); animation:lightFloat var(--t) var(--d) ease-out both; }
+  @keyframes lightFloat {
+    0% { opacity:0; transform:translate(0,0) scale(.3); }
+    15% { opacity:1; }
+    50% { transform:translate(var(--x1),calc(var(--y) * .55)) scale(1); }
+    75% { opacity:.8; }
+    100% { opacity:0; transform:translate(var(--x2),var(--y)) scale(.4); }
+  }
+  /* ---- 統計の伸び ---- */
+  .bar { transform-box:fill-box; transform-origin:50% 100%; }
+  .grow-wait .bar { transform:scaleY(0); }
+  .grow-wait .bar-num { opacity:0; }
+  .grow-wait .month-bar-fill { transform:scaleX(0); }
+  .grow .bar { animation:barGrow .6s calc(var(--i) * 45ms) cubic-bezier(.2,1.2,.4,1) both; }
+  .grow .bar-num { animation:appIn .3s calc(var(--i) * 45ms + .4s) both; }
+  .grow .month-bar-fill { transform-origin:0 50%; animation:barWide .7s ease-out both; }
+  @keyframes barGrow { from { transform:scaleY(0); } }
+  @keyframes barWide { from { transform:scaleX(0); } }
   /* ---- 取り消しボタン付きの通知 ---- */
   #toast.has-action.show { pointer-events:auto; }
   #toast button { margin:-6px -8px -6px 14px; padding:8px 14px; border:none; border-radius:16px; background:var(--neon-cyan); color:#000; font-size:.85rem; font-weight:700; cursor:pointer; }
@@ -915,6 +936,16 @@
   </style>
 </head>
 <body>
+
+<!-- SKY -->
+<div id="sky" aria-hidden="true">
+  <svg id="moon" viewBox="-50 -50 100 100">
+    <defs><radialGradient id="moon-lit" cx=".4" cy=".36" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef3ff"/><stop offset="1" stop-color="#b9c5f2"/></radialGradient></defs>
+    <circle r="50" fill="#2a3266" fill-opacity=".45"/>
+    <path id="moon-path" fill="url(#moon-lit)"/>
+  </svg>
+  <div class="stars"></div><div class="stars"></div><div class="stars"></div>
+</div>
 
 <!-- PIN SCREEN -->
 <div id="pin-screen">
@@ -1168,7 +1199,7 @@
 
     <div class="section-label" style="margin-top:18px">バックアップ履歴</div>
     <div id="backup-list" style="font-size:.85rem"></div>
-    <div class="settings-hint">起動時・30分ごと・書き出し時に自動保存（最新2件）。</div>
+    <div class="settings-hint">起動時・30分ごと・書き出し時に自動保存（1日1件、記録した直近5日分）。</div>
 
     <div class="section-label">暗証番号変更</div>
     <div id="pin-change-form">
@@ -1369,6 +1400,89 @@ function flashSavedCard(entry) {
   }
   playOnce(card, 'saved-flash');
 }
+// 次回の判断を選んだとき、ボタンから光の粒子が舞う
+const LIGHTS = {
+  again: { n: 34, rise: -260, wide: 150, colors: ['var(--neon-pink)','#ff9df5','var(--neon-cyan)'] },
+  maybe: { n: 18, rise: -140, wide: 90,  colors: ['var(--gold)','#ffe9b0'] },
+  no:    { n: 14, rise: 110,  wide: 60,  colors: ['#8a93c4','#c9d4ff'] }   // 静かに下へ消える
+};
+function scatterLight(rowId, verdict) {
+  var btn = document.querySelector('#' + rowId + ' .active'), L = LIGHTS[verdict];
+  if (!btn || !L || reducedMotion()) return;
+  var r = btn.getBoundingClientRect();
+  var rnd = function(a, b) { return a + Math.random() * (b - a); };
+  for (var i = 0; i < L.n; i++) {
+    var p = document.createElement('span'), size = rnd(6, 16), x = rnd(-L.wide, L.wide);
+    p.className = 'light';
+    p.style.cssText = 'width:' + size + 'px;height:' + size + 'px;left:' + rnd(r.left, r.right - size) + 'px;top:' + rnd(r.top, r.bottom - size) + 'px;'
+      + '--c:' + L.colors[i % L.colors.length] + ';--x1:' + (-x * .5) + 'px;--x2:' + x + 'px;--y:' + L.rise * rnd(.45, 1) + 'px;--t:' + rnd(1.1, 1.9) + 's;--d:' + rnd(0, .3) + 's';
+    document.body.appendChild(p);
+    setTimeout(function(el) { el.remove(); }, 2300, p);
+  }
+}
+
+// ===== 夜空 =====
+// 月齢（0=新月、0.5=満月）
+function moonPhase(ms) {
+  var days = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 / 29.530588853;
+  return days - Math.floor(days);
+}
+function drawMoon() {
+  var p = moonPhase(Date.now()), waning = p > 0.5, q = waning ? 1 - p : p;
+  var rx = Math.abs(Math.cos(2 * Math.PI * q)) * 50, lit = (1 - Math.cos(2 * Math.PI * p)) / 2;
+  var path = document.getElementById('moon-path');
+  // 満ちていく間は右側、欠けていく間は左側が光る
+  path.setAttribute('d', 'M0 -50 A50 50 0 0 1 0 50 A' + rx + ' 50 0 0 ' + (q < 0.25 ? 0 : 1) + ' 0 -50 Z');
+  path.setAttribute('transform', waning ? 'scale(-1 1)' : '');
+  document.getElementById('moon').style.filter = 'drop-shadow(0 0 ' + (6 + 16 * lit) + 'px rgba(200,214,255,' + (0.25 + 0.4 * lit) + '))';
+}
+function drawStars() {
+  var w = Math.max(screen.width, innerWidth), h = Math.max(screen.height, innerHeight);
+  document.querySelectorAll('.stars').forEach(function(el, i) {
+    var size = [1, 1.5, 2][i], n = [44, 24, 10][i], list = [];
+    for (var k = 0; k < n; k++) list.push(Math.round(Math.random() * w) + 'px ' + Math.round(Math.random() * h) + 'px 0 0 ' + (k % 4 ? '#e6ecff' : '#9fe8ff'));
+    el.style.width = el.style.height = size + 'px';
+    el.style.boxShadow = list.join(',');
+  });
+}
+function shootStar() {
+  if (reducedMotion() || document.hidden || document.querySelector('.modal-overlay.open')) return;
+  var m = document.createElement('div');
+  m.className = 'meteor';
+  m.style.left = 45 + Math.random() * 50 + 'vw';
+  m.style.top = 5 + Math.random() * 45 + 'vh';
+  document.getElementById('sky').appendChild(m);
+  setTimeout(function() { m.remove(); }, 1000);
+}
+drawMoon();
+drawStars();
+(function next(wait) {
+  setTimeout(function() { shootStar(); next(9000 + Math.random() * 14000); }, wait);
+})(2500);
+
+// ===== カードが広がって詳細になる =====
+function expandFromCard(card) {
+  var m = document.getElementById('episode-modal'), sheet = m.querySelector('.modal-sheet');
+  m.classList.remove('from-card');
+  if (!card || reducedMotion() || !sheet.animate) return;
+  m.classList.add('from-card');
+  sheet.scrollTop = 0;
+  var c = card.getBoundingClientRect(), s = sheet.getBoundingClientRect();
+  var px = function(v) { return Math.max(0, v) + 'px'; };
+  sheet.animate([
+    { clipPath: 'inset(' + px(c.top - s.top) + ' ' + px(s.right - c.right) + ' ' + px(s.bottom - c.bottom) + ' ' + px(c.left - s.left) + ' round 12px)' },
+    { clipPath: 'inset(0px 0px 0px 0px round 22px)' }
+  ], { duration: 340, easing: 'cubic-bezier(.3,.8,.3,1)' });
+  // 元のカードを重ねておき、詳細へ溶けるように消す
+  var g = card.cloneNode(true);
+  g.classList.add('card-ghost');
+  g.style.cssText = 'left:' + c.left + 'px;top:' + c.top + 'px;width:' + c.width + 'px;height:' + c.height + 'px;box-sizing:border-box';
+  g.setAttribute('aria-hidden', 'true');
+  g.querySelectorAll('[id]').forEach(function(el) { el.removeAttribute('id'); });
+  document.body.appendChild(g);
+  g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(function() { g.remove(); }, 230);
+}
 function burstStar(btn) {
   if (!btn || reducedMotion()) return;
   playOnce(btn, 'fav-pop');
@@ -1513,6 +1627,7 @@ function pickDetailVerdict(v) {
   var next = getVerdict(currentCastKey) === v ? '' : v;
   setVerdict(currentCastKey, next);
   document.getElementById('cr-verdict').innerHTML = verdictButtonsHtml(next, 'pickDetailVerdict');
+  scatterLight('cr-verdict', next);
   renderCasts();
 }
 // フォーム側：押したときだけ保存する。verdictBase はそのキャストの今の判断
@@ -1520,6 +1635,7 @@ var formVerdict = '', verdictBase = '';
 function pickFormVerdict(v) {
   formVerdict = formVerdict === v ? '' : v;
   renderFormVerdict();
+  scatterLight('f-verdict', formVerdict);
 }
 function renderFormVerdict() {
   document.getElementById('f-verdict').innerHTML = verdictButtonsHtml(formVerdict, 'pickFormVerdict');
@@ -1674,6 +1790,7 @@ window.addEventListener('pagehide', markHidden);
 window.addEventListener('pageshow', checkAutoLock);
 
 function playUnlock(first) {
+  drawMoon();
   var pin = document.getElementById('pin-screen'), app = document.getElementById('app');
   if (reducedMotion()) { pin.style.display = 'none'; document.body.classList.remove('locked'); return; }
   pin.classList.add('unlocking');
@@ -1832,8 +1949,18 @@ function doAutoSave(type) {
   };
   var list = loadAutoSaves();
   list.unshift(snapshot);
-  if (list.length > 2) list = list.slice(0, 2);
-  try { localStorage.setItem(ASKEY, JSON.stringify(list)); } catch(e) {}
+  // 1日1件（その日の最後の状態）にまとめ、5日分を残す
+  var days = {};
+  list = list.filter(function(s) {
+    var day = new Date(s.savedAt).toDateString();
+    if (days[day]) return false;
+    return days[day] = true;
+  }).slice(0, 5);
+  // 控えが記録本体の保存領域を圧迫しないよう、大きいときは古い日から減らす
+  while (list.length > 2 && JSON.stringify(list).length > 1500000) list.pop();
+  while (list.length) {
+    try { localStorage.setItem(ASKEY, JSON.stringify(list)); return; } catch(e) { list.pop(); }
+  }
 }
 function getCastRating(castKey) {
   var r = loadCastRatings()[castKey] || {};
@@ -2147,7 +2274,10 @@ function renderCurrentView() {
 }
 
 const VIEW_ORDER = ['casts','stores','records','stats'];
+var beforeStatsY = 0;
 function switchView(view) {
+  const from = currentView;
+  if (view === 'stats' && from !== 'stats') beforeStatsY = window.scrollY;
   const dir = Math.sign(VIEW_ORDER.indexOf(view) - VIEW_ORDER.indexOf(currentView));
   currentView = view;
   ['records','casts','stores','stats'].forEach(function(v) {
@@ -2170,6 +2300,9 @@ function switchView(view) {
   else renderList();
   renderTagFilterBar();
   staggerIn({ casts: 'cast-list', stores: 'store-list', records: 'entry-list', stats: 'stats-view' }[view], dir);
+  // 統計は先頭から見せ、離れるときは開く前の位置へ戻す
+  if (view !== from && (view === 'stats' || from === 'stats')) window.scrollTo(0, view === 'stats' ? 0 : beforeStatsY);
+  if (view === 'stats') growStats();
 }
 
 function isBlankEntry(e) { return !e.episode && !e.memo; }
@@ -2388,7 +2521,7 @@ function renderCasts() {
     }
     var card = ev.target.closest('.cast-card');
     if (card && card.dataset.castkey) {
-      openCastDetail(card.dataset.castkey);
+      openCastDetail(card.dataset.castkey, card);
     }
   };
   container.ontouchstart = function(ev) {
@@ -2583,7 +2716,7 @@ function renderFilterRow() {
     });
   }
   document.getElementById('filter-summary').textContent =
-    (filters.length ? '🔍 ' + filters.join('・') + '　' : '') + '↕ ' + (active ? active.textContent : '');
+    (filters.length ? '🔍 ' + filters.join('・') + '　' : '') + '⇅ ' + (active ? active.textContent : '');
   document.getElementById('filter-arrow').textContent = (view === 'casts' ? '絞り込み ' : '') + (filterPanelOpen ? '▴' : '▾');
   document.getElementById('filter-toggle').classList.toggle('on', filters.length > 0);
   document.getElementById('filter-clear').style.display = filters.length ? '' : 'none';
@@ -3702,6 +3835,34 @@ function deleteStoreLoc(name, ev) {
 }
 
 // ===== STATS VIEW =====
+// 統計を開いたとき：数字を数え上げ、グラフは見えたところから伸ばす
+function growStats() {
+  if (reducedMotion() || !window.IntersectionObserver) return;
+  document.querySelectorAll('#stats-view .stats-total-value').forEach(function(el) {
+    var node = el.firstChild, goal = node.textContent;
+    var num = parseInt(goal.replace(/[^0-9]/g, '')) || 0, yen = goal.charAt(0) === '¥' ? '¥' : '';
+    if (!num) return;
+    var start = performance.now();
+    (function step(now) {
+      var t = Math.min(1, Math.max(0, (now - start) / 800));
+      node.textContent = t < 1 ? yen + Math.round(num * (1 - Math.pow(1 - t, 3))).toLocaleString() : goal;
+      if (t < 1 && el.isConnected) requestAnimationFrame(step);
+    })(start);
+  });
+  var io = new IntersectionObserver(function(list) {
+    list.forEach(function(x) {
+      if (!x.isIntersecting) return;
+      io.unobserve(x.target);
+      x.target.classList.remove('grow-wait');
+      x.target.classList.add('grow');
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('#stats-view .stats-section').forEach(function(sec) {
+    if (!sec.querySelector('.bar, .month-bar-fill')) return;
+    sec.classList.add('grow-wait');
+    io.observe(sec);
+  });
+}
 function makeBarChart(labels, values, color) {
   var max = Math.max.apply(null, values.concat([1]));
   var n = labels.length, W = 320, H = 90, bw = Math.floor(W / n) - 3;
@@ -3710,8 +3871,8 @@ function makeBarChart(labels, values, color) {
     var h = Math.round((values[i] / max) * 58);
     var x = i * (W / n) + 1;
     var y = 70 - h;
-    s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="' + color + '" rx="2"/>';
-    if (values[i]) s += '<text x="' + (x+bw/2) + '" y="' + (y-3) + '" text-anchor="middle" font-size="8" fill="var(--text)">' + values[i] + '</text>';
+    s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="' + color + '" rx="2" class="bar" style="--i:' + i + '"/>';
+    if (values[i]) s += '<text x="' + (x+bw/2) + '" y="' + (y-3) + '" text-anchor="middle" font-size="8" fill="var(--text)" class="bar-num" style="--i:' + i + '">' + values[i] + '</text>';
     s += '<text x="' + (x+bw/2) + '" y="86" text-anchor="middle" font-size="7" fill="var(--text2)">' + lbl.slice(5) + '</text>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;margin-top:6px">' + s + '</svg>';
@@ -3940,7 +4101,7 @@ function acBlur(field) {
 
 // ===== CAST DETAIL MODAL =====
 var currentCastKey = '';
-function openCastDetail(castKey) {
+function openCastDetail(castKey, card) {
   currentCastKey = castKey;
   var parts = castKey.split('|');
   var castName = parts[0] || '（名前なし）';
@@ -4096,6 +4257,7 @@ function openCastDetail(castKey) {
   var wtmSlider = document.getElementById('cr-wtm-' + safeId);
   if (wtmSlider) refreshSliderBg(wtmSlider);
   document.getElementById('episode-modal').classList.add('open');
+  expandFromCard(card);
 }
 var crAutoSaveTimer = null;
 function scheduleCastRatingAutoSave() {
