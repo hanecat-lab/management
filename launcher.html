@@ -657,7 +657,7 @@ const OWNER = location.hostname.endsWith('.github.io') ? location.hostname.split
 const EXCLUDE_NAMES = ['app-template.html'];   // 一覧に入れないファイル名（ランチャー自身も除外）
 const REFRESH_MS = 60 * 60 * 1000;             // 自動で集め直す間隔（GitHub API の回数制限対策）
 const NEW_MS = 7 * 24 * 60 * 60 * 1000;        // NEW を付ける期間
-const META_VER = 3;                            // 名前・アイコンの読み取り方を変えたら上げる（全件を読み直す）
+const META_VER = 4;                            // 名前・アイコンの読み取り方を変えたら上げる（全件を読み直す）
 const DIAG = new URLSearchParams(location.search).has('diag');
 
 // ===== AUTO UPDATE（kakeibo.html / hyoka.html と同パターン） =====
@@ -683,12 +683,23 @@ function loadState() {
   try { return JSON.parse(localStorage.getItem(APP_KEY)) || {}; }
   catch (e) { return {}; }
 }
-function saveState(s) { localStorage.setItem(APP_KEY, JSON.stringify(s || state)); }
+// 保存場所は全アプリで共用。いっぱいで書けなくても止めずに続け、一覧の上で知らせる（アプリは開ける）
+let storeFull = false, storeLow = false;
+function store(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); if (key === APP_KEY && storeFull) { storeFull = false; updateBackupNote(); } return true; }
+  catch (e) { storeFull = true; updateBackupNote(); return false; }
+}
+const ROOM_KEY = 'launcher_room_test', ROOM_MIN = 500000;   // 試しにこの文字数を書いてみて、書けなければ「残りがわずか」
+function checkRoom() {
+  try { localStorage.setItem(ROOM_KEY, '0'.repeat(ROOM_MIN)); storeLow = false; } catch (e) { storeLow = true; }
+  localStorage.removeItem(ROOM_KEY); updateBackupNote();
+}
+function saveState(s) { return store(APP_KEY, s || state); }
 function loadCache() {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
   catch (e) { return {}; }
 }
-function saveCache() { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); }
+function saveCache() { return store(CACHE_KEY, cache); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
                             folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {} }, loadState());
@@ -740,17 +751,57 @@ async function refresh(force) {
         };
       }
     }
+    const moved = carryOver(cache.apps, found);
     cache.apps = found;
     cache.repos = repos.map(r => r.name).filter(n => Object.values(found).some(a => a.repo === n));
     cache.checkedAt = Date.now();
+    if (moved.length) saveState();
     saveCache(); render();
     await readMetas();
-    setStatus('');
+    const tell = moved.filter(id => !isSecret(id)).map(id => nameOf(found[id]));   // シークレットの本の名前は出さない
+    setStatus(tell.length ? `置き場所の変わった本の設定を引き継ぎました（${tell.join('・')}）` : '');
   } catch (e) {
     setStatus(e.message);
   } finally {
     refreshing = false;
   }
+}
+// ファイルの名前や置き場所が変わった本に、前の本の設定（よく使う・名前・メモ・フォルダー・隠す・並び順・使った日）を引き継ぐ。
+// 一覧から消えた本を、①中身が同じ ②ファイル名が同じ の順に、相手が1冊に決まる時だけ結びつける。
+// 先に消して後から足した時のため、相手が見つからない本の設定は残し、中身の印（sha）を cache.gone に控える
+function carryOver(old, found) {
+  const gone = cache.gone || {}, keep = {}, moved = [], base = id => id.split('/').pop().toLowerCase();
+  const kept = ['names', 'memos', 'folderOf', 'hidden', 'opens'];
+  const lost = [...new Set([...kept.flatMap(k => Object.keys(state[k] || {})), ...state.favs, ...state.recent.map(r => r.id)])].filter(id => !found[id]);
+  const last = id => Math.max(0, ...(state.opens[id] || []));
+  lost.sort((x, y) => last(y) - last(x)).forEach(from => {
+    const sha = old[from] ? old[from].sha : gone[from], all = Object.values(found);
+    let to = sha ? all.filter(a => a.sha === sha) : [];
+    if (to.length !== 1 && base(from) !== 'index.html') to = all.filter(a => base(a.id) === base(from));
+    if (to.length !== 1) { if (sha) keep[from] = sha; return; }
+    moveBook(from, to[0].id, !old[to[0].id] || !kept.some(k => k !== 'opens' && to[0].id in (state[k] || {})) && !state.favs.includes(to[0].id));
+    to[0].firstSeen = 0; moved.push(to[0].id);
+  });
+  cache.gone = keep;
+  return moved;
+}
+function moveBook(from, to, all) {   // all でなければ（移った先を自分で整えてあれば）、使った日だけを足す
+  ['names', 'memos', 'folderOf', 'hidden'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
+  if (all && state.favs.includes(from) && !state.favs.includes(to)) state.favs[state.favs.indexOf(from)] = to;
+  state.favs = state.favs.filter(id => id !== from);
+  if (all && state.order.includes(from)) { state.order = state.order.filter(id => id !== to); state.order[state.order.indexOf(from)] = to; }
+  state.order = state.order.filter(id => id !== from);
+  const days = {}; [...(state.opens[from] || []), ...(state.opens[to] || [])].sort((x, y) => x - y).forEach(t => { days[new Date(t).toDateString()] = t; });
+  if (Object.keys(days).length) state.opens[to] = Object.values(days).sort((x, y) => x - y).slice(-12);
+  delete state.opens[from];
+  const seen = new Set();
+  state.recent = state.recent.map(r => r.id === from ? { id: to, t: r.t } : r).sort((x, y) => y.t - x.t).filter(r => !seen.has(r.id) && seen.add(r.id));
+  Object.values(state.log || {}).forEach(m => {   // 月の読書だよりの分
+    if (m.n[from]) m.n[to] = (m.n[to] || 0) + m.n[from];
+    if (m.d[from]) m.d[to] = [...new Set([...(m.d[to] || []), ...m.d[from]])].sort((x, y) => x - y);
+    if (m.b[from]) m.b[to] = Math.max(m.b[to] || 0, m.b[from]);
+    delete m.n[from]; delete m.d[from]; delete m.b[from];
+  });
 }
 // 名前・アイコンの読み取り（ファイルが変わったもの・前回読み取れなかったものだけ）
 let readingMeta = false;
@@ -775,6 +826,21 @@ async function readMetas() {
 async function pool(items, n, fn) {
   let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { await fn(items[i++]); } }));
+}
+// 大きい埋め込みアイコンは、180px に縮めて控える（保存場所を食わないように）
+const ICON_PX = 180, ICON_MAX = 20000;
+async function slimIcon(src) {
+  if (!/^data:/.test(src) || src.length <= ICON_MAX) return src;
+  try {
+    const img = new Image(); await new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; img.src = src; });
+    const k = Math.min(1, ICON_PX / Math.max(img.naturalWidth, img.naturalHeight)); if (!k || !isFinite(k)) return src;
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, cv.width, cv.height);
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    let clear = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { clear = true; break; }   // 透ける所があれば PNG のまま
+    const out = clear ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .88);
+    return out.length < src.length ? out : src;
+  } catch (e) { return src; }
 }
 const META_CAP = 1024 * 1024;   // 1ファイルで読む上限
 async function fetchMeta(a) {
@@ -812,7 +878,7 @@ async function fetchMeta(a) {
   }
   const t = doc.querySelector('title');
   a.title = t && t.textContent.trim() ? t.textContent.trim() : '';
-  a.icon = icon;
+  a.icon = await slimIcon(icon);
   Object.assign(log, { bytes, reason, title: !!a.title, icon: icon ? (/^data:/.test(icon) ? '埋め込み' : 'ファイル') : 'なし' });
   return true;
 }
@@ -1885,9 +1951,17 @@ function launchApp(a, viaBook) {
   if (!viaBook) document.getElementById('fbtns').className = (state.pos || 'tl') + ' show';
   return loaded;
 }
+// iframe を外す時は、アプリの「ページを離れる前の確認」(beforeunload) が働かない。同じ合図を送り、引き止めるアプリなら true
+function appHolds(f) {
+  try {
+    const w = f.contentWindow, e = w.document.createEvent('BeforeUnloadEvent'); e.initEvent('beforeunload', false, true);
+    w.dispatchEvent(e); return e.defaultPrevented || (typeof e.returnValue === 'string' && e.returnValue !== '');
+  } catch (e) { return false; }
+}
 function closeApp() {
   const a = current;
   const wrap = document.getElementById('frameWrap');
+  if (appHolds(wrap.querySelector('iframe')) && !confirm('途中の作業や、まだ保存していない内容があるようです。\n閉じると消えることがあります。閉じますか？')) return;
   stopApp(wrap.querySelector('iframe'));   // 音を止めてから iframe を消す（カメラ等も止まる）
   wrap.classList.remove('show');
   document.getElementById('fbtns').className = state.pos || 'tl';
@@ -2027,7 +2101,7 @@ function importData(ev) {
     try {
       var data = JSON.parse(reader.result);
       if (!confirm('現在の設定を取り込んだ内容で上書きします。よろしいですか？')) return;
-      saveState(data);
+      if (!saveState(data)) throw new Error('保存場所がいっぱいです');
       location.reload();
     } catch (e) { alert('読み込みに失敗しました: ' + e.message); }
   };
@@ -2051,6 +2125,9 @@ function daysSinceBackup() {
 }
 function updateBackupNote() {
   const el = document.getElementById('bkNote'); if (!el) return;
+  if (storeFull || storeLow) {
+    el.textContent = storeFull ? '⚠ 保存場所がいっぱいで、新しい記録を残せません（押すと内訳）' : '⚠ 保存場所の残りがわずかです（押すと内訳）'; return;
+  }
   const hasAppData = backupKeys().some(k => k !== APP_KEY);
   const d = daysSinceBackup();
   el.textContent = hasAppData && d >= FULL_BK_DAYS
@@ -2069,6 +2146,7 @@ async function openFullBackup() {
       前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
     <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）</label>
     <div class="bklist">${sizes.map(([k, n]) => `<div><span>${esc(k)}</span><span>${kb(n)}</span></div>`).join('') || 'ありません'}</div>
+    ${storeFull || storeLow ? '<div style="font-size:.76rem;margin-top:6px">⚠ 保存場所は全アプリで共用です。先に書き出してから、上にある大きい記録のアプリで、古い記録を整理してください。</div>' : ''}
     <label>書き出さないもの: 写真・動画などの一時データ（大きすぎるため）</label>
     <div class="bklist">${dbs.length ? dbs.map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
       ${usage ? `<div style="margin-top:4px"><span>この端末でランチャー全体が使っている容量</span><span>約${usage}</span></div>` : ''}</div>
@@ -2923,6 +3001,7 @@ function toggleDeco() { state.deco = state.deco === false; saveState(); closeShe
 document.getElementById('fbtns').className = state.pos || 'tl';
 render();
 refresh(false).then(readMetas);
+setTimeout(() => { if (!current) checkRoom(); }, 3000);
 </script>
 
 </body>
