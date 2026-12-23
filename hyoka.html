@@ -849,13 +849,22 @@
   #app { overflow-x:clip; } /* 横から入る動きで画面が横に揺れないように */
   /* ---- ロックと解錠 ---- */
   .locked .modal-overlay, .locked #toast { visibility:hidden !important; opacity:0 !important; transition:none !important; }
-  #pin-screen.unlocking { position:fixed; z-index:1000; pointer-events:none; justify-content:flex-start; }
-  #pin-screen.unlocking > * { animation:pinOut .22s ease-in forwards; }
-  #pin-screen.unlocking > #unlock-icon { display:block; animation:unlockPop .6s ease-out forwards; }
-  #unlock-icon { display:none; position:absolute; left:50%; top:42%; width:90px; margin-left:-45px; text-align:center; font-size:4rem; line-height:1; }
-  #app.app-in { animation:appIn .45s ease-out both; }
+  /* 数字キーが消える → 鍵穴が回る → つるが跳ね上がる → 鍵が消えて一覧が現れる */
+  #pin-screen.unlocking { position:fixed; z-index:1000; justify-content:flex-start; }
+  #pin-screen.unlocking > * { animation:pinOut .16s ease-in forwards; }
+  #pin-screen.unlocking > #unlock-icon { display:block; animation:lockIn .22s .08s cubic-bezier(.3,1.5,.5,1) both, lockOut .3s .95s ease-in forwards; }
+  #unlock-icon { display:none; position:absolute; left:50%; top:50%; width:132px; height:165px; margin:-95px 0 0 -66px; filter:drop-shadow(0 0 14px rgba(0,229,255,.55)); }
+  #unlock-icon svg { width:100%; height:100%; overflow:visible; }
+  #unlock-icon .lk-hole { transform-origin:60px 101px; animation:holeTurn .2s .36s ease-in-out both; }
+  #unlock-icon .lk-shackle { transform-origin:88px 72px; animation:shackleOpen .34s .56s cubic-bezier(.3,1.5,.5,1) both; }
+  #unlock-icon .lk-ring { transform-origin:60px 101px; animation:lockRing .5s .6s ease-out both; }
+  #app.app-in { animation:appIn .35s .95s ease-out both; }
   @keyframes pinOut { to { opacity:0; transform:scale(.92); } }
-  @keyframes unlockPop { 0% { opacity:0; transform:scale(.5); } 25%,45% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(2.6); } }
+  @keyframes lockIn { from { opacity:0; transform:scale(.6); } }
+  @keyframes lockOut { to { opacity:0; transform:scale(1.35); } }
+  @keyframes holeTurn { from { transform:rotate(0deg); } to { transform:rotate(90deg); } }
+  @keyframes shackleOpen { 0% { transform:translateY(0) rotate(0deg); } 45% { transform:translateY(-16px) rotate(0deg); } 100% { transform:translateY(-16px) rotate(32deg); } }
+  @keyframes lockRing { 0% { opacity:.9; transform:scale(.4); } 100% { opacity:0; transform:scale(1.7); } }
   @keyframes appIn { from { opacity:0; } }
   /* ---- 取り消しボタン付きの通知 ---- */
   #toast.has-action.show { pointer-events:auto; }
@@ -909,7 +918,19 @@
 
 <!-- PIN SCREEN -->
 <div id="pin-screen">
-  <div id="unlock-icon" aria-hidden="true"></div>
+  <div id="unlock-icon" aria-hidden="true">
+    <svg viewBox="0 0 120 150">
+      <defs>
+        <linearGradient id="lk-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00e5ff"/><stop offset="1" stop-color="#ff3df0"/></linearGradient>
+      </defs>
+      <circle class="lk-ring" cx="60" cy="101" r="56" fill="none" stroke="#00e5ff" stroke-width="3"/>
+      <path class="lk-shackle" d="M32 80 V46 A28 28 0 0 1 88 46 V80" fill="none" stroke="#dfe9ff" stroke-width="11" stroke-linecap="round"/>
+      <rect x="14" y="66" width="92" height="72" rx="15" fill="#0b0e22"/>
+      <rect x="14" y="66" width="92" height="72" rx="15" fill="url(#lk-body)" fill-opacity=".28" stroke="url(#lk-body)" stroke-width="4"/>
+      <circle cx="60" cy="101" r="15" fill="#06091a" stroke="#dfe9ff" stroke-width="2.5"/>
+      <rect class="lk-hole" x="57" y="90" width="6" height="22" rx="3" fill="#dfe9ff"/>
+    </svg>
+  </div>
   <div class="pin-title">評価</div>
   <div class="pin-subtitle">暗証番号を入力してください</div>
   <div class="pin-dots">
@@ -1652,26 +1673,36 @@ document.addEventListener('visibilitychange', function() {
 window.addEventListener('pagehide', markHidden);
 window.addEventListener('pageshow', checkAutoLock);
 
-function playUnlock() {
-  var pin = document.getElementById('pin-screen'), app = document.getElementById('app'), icon = document.getElementById('unlock-icon');
-  if (reducedMotion()) { pin.style.display = 'none'; return; }
-  icon.textContent = '🔒';
+function playUnlock(first) {
+  var pin = document.getElementById('pin-screen'), app = document.getElementById('app');
+  if (reducedMotion()) { pin.style.display = 'none'; document.body.classList.remove('locked'); return; }
   pin.classList.add('unlocking');
   app.classList.add('app-in');
-  setTimeout(function() { icon.textContent = '🔓'; }, 170);
-  setTimeout(function() {
+  // 鍵が開いてから一覧を順に出す
+  var reveal = setTimeout(function() {
+    document.body.classList.remove('locked');
+    if (first && currentView === 'casts') staggerIn('cast-list', 0);
+  }, 950);
+  var done = setTimeout(finish, 1300);
+  // 急ぐときは、画面を押すと演出を飛ばす
+  pin.addEventListener('pointerdown', finish);
+  function finish() {
+    clearTimeout(reveal);
+    clearTimeout(done);
+    pin.removeEventListener('pointerdown', finish);
+    document.body.classList.remove('locked');
     pin.style.display = 'none';
     pin.classList.remove('unlocking');
     app.classList.remove('app-in');
-  }, 600);
+  }
 }
 
 function checkPin() {
   if (pinBuf === getPin()) {
     document.getElementById('app').style.display = 'block';
-    document.body.classList.remove('locked');
-    if (appReady) window.scrollTo(0, lockedScroll); else initApp();
-    playUnlock();
+    const first = !appReady;
+    if (first) initApp(); else window.scrollTo(0, lockedScroll);
+    playUnlock(first);
   } else {
     for (let i = 0; i < 4; i++) {
       const d = document.getElementById('pd' + i);
