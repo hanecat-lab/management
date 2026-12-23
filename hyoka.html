@@ -812,6 +812,43 @@
   .wl-promote-btn { background:transparent; border:1px solid rgba(0,229,255,.4); color:var(--neon-cyan); border-radius:6px; font-size:.72rem; padding:2px 7px; cursor:pointer; flex-shrink:0; }
   .wl-add-btn { font-size:.76rem; color:var(--neon-cyan); cursor:pointer; text-align:center; padding:6px 0; margin-top:2px; opacity:.8; }
   .wl-add-btn:active { opacity:.5; }
+  /* ---- header: 1行に収める ---- */
+  .header-top { gap:6px; }
+  .header-top .app-title { font-size:1.15rem; letter-spacing:.02em; white-space:nowrap; flex-shrink:0; }
+  .header-top .view-toggle { gap:4px; margin:0; flex:1; justify-content:center; }
+  .header-top .view-btn { padding:7px 8px; font-size:12.5px; white-space:nowrap; flex-shrink:0; }
+  .header-top .icon-btn, .header-top .add-btn { width:36px; height:36px; flex-shrink:0; padding:0; margin-left:0; }
+  /* ---- motion ---- */
+  .modal-overlay.closing:not(.open) { display:flex; pointer-events:none; animation:overlayOut .22s ease-in forwards; }
+  .modal-overlay.closing:not(.open) .modal-sheet { animation:slideDown .22s ease-in forwards; }
+  @keyframes overlayOut { to { background:rgba(0,0,0,0); backdrop-filter:blur(0); } }
+  @keyframes slideDown { from { transform:translateY(var(--drag,0px)); } to { transform:translateY(100%); } }
+  .modal-handle, .modal-title { touch-action:none; -webkit-user-select:none; user-select:none; }
+  .modal-sheet.dragging { -webkit-user-select:none; user-select:none; }
+  .modal-handle { position:relative; }
+  .modal-handle::before { content:''; position:absolute; inset:-14px -120px -16px; }
+  #toast { position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translate(-50%,24px); opacity:0; z-index:400; pointer-events:none;
+    padding:10px 20px; border-radius:22px; background:rgba(11,14,34,.95); border:1px solid var(--neon-cyan); color:var(--neon-cyan); font-size:.85rem; font-weight:700; white-space:nowrap;
+    box-shadow:0 0 16px rgba(0,229,255,.35); transition:opacity .25s, transform .25s; }
+  #toast.show { opacity:1; transform:translate(-50%,0); }
+  .saved-flash { animation:savedFlash 1.1s ease-out; }
+  @keyframes savedFlash { 0%,35% { border-color:var(--neon-cyan); box-shadow:0 0 22px rgba(0,229,255,.65); } }
+  .fav-pop { animation:favPop .4s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes favPop { 0% { transform:scale(.5); } 50% { transform:scale(1.55); } 100% { transform:scale(1); } }
+  .fav-spark { position:fixed; width:6px; height:6px; margin:-3px 0 0 -3px; border-radius:50%; z-index:300; pointer-events:none; animation:favSpark .55s ease-out forwards; }
+  @keyframes favSpark { to { transform:translate(var(--dx),var(--dy)) scale(0); opacity:0; } }
+  .stagger > * { animation:cardIn .3s ease-out both; animation-delay:.28s; }
+  .stagger > :nth-child(1) { animation-delay:0s; }
+  .stagger > :nth-child(2) { animation-delay:.04s; }
+  .stagger > :nth-child(3) { animation-delay:.08s; }
+  .stagger > :nth-child(4) { animation-delay:.12s; }
+  .stagger > :nth-child(5) { animation-delay:.16s; }
+  .stagger > :nth-child(6) { animation-delay:.2s; }
+  .stagger > :nth-child(7) { animation-delay:.24s; }
+  @keyframes cardIn { from { opacity:0; transform:translateY(14px); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
   </style>
 </head>
 <body>
@@ -854,7 +891,7 @@
         <button class="view-btn" id="view-btn-stats" onclick="switchView('stats')">統計</button>
       </div>
       <button class="icon-btn" onclick="openSettings()" title="設定">⚙</button>
-      <button class="add-btn" onclick="openAddForm()">＋</button>
+      <button class="add-btn" onclick="openNewEntry()">＋</button>
     </div>
     <div id="search-bar" style="padding:6px 0 4px">
       <input type="search" class="form-input" id="search-input" placeholder="名前・店名・メモ・タグで検索…"
@@ -896,6 +933,8 @@
   <div id="stats-view"></div>
 </div>
 
+<div id="toast" role="status"></div>
+
 <!-- WATCHLIST ALL MODAL（編集モーダルが上に重なるよう先に置く） -->
 <div class="modal-overlay" id="watchlist-all-modal" onclick="bgCloseWatchlistAll(event)">
   <div class="modal-sheet">
@@ -915,6 +954,10 @@
     <div class="modal-title">
       <span id="form-title">新規記録</span>
       <button class="modal-close" onclick="closeForm()">✕</button>
+    </div>
+    <div id="f-draft-info" style="display:none;align-items:center;gap:10px;margin-bottom:14px;padding:8px 12px;border:1px solid rgba(255,209,102,.4);background:rgba(255,209,102,.1);border-radius:10px;font-size:.8rem">
+      <span style="flex:1">書きかけの内容を復元しました</span>
+      <button onclick="discardDraft()" style="padding:5px 12px;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:8px;font-size:.76rem;cursor:pointer">破棄</button>
     </div>
     <div id="f-last-info" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:.8rem;line-height:1.6;white-space:pre-wrap;word-break:break-word"></div>
 
@@ -1142,6 +1185,156 @@ fetch('hyoka-ver.txt?t=' + Date.now(), { cache: 'no-store' })
     }
   })
   .catch(function() {});
+
+// ===== MOTION =====
+function reducedMotion() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function hideModal(id) {
+  var m = document.getElementById(id);
+  if (!m.classList.contains('open')) return;
+  m.classList.remove('open');
+  m.classList.add('closing');
+  setTimeout(function() {
+    m.classList.remove('closing');
+    m.style.removeProperty('--drag');
+  }, 230);
+}
+var toastTimer = null;
+function showToast(text) {
+  var t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { t.classList.remove('show'); }, 1600);
+}
+function playOnce(el, cls) {
+  el.classList.add(cls);
+  el.addEventListener('animationend', function h(ev) {
+    if (ev.target !== el) return;
+    el.classList.remove(cls);
+    el.removeEventListener('animationend', h);
+  });
+}
+function flashSavedCard(entry) {
+  var key = entry.castName + '|' + entry.storeName;
+  var list = document.getElementById(currentView === 'casts' ? 'cast-list' : currentView === 'stores' ? 'store-list' : 'entry-list');
+  if (currentView === 'stats') return;
+  var card = Array.prototype.find.call(list.children, function(c) {
+    if (currentView === 'casts') return c.dataset.castkey === key;
+    if (currentView === 'stores') { var b = c.querySelector('[data-storeurlname]'); return b && b.dataset.storeurlname === entry.storeName; }
+    return c.dataset.entryid === entry.id;
+  });
+  if (!card) return;
+  var r = card.getBoundingClientRect();
+  if (r.top < document.querySelector('.header').offsetHeight || r.bottom > innerHeight) {
+    card.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+  playOnce(card, 'saved-flash');
+}
+function burstStar(btn) {
+  if (!btn || reducedMotion()) return;
+  playOnce(btn, 'fav-pop');
+  var r = btn.getBoundingClientRect();
+  var colors = ['var(--gold)', 'var(--neon-cyan)', 'var(--neon-pink)'];
+  for (var i = 0; i < 10; i++) {
+    var p = document.createElement('span');
+    var a = Math.PI * 2 * i / 10, d = 24 + (i % 3) * 8;
+    p.className = 'fav-spark';
+    p.style.left = r.left + r.width / 2 + 'px';
+    p.style.top = r.top + r.height / 2 + 'px';
+    p.style.background = colors[i % 3];
+    p.style.setProperty('--dx', Math.cos(a) * d + 'px');
+    p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+    document.body.appendChild(p);
+    setTimeout(function(el) { el.remove(); }, 600, p);
+  }
+}
+function staggerIn(id) {
+  var el = document.getElementById(id);
+  el.classList.add('stagger');
+  clearTimeout(el._staggerTimer);
+  el._staggerTimer = setTimeout(function() { el.classList.remove('stagger'); }, 650);
+}
+// つまみ・タイトル部分を下に引いて閉じる
+document.querySelectorAll('.modal-overlay').forEach(function(m) {
+  var sheet = m.querySelector('.modal-sheet');
+  var startY = null, dy = 0, startT = 0;
+  sheet.addEventListener('pointerdown', function(ev) {
+    if (!ev.target.closest('.modal-handle, .modal-title') || ev.target.closest('button, a')) return;
+    startY = ev.clientY; dy = 0; startT = ev.timeStamp;
+    sheet.setPointerCapture(ev.pointerId);
+    sheet.style.transition = 'none';
+    sheet.classList.add('dragging');
+  });
+  sheet.addEventListener('pointermove', function(ev) {
+    if (startY === null) return;
+    dy = Math.max(0, ev.clientY - startY);
+    sheet.style.transform = 'translateY(' + dy + 'px)';
+  });
+  function end(ev) {
+    if (startY === null) return;
+    startY = null;
+    sheet.classList.remove('dragging');
+    var fast = dy > 30 && dy / Math.max(1, ev.timeStamp - startT) > 0.6;
+    if (ev.type === 'pointerup' && (dy > 110 || fast)) {
+      m.style.setProperty('--drag', dy + 'px');
+      sheet.style.transition = sheet.style.transform = '';
+      m.querySelector('.modal-close').click();
+    } else {
+      sheet.style.transition = 'transform .2s ease-out';
+      sheet.style.transform = '';
+    }
+  }
+  sheet.addEventListener('pointerup', end);
+  sheet.addEventListener('pointercancel', end);
+});
+
+// ===== 新規記録の下書き =====
+const DRKEY = 'hyoka_drafts_v1';
+var draftKey = null;      // null = 下書き対象外（編集中など）
+var draftBaseline = '';   // 開いた直後の内容。これと同じなら下書きは残さない
+const DRAFT_FIELDS = ['f-date','f-store','f-cast','f-location','f-amount','f-course','f-episode'];
+function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRKEY) || '{}'); } catch(e) { return {}; } }
+function readForm() {
+  var o = { cat: formCat, cospa: formCospa, kiss: document.getElementById('f-kiss').checked };
+  DRAFT_FIELDS.forEach(function(id) { o[id] = document.getElementById(id).value; });
+  return o;
+}
+function writeForm(o) {
+  DRAFT_FIELDS.forEach(function(id) { document.getElementById(id).value = o[id] || ''; });
+  document.getElementById('f-kiss').checked = !!o.kiss;
+  formCospa = o.cospa || '';
+  document.querySelectorAll('.cospa-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.cospa === formCospa); });
+  selectCat(o.cat || '');
+  checkNewCast();
+}
+function beginDraft(key) {
+  draftKey = key;
+  draftBaseline = JSON.stringify(readForm());
+  var saved = loadDrafts()[key];
+  if (saved) writeForm(saved);
+  document.getElementById('f-draft-info').style.display = saved ? 'flex' : 'none';
+}
+function saveDraft() {
+  if (draftKey === null || !document.getElementById('form-modal').classList.contains('open')) return;
+  var now = readForm(), d = loadDrafts();
+  if (JSON.stringify(now) === draftBaseline) delete d[draftKey]; else d[draftKey] = now;
+  try { localStorage.setItem(DRKEY, JSON.stringify(d)); } catch(e) {}
+}
+function clearDraft() {
+  if (draftKey === null) return;
+  var d = loadDrafts();
+  delete d[draftKey];
+  localStorage.setItem(DRKEY, JSON.stringify(d));
+}
+function discardDraft() {
+  if (!confirm('書きかけの内容を破棄しますか？')) return;
+  clearDraft();
+  writeForm(JSON.parse(draftBaseline));
+  document.getElementById('f-draft-info').style.display = 'none';
+}
+['input','change','click'].forEach(function(t) {
+  document.getElementById('form-modal').addEventListener(t, saveDraft);
+});
 
 // ===== PIN =====
 function getPin() { return localStorage.getItem('hyoka_pin_v1') || '4062'; }
@@ -1493,7 +1686,7 @@ function renderList() {
   el.innerHTML = list.map(e => {
     const col = catColor(e.category);
     return `
-      <div class="entry-card${e.favorite ? ' fav-card' : ''}" onclick="openEditForm('${e.id}')">
+      <div class="entry-card${e.favorite ? ' fav-card' : ''}" data-entryid="${e.id}" onclick="openEditForm('${e.id}')">
         <span class="entry-cat-badge" style="background:${hexToRgba(col,0.16)};color:${col};box-shadow:0 0 8px ${hexToRgba(col,0.4)}">${esc(e.category)}</span>
         <button class="fav-btn" onclick="toggleFav('${e.id}',event)" title="お気に入り">${e.favorite ? '★' : '☆'}</button>
         <div class="entry-card-header">
@@ -1633,6 +1826,8 @@ function switchView(view) {
   else if (view === 'stores') renderStores();
   else if (view === 'stats') renderStats();
   else renderList();
+  renderTagFilterBar();
+  if (view !== 'stats') staggerIn({ casts: 'cast-list', stores: 'store-list', records: 'entry-list' }[view]);
 }
 
 function aggregateCasts() {
@@ -1834,7 +2029,7 @@ function renderCasts() {
       favBtn.textContent = ratings[castKey].favorite ? '★' : '☆';
       var card = favBtn.closest('.cast-card');
       if (card) {
-        if (ratings[castKey].favorite) card.classList.add('fav-card');
+        if (ratings[castKey].favorite) { card.classList.add('fav-card'); burstStar(favBtn); }
         else card.classList.remove('fav-card');
       }
       return;
@@ -1875,10 +2070,17 @@ function setSort(btn, sort) {
 }
 
 // ===== FORM =====
+function openNewEntry() {
+  openAddForm();
+  beginDraft('');
+}
+
 function openAddForm() {
   editId  = null;
   formCat = '';
   document.getElementById('f-last-info').style.display = 'none';
+  document.getElementById('f-draft-info').style.display = 'none';
+  draftKey = null;
   document.getElementById('form-title').textContent = '新規記録';
   document.getElementById('f-date').value = todayStr();
   document.getElementById('f-store').value = '';
@@ -1903,6 +2105,8 @@ function openEditForm(id) {
   editId  = id;
   formCat = e.category;
   document.getElementById('f-last-info').style.display = 'none';
+  document.getElementById('f-draft-info').style.display = 'none';
+  draftKey = null;
   document.getElementById('form-title').textContent = '編集';
   document.getElementById('f-date').value = e.date || '';
   document.getElementById('f-store').value = e.storeName || '';
@@ -1919,7 +2123,12 @@ function openEditForm(id) {
   document.getElementById('form-modal').classList.add('open');
 }
 
-function closeForm() { pendingWlPromote = null; document.getElementById('form-modal').classList.remove('open'); }
+function closeForm() {
+  pendingWlPromote = null;
+  if (draftKey !== null && loadDrafts()[draftKey]) showToast('下書きを残しました');
+  draftKey = null;
+  hideModal('form-modal');
+}
 function bgCloseForm(e) { if (e.target.id === 'form-modal') closeForm(); }
 
 function selectCat(cat) {
@@ -1953,6 +2162,7 @@ function toggleTagGroupOpen(gid) {
 function renderTagFilterBar() {
   var bar = document.getElementById('tag-filter-bar');
   if (!bar) return;
+  if (currentView !== 'casts') { bar.innerHTML = ''; bar.classList.remove('has-tags'); return; }
   var groups = loadTagGroups().sort(function(a,b){ return a.sortOrder-b.sortOrder; });
   var allTags = loadTagMaster().sort(function(a,b){ return a.sortOrder-b.sortOrder; });
   bar.classList.add('has-tags');
@@ -2151,6 +2361,7 @@ function saveEntry() {
   pendingWlPromote = null;
   save(list);
   if (oldKey && oldKey !== newKey) carryOverCastData(list, oldKey, newKey);
+  clearDraft();
   closeForm();
   renderCurrentView();
   renderBackupReminder();
@@ -2163,6 +2374,8 @@ function saveEntry() {
       if (currentView === 'stores') renderStores();
     }
   }
+  showToast('✓ 保存しました');
+  flashSavedCard(entry);
 }
 
 // ===== キャスト名・店名の変更（評価とタグは「名前|店名」に紐づくため一緒に移す） =====
@@ -2247,7 +2460,7 @@ function openSettings() {
   if (av) av.textContent = HYOKA_VERSION;
   document.getElementById('settings-modal').classList.add('open');
 }
-function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
+function closeSettings() { hideModal('settings-modal'); }
 function bgCloseSettings(e) { if (e.target.id === 'settings-modal') closeSettings(); }
 
 // ---- tag manage modal ----
@@ -2256,7 +2469,7 @@ function openTagManageModal() {
   document.getElementById('tag-manage-modal').classList.add('open');
 }
 function closeTagManageModal() {
-  document.getElementById('tag-manage-modal').classList.remove('open');
+  hideModal('tag-manage-modal');
 }
 function bgCloseTagManage(e) {
   if (e.target.id === 'tag-manage-modal') closeTagManageModal();
@@ -2561,6 +2774,7 @@ function toggleFav(id, ev) {
   e.favorite = !e.favorite;
   save(list);
   renderList();
+  if (e.favorite) burstStar(document.querySelector('[data-entryid="' + id + '"] .fav-btn'));
 }
 // ===== STORE VIEW =====
 let currentStoreSort = 'lastDate';
@@ -2739,7 +2953,7 @@ function registerStoreLoc(name, ev) {
   document.getElementById('store-loc-modal').classList.add('open');
 }
 function closeStoreLocModal() {
-  document.getElementById('store-loc-modal').classList.remove('open');
+  hideModal('store-loc-modal');
 }
 function bgCloseStoreLoc(e) {
   if (e.target.id === 'store-loc-modal') closeStoreLocModal();
@@ -2804,7 +3018,7 @@ function openWatchlistEdit(storeName, id, ev) {
 }
 
 function closeWatchlistModal() {
-  document.getElementById('watchlist-modal').classList.remove('open');
+  hideModal('watchlist-modal');
 }
 function bgCloseWatchlist(e) {
   if (e.target.id === 'watchlist-modal') closeWatchlistModal();
@@ -2841,6 +3055,7 @@ function openAddFormForCast(castKey, category) {
   applyStoreLoc(parts[1] || '');
   checkNewCast();
   fillFromLastVisit(castKey);
+  beginDraft('cast:' + castKey);
 }
 
 function fillFromLastVisit(castKey) {
@@ -2869,6 +3084,7 @@ function promoteWatchlist(storeName, id, category, ev) {
   applyStoreLoc(storeName);
   checkNewCast();
   pendingWlPromote = { storeName: storeName, id: id };
+  beginDraft('wl:' + id);
 }
 
 // ===== 気になるキャスト：全店舗の一覧 =====
@@ -2877,7 +3093,7 @@ function openWatchlistAll() {
   document.getElementById('watchlist-all-modal').classList.add('open');
 }
 function closeWatchlistAll() {
-  document.getElementById('watchlist-all-modal').classList.remove('open');
+  hideModal('watchlist-all-modal');
 }
 function bgCloseWatchlistAll(e) {
   if (e.target.id === 'watchlist-all-modal') closeWatchlistAll();
@@ -2945,7 +3161,7 @@ function openStoreAddModal() {
   document.getElementById('store-add-modal').classList.add('open');
 }
 function closeStoreAddModal() {
-  document.getElementById('store-add-modal').classList.remove('open');
+  hideModal('store-add-modal');
 }
 function bgCloseStoreAdd(e) {
   if (e.target.id === 'store-add-modal') closeStoreAddModal();
@@ -3194,6 +3410,7 @@ function acPick(field, value) {
   acClose(field);
   if (field === 'store') { applyStoreLoc(value); checkNewCast(); }
   if (field === 'cast') checkNewCast();
+  saveDraft();
 }
 
 function acClose(field) {
@@ -3378,7 +3595,7 @@ function closeEpisode() {
     crAutoSaveTimer = null;
     if (currentCastKey) saveCastRatingFromModal(null);
   }
-  document.getElementById('episode-modal').classList.remove('open');
+  hideModal('episode-modal');
 }
 function bgCloseEpisode(e) { if (e.target.id === 'episode-modal') closeEpisode(); }
 
