@@ -1339,6 +1339,14 @@ function fxGeometry(r) {
            opened: (() => { const s2 = Math.min(s1, innerWidth * 0.92 / (2 * BK_W));
                             return T(innerWidth / 2, innerHeight * 0.44 - BK_H * s2 / 2, 0, s2, 0, 14); })() };
 }
+// 背表紙の本を棚へ戻す動き。本来は隣の本に隠れる奥行きが、下の棚では背の上へ尖って見えるため、
+// 半分ほど回ったところ（u=.5）から、棚に入る分だけ奥行きを縮める（最後の scaleX。背は x=0 にあるので形は変わらない）
+function spineBack(g) {
+  const deep = k => ` scaleX(${k})`, mix = (a, b) => a + (b - a) * .5, r = g.r;
+  const half = T(mix(g.cx, r.right), mix(g.cy, r.top - 10), 18, mix(g.s1, g.s0), 45, 4);   // placed と lift の中間
+  return [{ transform: g.opened + deep(1) }, { transform: g.placed + deep(1), offset: 0.22 }, { transform: half + deep(1), offset: 0.55 },
+          { transform: g.lift + deep(.01), offset: 0.88 }, { transform: g.start + deep(.01) }];
+}
 // 横に積んだ本の動き。本の中心の位置・大きさ・向きを決めて、細かいコマに書き出す。
 // q=0 で積み山の中、q=1 で机の上。手前へ引き抜く（out）→ 起こしながら（turn）机へ運ぶ（go）
 function layPose(g, q) {
@@ -1545,9 +1553,7 @@ async function bookClose(a, mode, dust, prefer) {
     const sides = bk.querySelectorAll('.bk-back, .bk-edge, .bk-page, .bk-cover, .bk-inside');   // 透明にするのは葉の面だけ（立体の入れ物は平らになるため触らない）
     sides.forEach(f => fxWait(f.animate([{ opacity: 1 }, { opacity: 0 }],
       { duration: 220, delay: total - 300, easing: 'ease-in', fill: 'forwards' }), total - 80));
-    await fxWait(bk.animate([
-      { transform: g.opened }, { transform: g.placed, offset: 0.22 }, { transform: g.lift, offset: 0.88 }, { transform: g.start },
-    ], flow), total);
+    await fxWait(bk.animate(spineBack(g), flow), total);
   } else {
     await fxWait(bk.animate([{ transform: g.opened, opacity: 1 }, { transform: g.placed, opacity: 1, offset: 0.3 },
                              { transform: T(g.cx, g.cy + 40, -200, g.s1 * 0.6, 0, 0), opacity: 0 }], flow), total);
