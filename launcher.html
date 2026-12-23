@@ -1563,7 +1563,7 @@ function stampToday() {   // 貸出カードの今日の欄に日付印を押す
 async function bookClose(a, mode, dust, prefer) {
   const q = `[data-id="${CSS.escape(a.id)}"]`;
   const shelfEl = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || [...document.querySelectorAll(`#list .app${q}`)].find(e => !e.closest('.tidy'));
-  const tidy = shelfEl ? null : tidyLand(a), el = shelfEl || (tidy && tidy.lane.querySelector('.cover'));   // 「改訂」の一覧から外れた本は、猫のところへ降ろして運んでもらう
+  const tidy = shelfEl ? null : tidyLand(a), el = shelfEl || (tidy && tidy.lane.querySelector('.cover'));   // 「改訂」の一覧から外れた本とシークレットの本は、猫のところへ降ろして運んでもらう
   const r = el ? el.getBoundingClientRect() : null;
   const visible = r && r.width && (tidy || (r.bottom > 0 && r.top < innerHeight));   // 猫のいる段が画面の外なら、そこへ向かって画面の外まで動かす
   const front = visible && el.classList.contains('cover');
@@ -2841,7 +2841,7 @@ function catLoop(now) {
   if (document.getElementById('fbtns').classList.contains('show') || document.getElementById('bookFx').classList.contains('show')) return;
   tidyTick(); meetTick(dt); strollTick(dt); giftTick(dt);
   for (const c of live) {
-    stepCat(c, dt);
+    stepCat(c, dt * tidyRate(c));
     const r = c.lane.getBoundingClientRect(); if (r.bottom > -20 && r.top < innerHeight + 20) paintCat(c);
   }
   paintGift(dt); paintTidy(dt);
@@ -3038,21 +3038,24 @@ function paintGift(dt) {
   }
 }
 
-// ===== 読み終えた本を猫が運ぶ =====  「改訂」から開いた本は、閉じると一覧に戻る場所がない。猫のそばへ降ろし、くわえて棚の外へ運んでもらう
-// tidies: 運ぶ本。1冊 = { id, spot: どの段か, page, x: 本の中心, lane, c: 運ぶ猫, phase: land（降りてくる）→ wait（猫を待つ）→ fetch（拾いに行く）→ back（運ぶ）, k: くわえる動きの進み具合 }
+// ===== 読み終えた本を猫が運ぶ =====  「改訂」から開いた本は、閉じると一覧に戻る場所がない。猫のそばへ降ろし、くわえて棚の外へ運んでもらう。シークレットの本も同じで、こちらは人目につかないよう急いで運ぶ
+// tidies: 運ぶ本。1冊 = { id, spot: どの段か, page, x: 本の中心, lane, quick: 急いで運ぶか, c: 運ぶ猫, phase: land（降りてくる）→ wait（猫を待つ）→ fetch（拾いに行く）→ back（運ぶ）, k: くわえる動きの進み具合 }
 let tidies = [];
 const tidyRest = j => [j.x, 60 - 49 * GIFT_S, 0, GIFT_S];
-const tidyFree = c => !c.walking && c.goal == null && !c.stopped && !(c.petUntil > c.t);
+const TIDY_QUICK = 2.5;   // 急いで運ぶ時の、猫の動きの速さ（倍）
+const tidyFree = (c, quick) => !c.walking && c.goal == null && !c.stopped && (quick || !(c.petUntil > c.t));
+const tidyRate = c => tidies.some(j => j.quick && (j.c ? j.c === c : j.phase === 'wait')) ? TIDY_QUICK : 1;   // 急ぐ本を運ぶ猫。手の空いた猫がいない間は、どの猫も急いで用を済ませる
 function tidyLand(a) {   // 本を降ろす場所を決める。猫がいなければ null
-  if (currentTab() !== 'rev' || state.hidden[a.id] || isSecret(a.id) || !cache.apps[a.id]) return null;
+  const quick = isSecret(a.id);
+  if ((!quick && currentTab() !== 'rev') || state.hidden[a.id] || !cache.apps[a.id]) return null;
   const spots = catSpots(), home = spots.filter(s => (s.den || !spots[0].den) && cats.some(c => c.spot === s.i && !c.stopped)); if (!home.length) return null;
   const list = home.flatMap(s => cats.filter(c => c.spot === s.i).map(c => ({ s, c, x: Math.max(GIFT_X, Math.min(c.x, s.width - CAT_W) + 4) })));
   const busy = ({ s, x }) => (s.den && state.gift && x < 60) || tidies.some(j => j.spot === s.i && Math.abs(j.x - x) < 32);   // もう本が置いてある所
-  const cost = p => (tidyFree(p.c) ? 0 : 8) + (busy(p) ? 4 : 0) + (cats.some(o => o !== p.c && o.spot === p.s.i && o.x < p.x && o.x + CAT_W > p.x - 6) ? 2 : 0) + (p.c.rest === 'sleep' ? 1 : 0);   // 手の空いた猫の、左どなりが空いている所
+  const cost = p => (tidyFree(p.c, quick) ? 0 : 8) + (busy(p) ? 4 : 0) + (cats.some(o => o !== p.c && o.spot === p.s.i && o.x < p.x && o.x + CAT_W > p.x - 6) ? 2 : 0) + (p.c.rest === 'sleep' ? 1 : 0) + (quick ? (p.s.width - p.x) / 60 : 0);   // 手の空いた猫の、左どなりが空いている所。急ぐ時は出口に近い方
   const p = list.sort((m, n) => cost(m) - cost(n))[0];
   for (let i = 0; busy(p) && i < 8; i++) p.x = p.x + 36 > p.s.width - 14 ? GIFT_X : p.x + 36;
   const lane = document.createElement('div'); lane.className = 'gift-lane tidy'; lane.innerHTML = `<div class="gift">${cover(a)}</div>`;
-  const j = { id: a.id, spot: p.s.i, page: currentTab() + '|' + (openFolderId || ''), x: p.x, lane, c: null, phase: 'land', k: 0 };
+  const j = { id: a.id, spot: p.s.i, page: currentTab() + '|' + (openFolderId || ''), x: p.x, lane, quick, c: null, phase: 'land', k: 0 };
   tidies.push(j); mountTidy(j, p.s); setGift(...tidyRest(j), lane);
   return j;
 }
@@ -3072,7 +3075,7 @@ function tidyTick() {
   for (const j of tidies) {
     if (j.c && (!cats.includes(j.c) || !j.c.walking)) { j.c = null; j.phase = 'wait'; j.k = 0; setGift(...tidyRest(j), j.lane); }   // 運ぶ猫がいなくなったら、置いた所からやり直す
     if (j.phase !== 'wait') continue;
-    const l = cats.filter(c => c.spot === j.spot && tidyFree(c)).sort((a, b) => Math.abs(a.x + 4 - j.x) - Math.abs(b.x + 4 - j.x)), c = l[0]; if (!c) continue;
+    const l = cats.filter(c => c.spot === j.spot && tidyFree(c, j.quick)).sort((a, b) => Math.abs(a.x + 4 - j.x) - Math.abs(b.x + 4 - j.x)), c = l[0]; if (!c) continue;
     if (meet) { meet = null; cats.forEach(o => { if (o !== c && !o.walking) catRest(o, o.rest); }); }   // 2匹でいるところなら、おしまいにして運ぶ
     const right = c.x < j.x - 4; j.c = c; j.phase = 'fetch'; strollWait = Math.max(strollWait, 20);
     denWalk(c, j.x - 4, () => {
@@ -3086,7 +3089,7 @@ function tidyTick() {
 }
 function paintTidy(dt) {
   for (const j of tidies) if (j.phase === 'back') {
-    j.k = Math.min(1, j.k + dt / .3); const q = j.k * j.k * (3 - 2 * j.k), from = tidyRest(j), to = giftHold(j.c);
+    j.k = Math.min(1, j.k + dt * tidyRate(j.c) / .3); const q = j.k * j.k * (3 - 2 * j.k), from = tidyRest(j), to = giftHold(j.c);
     setGift(...from.map((v, i) => v + (to[i] - v) * q), j.lane);
   }
 }
