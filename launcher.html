@@ -457,6 +457,17 @@
   .bk-page .tag.use { left: 66px; top: 246px; width: 122px; padding: 8px 0; font-size: 11px; font-weight: 600; cursor: pointer;
     border-color: rgba(90,65,35,.45); box-shadow: 0 2px 3px rgba(60,40,20,.25); }
   /* 見開きで止めている間だけ出す操作帯（★ よく使う / ✎ 書き込む / 隠す / 棚に戻す） */
+  /* 使っていたアプリに戻る栞（ランチャーが読み直された時だけ、画面の下に出す） */
+  #resume { position: fixed; z-index: 40; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 14px); display: none; align-items: center; gap: 10px;
+            max-width: 460px; margin: 0 auto; padding: 8px 8px 8px 12px; border-radius: 6px; background: #fdf8ec; color: #3b2f22; border: 1px solid rgba(90,65,35,.35);
+            box-shadow: 0 6px 18px rgba(50,32,12,.35); font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; cursor: pointer; }
+  body.resume { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.resume #resume { display: flex; }
+  #resume img { flex: none; width: 34px; height: 34px; border-radius: 7px; object-fit: cover; }
+  #resume .rs-nm { flex: 1; min-width: 0; font-size: .72rem; line-height: 1.35; }
+  #resume .rs-nm b { display: block; font-size: .92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #resume button { flex: none; font-family: inherit; background: #a5362a; color: #fff; border-color: #a5362a; border-radius: 4px; padding: 10px 12px; }
+  #resume button.x { background: none; color: inherit; border: 0; padding: 10px 8px; }
   #bookBar { position: fixed; z-index: 1600; left: 8px; right: 8px; display: none; justify-content: center; gap: 6px;
     bottom: calc(env(safe-area-inset-bottom) + 24px); }
   #bookBar.show { display: flex; }
@@ -630,6 +641,9 @@
     <div class="acts"><button onclick="closeSheet('pickBg')">キャンセル</button><button class="primary" onclick="savePicker()">決定</button></div>
   </div>
 </div>
+
+<!-- 使っていたアプリに戻る -->
+<div id="resume" onclick="resumeApp()"></div>
 
 <!-- アプリ表示 -->
 <div id="frameWrap"></div>
@@ -1922,12 +1936,35 @@ function openApp(id, fromEl) {
   if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl); giftTaken(id); return r; }
   launchApp(a, false);
 }
+// ===== 使っていたアプリに戻る =====
+// iPhone がランチャーを裏で読み直すと、開いていたアプリも閉じて棚に戻る。開いている間だけ印を残し、起動した時に印があれば「続きを開く」を出す。
+// 🏠で閉じれば印は消える。シークレットの本は、印も残さず、出しもしない
+const OPEN_KEY = 'launcher_open_v1', RESUME_MS = 24 * 60 * 60 * 1000;
+let resume = null;   // 出している「続き」 { id, t: 最後に使っていた時刻 }
+function markOpen(id) {
+  try { if (id && !isSecret(id)) localStorage.setItem(OPEN_KEY, JSON.stringify({ id, t: Date.now() })); else localStorage.removeItem(OPEN_KEY); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && current) markOpen(current.id); });
+function showResume() {
+  let m = null; try { m = JSON.parse(localStorage.getItem(OPEN_KEY)); } catch (e) {}
+  const a = m && cache.apps[m.id];
+  if (!a || isSecret(m.id) || Date.now() - m.t > RESUME_MS) return hideResume();
+  resume = m;
+  document.getElementById('resume').innerHTML = `${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}
+    <div class="rs-nm">さっきまで開いていました<b>${esc(nameOf(a))}</b></div>
+    <button>続きを開く</button><button class="x" aria-label="閉じる" onclick="event.stopPropagation();hideResume()">✕</button>`;
+  document.body.classList.add('resume');
+}
+function hideResume() { resume = null; markOpen(null); document.body.classList.remove('resume'); }
+function resumeApp() { if (resume && !current && !bookState && cache.apps[resume.id]) openApp(resume.id); }
 // アプリを起動する。viaBook のときは透明のまま読み込み、読み込み完了で解決する Promise を返す
 function launchApp(a, viaBook) {
   const id = a.id;
   current = a;
   a.firstSeen = 0; saveCache();
-  recordOpen(id);
+  // 今日の続きを開いた時は、使った回数を重ねて数えない
+  if (!(resume && resume.id === id && new Date(resume.t).toDateString() === new Date().toDateString())) recordOpen(id);
+  hideResume(); markOpen(id);
   if (!isSecret(id)) state.recent = [{ id, t: Date.now() }].concat(state.recent.filter(r => r.id !== id)).slice(0, 20);   // シークレットは「最近」に残さない
   saveState();
   const wrap = document.getElementById('frameWrap');
@@ -1966,7 +2003,7 @@ function closeApp() {
   wrap.classList.remove('show');
   document.getElementById('fbtns').className = state.pos || 'tl';
   document.getElementById('diag').classList.remove('show');
-  current = null;
+  current = null; markOpen(null);
   lockSecret();   // アプリから戻ったらシークレットは隠す
   render();
   if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す
@@ -2116,7 +2153,7 @@ const FULL_BK_KIND = 'hanecat-apps-backup';
 const FULL_BK_DAYS = 30;   // この日数書き出していなければ、一覧の上で知らせる
 function backupKeys() {   // 書き出す鍵。ランチャーの一覧のキャッシュは集め直せるので入れない
   const ks = [];
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== CACHE_KEY) ks.push(k); }
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== CACHE_KEY && k !== OPEN_KEY) ks.push(k); }
   return ks.sort();
 }
 function daysSinceBackup() {
@@ -3000,6 +3037,7 @@ function toggleDeco() { state.deco = state.deco === false; saveState(); closeShe
 // ===== 起動 =====
 document.getElementById('fbtns').className = state.pos || 'tl';
 render();
+showResume();
 refresh(false).then(readMetas);
 setTimeout(() => { if (!current) checkRoom(); }, 3000);
 </script>
