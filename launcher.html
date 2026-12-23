@@ -141,6 +141,9 @@
     width: 100%; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--card); color: var(--text); margin-bottom: 10px; font-family: inherit; }
   .sheet textarea { min-height: 80px; resize: vertical; }
+  .appurl { display: flex; align-items: baseline; gap: 8px; font-size: .7rem; line-height: 1.5; color: var(--text2); }
+  .appurl span { min-width: 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+  .appurl button { flex: none; padding: 6px 4px; margin: -6px 0; border: 0; background: none; font-size: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .bkdone { text-align: center; padding: 14px 4px 20px; }
   .bkdone .mark { width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 50%; background: #2f6f5b; color: #fff; font-size: 44px; line-height: 76px; font-weight: 700; }
   .bkdone h3 { font-size: 1.45rem; margin-bottom: 8px; }
@@ -1796,6 +1799,12 @@ function savePicker() {
 }
 // アプリの名前・用途メモ・フォルダー
 let infoId = null;
+const appUrl = a => new URL(a.url, location.origin).href;
+function shownUrl(a) { const u = appUrl(a); try { return decodeURI(u); } catch (e) { return u; } }   // 日本語のファイル名は読める形で出す
+async function copyAppUrl(b) {   // コピーできない時は、URLを選んだ状態にして手で写せるようにする
+  try { await navigator.clipboard.writeText(appUrl(cache.apps[infoId])); b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1600); }
+  catch (e) { getSelection().selectAllChildren(document.getElementById('eaUrl')); }
+}
 function openAppInfo(id) {
   const a = cache.apps[id]; if (!a) return;
   infoId = id;
@@ -1809,7 +1818,7 @@ function openAppInfo(id) {
       ${state.folders.filter(f => !f.secret || secretOpen() || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${f.secret ? '🔒 ' : ''}${esc(f.name)}</option>`).join('')}
       <option value="__new">＋ 新しいフォルダーを作る</option>
     </select>
-    <div style="font-size:.7rem;color:var(--text2)">${esc(a.repo + '/' + a.path)}</div>
+    <div class="appurl"><span id="eaUrl">${esc(shownUrl(a))}</span><button onclick="copyAppUrl(this)">コピー</button></div>
     <div class="acts"><button onclick="closeSheet('editBg')">キャンセル</button><button class="primary" onclick="saveAppInfo()">保存</button></div>`;
   document.getElementById('editBg').classList.add('show');
 }
