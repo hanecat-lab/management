@@ -603,6 +603,7 @@
       <button id="catBtn" onclick="toggleCat()"></button>
       <button id="denBtn" onclick="closeSheet('menuBg'); openDen()"></button>
       <button id="decoBtn" onclick="toggleDeco()"></button>
+      <button id="resumeBtn" onclick="toggleResume()"></button>
       <button onclick="closeSheet('menuBg'); openLetter()">✉️ 月の読書だより</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
@@ -1832,6 +1833,7 @@ function openMenu() {
   document.getElementById('denBtn').textContent = state.den ? '🐾 ねこの棚：あり → 場所と飾りを変える' : '🐾 ねこの棚：なし → 置く';
   document.getElementById('decoBtn').style.display = state.den ? 'none' : '';   // ねこの棚がある時は、飾りはそちらで選ぶ
   document.getElementById('decoBtn').textContent = state.deco === false ? '🎍 季節の飾り：なし → 飾る' : '🎍 季節の飾り：あり → しまう';
+  document.getElementById('resumeBtn').textContent = state.resumeBar === false ? '📖 「続きを開く」の案内：出さない → 出す' : '📖 「続きを開く」の案内：出す → 出さない';
   document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id)).length + ')';
   document.getElementById('secretBtn').style.display = secretFolder() ? 'none' : '';   // 作った後は出さない
@@ -1982,13 +1984,13 @@ function openApp(id, fromEl) {
 const OPEN_KEY = 'launcher_open_v1', RESUME_MS = 24 * 60 * 60 * 1000;
 let resume = null;   // 出している「続き」 { id, t: 最後に使っていた時刻 }
 function markOpen(id) {
-  try { if (id && !isSecret(id)) localStorage.setItem(OPEN_KEY, JSON.stringify({ id, t: Date.now() })); else localStorage.removeItem(OPEN_KEY); } catch (e) {}
+  try { if (id && !isSecret(id) && state.resumeBar !== false) localStorage.setItem(OPEN_KEY, JSON.stringify({ id, t: Date.now() })); else localStorage.removeItem(OPEN_KEY); } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && current) markOpen(current.id); });
 function showResume() {
   let m = null; try { m = JSON.parse(localStorage.getItem(OPEN_KEY)); } catch (e) {}
   const a = m && cache.apps[m.id];
-  if (!a || isSecret(m.id) || Date.now() - m.t > RESUME_MS) return hideResume();
+  if (!a || state.resumeBar === false || isSecret(m.id) || Date.now() - m.t > RESUME_MS) return hideResume();
   resume = m;
   document.getElementById('resume').innerHTML = `${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}
     <div class="rs-nm">さっきまで開いていました<b>${esc(nameOf(a))}</b></div>
@@ -1996,6 +1998,7 @@ function showResume() {
   document.body.classList.add('resume');
 }
 function hideResume() { resume = null; markOpen(null); document.body.classList.remove('resume'); }
+function toggleResume() { state.resumeBar = state.resumeBar === false; saveState(); if (state.resumeBar === false) hideResume(); closeSheet('menuBg'); }
 function resumeApp() { if (resume && !current && !bookState && cache.apps[resume.id]) openApp(resume.id); }
 // アプリを起動する。viaBook のときは透明のまま読み込み、読み込み完了で解決する Promise を返す
 function launchApp(a, viaBook) {
