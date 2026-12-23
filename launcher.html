@@ -811,7 +811,7 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
           metaSha: old ? old.metaSha : '',
           metaVer: old ? old.metaVer : 0,
           firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
-          // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す
+          // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す。「改訂」の札は、この時刻の新しい順に並べる
           revised: old && old.sha && old.sha !== t.sha ? Date.now() : (old && old.revised) || 0,
         };
       }
