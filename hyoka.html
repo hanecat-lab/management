@@ -882,9 +882,9 @@
   .grow-wait .bar { transform:scaleY(0); }
   .grow-wait .bar-num { opacity:0; }
   .grow-wait .month-bar-fill { transform:scaleX(0); }
-  .grow .bar { animation:barGrow .6s calc(var(--i) * 45ms) cubic-bezier(.2,1.2,.4,1) both; }
-  .grow .bar-num { animation:appIn .3s calc(var(--i) * 45ms + .4s) both; }
-  .grow .month-bar-fill { transform-origin:0 50%; animation:barWide .7s ease-out both; }
+  .grow .bar { animation:barGrow .9s calc(var(--i) * 45ms) cubic-bezier(.2,1.2,.4,1) both; }
+  .grow .bar-num { animation:appIn .3s calc(var(--i) * 45ms + .7s) both; }
+  .grow .month-bar-fill { transform-origin:0 50%; animation:barWide 1s ease-out both; }
   @keyframes barGrow { from { transform:scaleY(0); } }
   @keyframes barWide { from { transform:scaleX(0); } }
   /* ---- 取り消しボタン付きの通知 ---- */
@@ -3844,7 +3844,7 @@ function growStats() {
     if (!num) return;
     var start = performance.now();
     (function step(now) {
-      var t = Math.min(1, Math.max(0, (now - start) / 800));
+      var t = Math.min(1, Math.max(0, (now - start) / 1100));
       node.textContent = t < 1 ? yen + Math.round(num * (1 - Math.pow(1 - t, 3))).toLocaleString() : goal;
       if (t < 1 && el.isConnected) requestAnimationFrame(step);
     })(start);
