@@ -857,6 +857,8 @@
   .fav-btn::after { inset:-8px -4px; }
   .store-url-btn::after { inset:-12px -8px; }
   .wl-row .wl-promote-btn::after { inset:-7px -6px; }
+  .paste-btn { flex-shrink:0; padding:0 14px; border-radius:10px; border:1px solid var(--neon-cyan); background:rgba(0,229,255,.12); color:var(--neon-cyan); font-size:.82rem; font-weight:700; white-space:nowrap; cursor:pointer; }
+  .paste-btn:active { background:rgba(0,229,255,.28); }
   /* ---- 保存ボタンの固定 ---- */
   .form-actions { position:sticky; bottom:-48px; z-index:5; margin:0 -16px; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--bg2) 78%, transparent); }
   .form-actions .submit-btn { margin-top:0; }
@@ -1158,10 +1160,28 @@
     </div>
     <div class="form-group">
       <label class="form-label">リンク</label>
-      <input type="url" class="form-input" id="wl-url" placeholder="https://...">
+      <div style="display:flex;gap:8px">
+        <input type="url" class="form-input" id="wl-url" placeholder="https://..." style="flex:1;min-width:0">
+        <button type="button" class="paste-btn" onclick="pasteUrlInto('wl-url')">📋 貼り付け</button>
+      </div>
     </div>
     <button class="submit-btn" onclick="saveWatchlistEntry()" style="margin-top:8px">保存</button>
     <button id="wl-delete-btn" class="delete-btn" style="display:none;margin-top:8px" onclick="deleteWatchlistEntry()">削除</button>
+  </div>
+</div>
+
+<!-- URL MODAL -->
+<div class="modal-overlay" id="url-modal" onclick="bgCloseUrlModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span id="url-modal-title" style="min-width:0;word-break:break-word"></span>
+      <button class="modal-close" onclick="closeUrlModal()">✕</button>
+    </div>
+    <button type="button" class="paste-btn" style="width:100%;padding:14px;font-size:.95rem;margin-bottom:12px" onclick="pasteUrlInto('url-input')">📋 コピーしたURLを貼り付け</button>
+    <input type="url" class="form-input" id="url-input" placeholder="https://...">
+    <button class="submit-btn" onclick="saveUrlModal()" style="margin-top:14px">保存</button>
+    <button class="delete-btn" id="url-delete-btn" onclick="deleteUrlModal()">URLを削除</button>
   </div>
 </div>
 
@@ -2138,14 +2158,7 @@ function renderCasts() {
       if (url) {
         window.open(url, '_blank');
       } else {
-        var newUrl = prompt('URLを入力してください', '');
-        if (newUrl === null) return;
-        newUrl = newUrl.trim();
-        if (!newUrl) return;
-        if (!r[key]) r[key] = {};
-        r[key].diaryUrl = newUrl;
-        saveCastRatings(r);
-        renderCasts();
+        openCastUrlModal(key);
       }
       return;
     }
@@ -2166,15 +2179,7 @@ function renderCasts() {
     diaryLpTimer = setTimeout(function() {
       diaryLongPressFired = true;
       diaryLpTimer = null;
-      var key = btn.dataset.diarykey;
-      var r = loadCastRatings();
-      var current = (r[key] && r[key].diaryUrl) || '';
-      var url = prompt('URL（空白で削除）', current);
-      if (url === null) return;
-      if (!r[key]) r[key] = {};
-      r[key].diaryUrl = url.trim();
-      saveCastRatings(r);
-      renderCasts();
+      openCastUrlModal(btn.dataset.diarykey);
     }, 500);
   };
   function cancelDiaryLp() { if (diaryLpTimer) { clearTimeout(diaryLpTimer); diaryLpTimer = null; } }
@@ -2976,6 +2981,73 @@ function deleteCategory(name) {
 }
 
 
+// ===== URLの登録 =====
+// 共有文などからURLだけを取り出す。URLがなければ空文字を返す
+function extractUrl(text) {
+  text = (text || '').trim();
+  var m = text.match(/https?:\/\/[^\s"'<>「」『』（）、。]+/i);
+  if (m) return m[0];
+  return /^[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/.test(text) ? 'https://' + text : '';
+}
+function pasteUrlInto(inputId) {
+  var input = document.getElementById(inputId);
+  var manual = function() {
+    input.focus();
+    showToast('入力欄を長押しして貼り付けてください');
+  };
+  if (!navigator.clipboard || !navigator.clipboard.readText) { manual(); return; }
+  navigator.clipboard.readText().then(function(text) {
+    var url = extractUrl(text);
+    if (!url) { showToast('コピーした内容にURLがありません'); return; }
+    input.value = url;
+  }, manual);
+}
+var urlModalSave = null;
+var urlModalTouched = false; // 長押しで開いた指を離したときのタップを、画面内の操作と取り違えないため
+function openUrlModal(title, url, onSave) {
+  urlModalSave = onSave;
+  urlModalTouched = false;
+  document.getElementById('url-modal-title').textContent = title + ' のURL';
+  document.getElementById('url-input').value = url;
+  document.getElementById('url-delete-btn').style.display = url ? 'block' : 'none';
+  document.getElementById('url-modal').classList.add('open');
+}
+function closeUrlModal() { hideModal('url-modal'); }
+function bgCloseUrlModal(e) { if (e.target.id === 'url-modal') closeUrlModal(); }
+function saveUrlModal() {
+  var url = extractUrl(document.getElementById('url-input').value);
+  if (!url) { showToast('URLを入力してください'); return; }
+  urlModalSave(url);
+  closeUrlModal();
+  showToast('✓ URLを保存しました');
+}
+function deleteUrlModal() {
+  if (!confirm('URLを削除しますか？')) return;
+  urlModalSave('');
+  closeUrlModal();
+}
+document.getElementById('url-modal').addEventListener('pointerdown', function() { urlModalTouched = true; }, true);
+document.getElementById('url-modal').addEventListener('click', function(ev) {
+  if (!urlModalTouched && ev.isTrusted && ev.detail > 0) { ev.stopPropagation(); ev.preventDefault(); }
+}, true);
+function openCastUrlModal(castKey) {
+  openUrlModal('📖 ' + (castKey.split('|')[0] || '（名前なし）'), (loadCastRatings()[castKey] || {}).diaryUrl || '', function(url) {
+    var r = loadCastRatings();
+    if (!r[castKey]) r[castKey] = {};
+    r[castKey].diaryUrl = url;
+    saveCastRatings(r);
+    renderCasts();
+  });
+}
+function openStoreUrlModal(name) {
+  openUrlModal('🗓️ ' + name, getStoreUrl(name), function(url) {
+    var urls = loadStoreUrls();
+    if (url) urls[name] = url; else delete urls[name];
+    saveStoreUrls(urls);
+    renderStores();
+  });
+}
+
 // ===== FAVORITES =====
 function toggleFav(id, ev) {
   ev.stopPropagation();
@@ -3117,13 +3189,7 @@ function renderStores() {
     storeUrlLpTimer = setTimeout(function() {
       storeUrlLongPressFired = true;
       storeUrlLpTimer = null;
-      var name = btn.dataset.storeurlname;
-      var urls = loadStoreUrls();
-      var url = prompt('URL（空白で削除）', urls[name] || '');
-      if (url === null) return;
-      if (url.trim()) urls[name] = url.trim(); else delete urls[name];
-      saveStoreUrls(urls);
-      renderStores();
+      openStoreUrlModal(btn.dataset.storeurlname);
     }, 500);
   };
   function cancelStoreUrlLp() { if (storeUrlLpTimer) { clearTimeout(storeUrlLpTimer); storeUrlLpTimer = null; } }
@@ -3141,13 +3207,7 @@ function renderStores() {
     if (url) {
       window.open(url, '_blank');
     } else {
-      var newUrl = prompt('URLを入力してください', '');
-      if (newUrl === null) return;
-      newUrl = newUrl.trim();
-      if (!newUrl) return;
-      urls[name] = newUrl;
-      saveStoreUrls(urls);
-      renderStores();
+      openStoreUrlModal(name);
     }
   };
 }
