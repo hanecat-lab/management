@@ -889,10 +889,23 @@
     <button class="sort-btn active" data-ssort="lastDate" onclick="setStoreSort(this,'lastDate')">最終訪問日</button>
     <button class="sort-btn" data-ssort="count" onclick="setStoreSort(this,'count')">訪問回数</button>
     <button class="sort-btn" data-ssort="amount" onclick="setStoreSort(this,'amount')">合計金額</button>
-    <button class="add-btn" style="margin-left:auto" onclick="openStoreAddModal()">＋</button>
+    <button class="sort-btn" style="margin-left:auto" onclick="openWatchlistAll()">👀 気になる一覧</button>
+    <button class="add-btn" onclick="openStoreAddModal()">＋</button>
   </div>
   <div id="store-list"></div>
   <div id="stats-view"></div>
+</div>
+
+<!-- WATCHLIST ALL MODAL（編集モーダルが上に重なるよう先に置く） -->
+<div class="modal-overlay" id="watchlist-all-modal" onclick="bgCloseWatchlistAll(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <span id="wl-all-title">気になるキャスト</span>
+      <button class="modal-close" onclick="closeWatchlistAll()">✕</button>
+    </div>
+    <div id="wl-all-list"></div>
+  </div>
 </div>
 
 <!-- ADD / EDIT MODAL -->
@@ -2816,6 +2829,7 @@ function saveWatchlistEntry() {
   saveWatchlist(d);
   closeWatchlistModal();
   renderStores();
+  renderWatchlistAll();
 }
 
 function openAddFormForCast(castKey, category) {
@@ -2857,6 +2871,61 @@ function promoteWatchlist(storeName, id, category, ev) {
   pendingWlPromote = { storeName: storeName, id: id };
 }
 
+// ===== 気になるキャスト：全店舗の一覧 =====
+function openWatchlistAll() {
+  renderWatchlistAll();
+  document.getElementById('watchlist-all-modal').classList.add('open');
+}
+function closeWatchlistAll() {
+  document.getElementById('watchlist-all-modal').classList.remove('open');
+}
+function bgCloseWatchlistAll(e) {
+  if (e.target.id === 'watchlist-all-modal') closeWatchlistAll();
+}
+function storeCategory(storeName) {
+  var last = load().filter(function(e) { return e.storeName === storeName; })
+    .reduce(function(a, b) { return !a || (b.date||'') >= (a.date||'') ? b : a; }, null);
+  var s = last || loadStandaloneStores().find(function(x) { return x.storeName === storeName; });
+  return s ? s.category : '';
+}
+function renderWatchlistAll() {
+  var d = loadWatchlist();
+  var rows = [];
+  Object.keys(d).forEach(function(store) {
+    d[store].forEach(function(item) { rows.push({ store: store, item: item }); });
+  });
+  rows.sort(function(a, b) { return (b.item.date||'').localeCompare(a.item.date||''); });
+  document.getElementById('wl-all-title').textContent = '気になるキャスト（' + rows.length + '件）';
+  var el = document.getElementById('wl-all-list');
+  if (!rows.length) {
+    el.innerHTML = '<div style="text-align:center;color:var(--text2);padding:32px 12px;font-size:.85rem">まだ登録がありません。<br>店舗カードの「気になるキャスト」から追加できます。</div>';
+    return;
+  }
+  el.innerHTML = rows.map(function(r, i) {
+    return '<div class="wl-row" data-wlrow="' + i + '" style="padding:10px 2px">'
+      + '<div style="flex:1;min-width:0">'
+      + '<div style="font-size:.92rem;font-weight:700;word-break:break-word">' + (r.item.name ? esc(r.item.name) : '（名前なし）') + '</div>'
+      + '<div style="font-size:.74rem;color:var(--text2);word-break:break-word">🏪 ' + esc(r.store) + (r.item.date ? '　' + esc(r.item.date) : '') + '</div>'
+      + (r.item.memo ? '<div style="font-size:.8rem;margin-top:2px;word-break:break-word">' + esc(r.item.memo) + '</div>' : '')
+      + '</div>'
+      + (r.item.url ? '<a href="' + esc(r.item.url) + '" target="_blank" class="wl-link">🔗</a>' : '')
+      + '<button class="wl-promote-btn" title="記録を作成">📝</button>'
+      + '</div>';
+  }).join('');
+  el.onclick = function(ev) {
+    if (ev.target.closest('a[href]')) return;
+    var rowEl = ev.target.closest('[data-wlrow]');
+    if (!rowEl) return;
+    var r = rows[Number(rowEl.dataset.wlrow)];
+    if (ev.target.closest('.wl-promote-btn')) {
+      closeWatchlistAll();
+      promoteWatchlist(r.store, r.item.id, storeCategory(r.store));
+    } else {
+      openWatchlistEdit(r.store, r.item.id);
+    }
+  };
+}
+
 function deleteWatchlistEntry() {
   if (!confirm('削除しますか？')) return;
   var d = loadWatchlist();
@@ -2864,6 +2933,7 @@ function deleteWatchlistEntry() {
   saveWatchlist(d);
   closeWatchlistModal();
   renderStores();
+  renderWatchlistAll();
 }
 
 function openStoreAddModal() {
@@ -2919,6 +2989,35 @@ function makeBarChart(labels, values, color) {
     s += '<text x="' + (x+bw/2) + '" y="86" text-anchor="middle" font-size="7" fill="var(--text2)">' + lbl.slice(5) + '</text>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;margin-top:6px">' + s + '</svg>';
+}
+
+function castRankingHtml() {
+  var ratings = loadCastRatings();
+  var casts = aggregateCasts().filter(function(c) { return c.castName; });
+  var keyOf = function(c) { return c.castName + '|' + (c.storeName||''); };
+  var section = function(title, list, field, fmt) {
+    var top = list.slice().sort(function(a, b) {
+      return b[field] - a[field] || (b.lastDate||'').localeCompare(a.lastDate||'');
+    }).slice(0, 5);
+    if (!top.length) return '';
+    return '<div class="stats-section"><div class="stats-title">' + title + '</div>'
+      + top.map(function(c, i) {
+          return '<div class="cat-stat-row" data-rankkey="' + esc(keyOf(c)) + '" style="cursor:pointer">'
+            + '<span style="width:20px;flex-shrink:0;font-weight:700;color:' + (i === 0 ? 'var(--gold)' : 'var(--text2)') + '">' + (i + 1) + '</span>'
+            + '<span class="cat-stat-name" style="min-width:0;word-break:break-word">' + esc(c.castName)
+            + '<span style="font-size:.72rem;color:var(--text2);margin-left:6px">' + esc(c.storeName||'') + '</span></span>'
+            + '<span class="cat-stat-amount" style="flex-shrink:0">' + fmt(c) + '</span>'
+            + '</div>';
+        }).join('') + '</div>';
+  };
+  // 未評価は初期値50のため、評価済みだけを対象にする
+  var rated = casts.filter(function(c) {
+    var r = ratings[keyOf(c)] || {};
+    return r.wantToMeetAgain != null || r.compatibility != null;
+  });
+  return section('また会いたい度 TOP5', rated, 'wantToMeetAgain', function(c) { return c.wantToMeetAgain; })
+    + section('指名回数 TOP5', casts, 'count', function(c) { return c.count + '回'; })
+    + section('総額 TOP5', casts, 'totalAmount', function(c) { return '¥' + c.totalAmount.toLocaleString(); });
 }
 
 function renderStats() {
@@ -2997,6 +3096,7 @@ function renderStats() {
     + '</div>'
     + '<div class="stats-section"><div class="stats-title">月別訪問回数（直近12ヶ月）</div>' + (countChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
     + '<div class="stats-section"><div class="stats-title">月別支出額（直近12ヶ月）</div>' + (amountChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
+    + castRankingHtml()
     + '<div class="stats-section"><div class="stats-title">カテゴリー内訳</div>' + catRowsHtml + '</div>'
     + (function() {
         if (!cospaTotal) return '';
@@ -3027,6 +3127,10 @@ function renderStats() {
         return '<div class="stats-section"><div class="stats-title">コスパ 総計</div>' + cospaRowsHtml + '</div>'
           + '<div class="stats-section"><div class="stats-title">コスパ カテゴリー別</div>' + catCospaHtml + '</div>';
       })();
+  el.onclick = function(ev) {
+    var row = ev.target.closest('[data-rankkey]');
+    if (row) openCastDetail(row.dataset.rankkey);
+  };
 }
 
 
@@ -3296,6 +3400,7 @@ function saveCastRatingFromModal(btn) {
   if (isFirst) update.createdAt = todayStr();
   setCastRating(currentCastKey, update);
   renderCasts();
+  if (currentView === 'stats') renderStats();
   if (btn) { btn.textContent = '保存済み'; setTimeout(function() { btn.textContent = '保存'; }, 1200); }
 }
 
