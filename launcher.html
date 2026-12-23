@@ -62,6 +62,11 @@
   .bknote { min-height: 0; color: #a5362a; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .bklist { max-height: 30vh; overflow: auto; font-size: .72rem; color: var(--text2); background: #faf6ee; border-radius: 6px; padding: 6px 8px; }
   .bklist div { display: flex; justify-content: space-between; gap: 8px; }
+  .bklist summary { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; list-style: none; cursor: pointer; color: var(--text); }
+  .bklist summary::-webkit-details-marker { display: none; }
+  .bklist summary > span:first-child::before { content: '▸ '; color: var(--text2); }
+  .bklist details[open] summary > span:first-child::before { content: '▾ '; }
+  .bklist .sub { padding-left: 14px; }
   .editbar { display: none; align-items: center; justify-content: space-between; gap: 8px;
              background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 6px; font-size: .8rem; }
   .editing .editbar { display: flex; }
@@ -2180,10 +2185,38 @@ function importData(ev) {
 // 写真・動画の一時データ（IndexedDB）は大きすぎるので対象外にする。
 const FULL_BK_KIND = 'hanecat-apps-backup';
 const FULL_BK_DAYS = 30;   // この日数書き出していなければ、一覧の上で知らせる
-function backupKeys() {   // 書き出す鍵。ランチャーの一覧のキャッシュは集め直せるので入れない
-  const ks = [];
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k !== CACHE_KEY && k !== OPEN_KEY) ks.push(k); }
-  return ks.sort();
+// 作り直せる控え。消えても困らないので書き出さない
+const REMAKE = [CACHE_KEY, OPEN_KEY, ROOM_KEY, 'kb_compiled', 'korokoro_weather_cache'];
+const PRIVATE = ['kb_ai_key'];   // 家計簿の AI の接続キー。ファイルが人の手に渡った時に困るので書き出さない
+function allKeys() { const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); return ks.sort(); }
+function backupKeys() { return allKeys().filter(k => !REMAKE.includes(k) && !PRIVATE.includes(k)); }   // 書き出す鍵
+// 記録の名前の始まりと、アプリのファイル名・一覧に無い時の名前。ここに無いものは、記録の名前のまま「その他」に出す
+const KEY_OWNERS = [
+  [/^launcher_/, '', 'ランチャー'], [/^kb_/, 'kakeibo.html', '家計簿'], [/^saifu_/, 'saifu.html', 'さいふ'], [/^hyoka_/, 'hyoka.html', '評価'],
+  [/^(recipe_v1|cats_v1|flavor_tags_v1)$/, 'cocktail-recipe.html', 'カクテルレシピ'], [/^igstock_/, 'ig-stock.html', 'ig-stock'], [/^korokoro_/, 'korokorox.html', 'ころころ'], [/^overlay_/, 'overlay.html', 'overlay'],
+  [/^(diaper_|facility_name$|firebase:)/, 'care-stockmobile.html', 'オムツ注文管理'],
+  [/^(careplan_notes_|meeting_report_)/, 'care-plan-notes.html', 'ケアプランノート'], [/^careplan_/, 'careplan-manager.html', 'ケアプラン管理'], [/^kinmu-/, 'kinmu.html', '勤務表'],
+  [/^kikaiboku-/, 'ofurohyou.html', 'お風呂表'], [/^overtime-/, 'overtime.html', '残業メモ'], [/^hanecat_memo_/, 'person-memo.html', '人物メモ'], [/^treatment_table_/, 'treatment-table.html', '処置表'],
+  [/^hikari-migiwa-/, 'hikarigiwa.html', 'ひかりぎわ'], [/^migiwamemo\./, 'migiwamemo/index.html', 'みぎわメモ'],
+  [/^(hitome-|komichi-|social-orbit-)/, 'komichi.html', 'komichi'], [/^livehouse-/, 'LivehouseX.html', 'LivehouseX'], [/^lightfield-/, 'lightfield.html', 'lightfield'],
+  [/^(nyanisyarud|nekoD_|chaseJudgeDetail$|driveMode$|brakeFeedbackEnabled$|irohaAssistMode$|minimap|nextDrivingGuide:)/, 'nyanisyarudkai.html', 'にゃにしゃる'],
+  [/^(catInfiniteBest|haneiro_base_cans|haneiro_show_keys|haneiro_zukan_collected)$/, 'catrun.html', 'catrun'], [/^(haneiro[_-]|vlog)/, 'Vlog-Studio.html', 'Vlog-Studio'],
+  [/^photo-loc/, 'photo-location.html', 'photo-location'], [/^photo_exhibition_/, 'photo-exhibition.html', 'photo-exhibition'], [/^(puyo-reel-(?!styles)|puyoreel-)/, 'PuyoReel.html', 'PuyoReel'], [/^puyo-/, 'PuyoCollage.html', 'PuyoCollage'],
+  [/^puyoyoke-/, 'slimeufo.html', 'slimeufo'], [/^neko(-park|Park)/, 'nekopark.html', 'nekopark'], [/^(champagne\.|cyanpan\.)/, 'cyanpan.html', 'cyanpan'], [/^cardcull/, 'cardcull.html', 'cardcull'],
+  [/^(bokasi|yn-)/, 'bokasi.html', 'bokasi'], [/^pinboke-/, 'PinbokeStudio.html', 'PinbokeStudio'], [/^hikariStudio\./, 'Hikari-Studio.html', 'Hikari-Studio'], [/^lineStamp/, 'LINE.html', 'LINE'],
+  [/^cinemove3d-/, 'dougasapo.html', 'dougasapo'], [/^event[-_]/, 'event.html', 'event'], [/^(blueprint-json-|shirushi-)/, 'json.html', 'json'], [/^careShift/, 'kaigoes.html', 'kaigoes'],
+  [/^shadow-sim-/, 'solar_viewer_field_verify.html', 'solar_viewer'], [/^archiveb_/, 'travel-archive-b.html', 'travel-archive'],
+];
+function sizesByApp() {   // [{ name, total, remake, keys: [[記録の名前, 大きさ]] }] 大きい順。シークレットの本は名前も内訳も出さず、ひとまとめにする
+  const m = {};
+  allKeys().forEach(k => {
+    const n = new Blob([k, localStorage.getItem(k) || '']).size, o = KEY_OWNERS.find(x => x[0].test(k));
+    const a = o && o[1] && Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + o[1])), secret = a && isSecret(a.id);
+    const name = secret ? '🔒 シークレットの本' : a ? nameOf(a) : o ? o[2] : 'その他';
+    const g = m[name] = m[name] || { name, secret, total: 0, remake: 0, keys: [] };
+    g.total += n; if (REMAKE.includes(k)) g.remake += n; g.keys.push([k, n]);
+  });
+  return Object.values(m).map(g => ({ ...g, keys: g.keys.sort((x, y) => y[1] - x[1]) })).sort((x, y) => y.total - x.total);
 }
 function daysSinceBackup() {
   const base = state.lastFullBackup || state.opensSince || Date.now();
@@ -2201,9 +2234,10 @@ function updateBackupNote() {
 }
 const kb = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + 'KB' : (n / 1024 / 1024).toFixed(1) + 'MB';
 async function openFullBackup() {
-  const ks = backupKeys();
-  const sizes = ks.map(k => [k, new Blob([localStorage.getItem(k) || '']).size]).sort((x, y) => y[1] - x[1]);
-  const total = sizes.reduce((t, x) => t + x[1], 0);
+  const ks = backupKeys(), total = ks.reduce((t, k) => t + new Blob([localStorage.getItem(k) || '']).size, 0);
+  const groups = sizesByApp(), used = groups.reduce((t, g) => t + g.total, 0);
+  const row = g => { const line = `<span>${esc(g.name)}${g.remake ? `<small>（うち作り直せる控え ${kb(g.remake)}）</small>` : ''}</span><span>${kb(g.total)}</span>`;
+    return g.secret ? `<div>${line}</div>` : `<details><summary>${line}</summary>${g.keys.map(([k, n]) => `<div class="sub"><span>${esc(k)}${REMAKE.includes(k) ? '（控え）' : ''}</span><span>${kb(n)}</span></div>`).join('')}</details>`; };
   let dbs = [], usage = '';
   try { if (indexedDB.databases) dbs = (await indexedDB.databases()).map(d => d.name).filter(Boolean); } catch (e) {}
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.usage) usage = kb(e.usage); } } catch (e) {}
@@ -2211,9 +2245,10 @@ async function openFullBackup() {
     <div style="font-size:.8rem">ランチャーの中で使ったアプリの記録・設定を、1つのファイルにまとめます。<br>
       前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
     <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）</label>
-    <div class="bklist">${sizes.map(([k, n]) => `<div><span>${esc(k)}</span><span>${kb(n)}</span></div>`).join('') || 'ありません'}</div>
+    <label>アプリごとの大きさ（合計 約${kb(used)}・押すと内訳）</label>
+    <div class="bklist">${groups.map(row).join('') || 'ありません'}</div>
     ${storeFull || storeLow ? '<div style="font-size:.76rem;margin-top:6px">⚠ 保存場所は全アプリで共用です。先に書き出してから、上にある大きい記録のアプリで、古い記録を整理してください。</div>' : ''}
-    <label>書き出さないもの: 写真・動画などの一時データ（大きすぎるため）</label>
+    <label>書き出さないもの: 作り直せる控え、AIの接続キー（戻した後に入れ直します）、写真・動画などの一時データ</label>
     <div class="bklist">${dbs.length ? dbs.map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
       ${usage ? `<div style="margin-top:4px"><span>この端末でランチャー全体が使っている容量</span><span>約${usage}</span></div>` : ''}</div>
     <div style="font-size:.72rem;color:#a5362a;margin-top:6px">中身は実際の記録です。公開の場所には置かず、ファイルアプリか非公開の care-data-backup に保存してください。</div>
@@ -2244,7 +2279,7 @@ function importAll(ev) {
     let data;
     try { data = JSON.parse(reader.result); } catch (e) { alert('ファイルを読めませんでした: ' + e.message); return; }
     if (!data || data.kind !== FULL_BK_KIND || !data.items || typeof data.items !== 'object') { alert('「全アプリのデータ」のファイルではありません'); return; }
-    const keys = Object.keys(data.items).filter(k => typeof data.items[k] === 'string' && k !== CACHE_KEY);
+    const keys = Object.keys(data.items).filter(k => typeof data.items[k] === 'string' && !REMAKE.includes(k));
     const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '日時不明';
     if (!confirm(`${when} に書き出した ${keys.length}件 を読み込みます。\n\n同じ名前の記録は、ファイルの内容で上書きされます。ファイルにない記録はそのまま残ります。\n心配なときは、先に今のデータを書き出してください。\n\n読み込みますか？`)) return;
     let ok = 0; const failed = [];
