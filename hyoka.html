@@ -857,12 +857,13 @@
       <button class="add-btn" onclick="openAddForm()">＋</button>
     </div>
     <div id="search-bar" style="padding:6px 0 4px">
-      <input type="search" class="form-input" id="search-input" placeholder="キャスト名・店名で検索…"
+      <input type="search" class="form-input" id="search-input" placeholder="名前・店名・メモ・タグで検索…"
         oninput="onSearchInput()" style="padding:9px 13px;font-size:.9rem">
     </div>
     <div class="category-tabs" id="category-tabs"></div>
   </div>
 
+  <div id="backup-reminder" style="display:none"></div>
   <div id="tag-filter-bar"></div>
   <div class="sort-bar">
     <span class="sort-label">ソート：</span>
@@ -902,6 +903,7 @@
       <span id="form-title">新規記録</span>
       <button class="modal-close" onclick="closeForm()">✕</button>
     </div>
+    <div id="f-last-info" style="display:none;margin-bottom:14px;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px;font-size:.8rem;line-height:1.6;white-space:pre-wrap;word-break:break-word"></div>
 
     <div class="form-group">
       <label class="form-label">カテゴリー</label>
@@ -984,6 +986,7 @@
     <div class="modal-handle"></div>
     <div class="modal-title">
       <span id="episode-modal-title">エピソード</span>
+      <button onclick="renameCast()" style="font-size:.72rem;padding:3px 10px;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:8px;cursor:pointer;flex-shrink:0">名前変更</button>
       <a id="episode-modal-diary" href="#" target="_blank"
          style="font-size:1rem;color:var(--neon-cyan);text-decoration:none;padding:4px 6px;display:none">📖</a>
       <button class="modal-close" onclick="closeEpisode()">✕</button>
@@ -1232,6 +1235,33 @@ function ensureDefaultTagGroups() {
     { id:'tg-05', name:'⭐ その他',       sortOrder:4 }
   ]);
 }
+// ===== 書き出しの催促 =====
+const EXKEY = 'hyoka_last_export_v1';
+const EXSNOOZE = 'hyoka_export_snooze_v1';
+const EXPORT_REMIND_DAYS = 30;
+const EXPORT_SNOOZE_DAYS = 7;
+function daysSinceExport() {
+  var t = Date.parse(localStorage.getItem(EXKEY) || '');
+  return isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+}
+function renderBackupReminder() {
+  var el = document.getElementById('backup-reminder');
+  if (!el) return;
+  var days = daysSinceExport();
+  var snoozed = Date.now() < Number(localStorage.getItem(EXSNOOZE) || 0);
+  if (!load().length || snoozed || (days !== null && days < EXPORT_REMIND_DAYS)) { el.style.display = 'none'; return; }
+  el.innerHTML = '<div style="margin:8px 12px;padding:10px 12px;background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.4);border-radius:10px;font-size:.8rem;color:var(--text)">'
+    + '<div style="margin-bottom:8px">' + (days === null ? 'バックアップの書き出し履歴がありません。' : '最後の書き出しから' + days + '日たっています。') + '端末の故障に備えて書き出してください。</div>'
+    + '<div style="display:flex;gap:8px">'
+    + '<button onclick="exportData()" style="padding:6px 14px;background:var(--neon-cyan);color:#000;border:none;border-radius:8px;font-size:.8rem;font-weight:700;cursor:pointer">書き出す</button>'
+    + '<button onclick="snoozeBackupReminder()" style="padding:6px 14px;background:transparent;color:var(--text2);border:1px solid var(--border);border-radius:8px;font-size:.8rem;cursor:pointer">あとで</button>'
+    + '</div></div>';
+  el.style.display = '';
+}
+function snoozeBackupReminder() {
+  localStorage.setItem(EXSNOOZE, String(Date.now() + EXPORT_SNOOZE_DAYS * 86400000));
+  renderBackupReminder();
+}
 function loadAutoSaves() {
   try {
     var raw = localStorage.getItem(ASKEY);
@@ -1358,6 +1388,7 @@ function initApp() {
   ensureDefaultTagGroups();
   renderCatTabs();
   switchView(currentView);
+  renderBackupReminder();
   doAutoSave('startup');
   setInterval(function() { doAutoSave('auto'); }, 30 * 60 * 1000);
 }
@@ -1566,6 +1597,7 @@ function renderCurrentView() {
   if (currentView === 'records') renderList();
   else if (currentView === 'casts') renderCasts();
   else if (currentView === 'stores') renderStores();
+  else if (currentView === 'stats') renderStats();
 }
 
 function switchView(view) {
@@ -1666,9 +1698,16 @@ function renderCasts() {
   let casts = sortCasts(aggregateCasts());
   if (currentSearch) {
     const q = currentSearch;
+    const entryText = {};
+    load().forEach(function(e) {
+      const k = (e.castName||'') + '|' + (e.storeName||'');
+      entryText[k] = (entryText[k] || '') + '\n' + (e.episode||'') + '\n' + (e.memo||'');
+    });
     casts = casts.filter(function(c) {
-      return toHira((c.castName||'').toLowerCase()).includes(q)
-          || toHira((c.storeName||'').toLowerCase()).includes(q);
+      const k = (c.castName||'') + '|' + (c.storeName||'');
+      const cr = getCastRating(k);
+      return toHira([c.castName, c.storeName, entryText[k], cr.personality, cr.playTendency, cr.ngPrefs, cr.topicMemo, cr.nextMemo]
+        .concat(c.tags).join('\n').toLowerCase()).includes(q);
     });
   }
   if (currentTagFilter.length) {
@@ -1826,6 +1865,7 @@ function setSort(btn, sort) {
 function openAddForm() {
   editId  = null;
   formCat = '';
+  document.getElementById('f-last-info').style.display = 'none';
   document.getElementById('form-title').textContent = '新規記録';
   document.getElementById('f-date').value = todayStr();
   document.getElementById('f-store').value = '';
@@ -1849,6 +1889,7 @@ function openEditForm(id) {
   if (!e) return;
   editId  = id;
   formCat = e.category;
+  document.getElementById('f-last-info').style.display = 'none';
   document.getElementById('form-title').textContent = '編集';
   document.getElementById('f-date').value = e.date || '';
   document.getElementById('f-store').value = e.storeName || '';
@@ -2026,7 +2067,7 @@ function renderCastTagSection(castKey) {
       html += '<div style="display:flex;flex-wrap:wrap;gap:4px">';
       gTags.forEach(function(t) {
         var sel = selIds.includes(t.id);
-        html += '<span class="tag-chip removable' + (sel?' filter-active':'') + '" onclick="toggleCastTag(\'' + esc(castKey) + '\',\'' + t.id + '\')">' + esc(t.name) + '</span>';
+        html += '<span class="tag-chip removable' + (sel?' filter-active':'') + '" onclick="toggleCastTag(\'' + esc(castKey).replace(/'/g, "\\'") + '\',\'' + t.id + '\')">' + esc(t.name) + '</span>';
       });
       html += '</div></div>';
     });
@@ -2038,7 +2079,7 @@ function renderCastTagSection(castKey) {
       html += '<div style="display:flex;flex-wrap:wrap;gap:4px">';
       ungrouped.forEach(function(t) {
         var sel = selIds.includes(t.id);
-        html += '<span class="tag-chip removable' + (sel?' filter-active':'') + '" onclick="toggleCastTag(\'' + esc(castKey) + '\',\'' + t.id + '\')">' + esc(t.name) + '</span>';
+        html += '<span class="tag-chip removable' + (sel?' filter-active':'') + '" onclick="toggleCastTag(\'' + esc(castKey).replace(/'/g, "\\'") + '\',\'' + t.id + '\')">' + esc(t.name) + '</span>';
       });
       html += '</div></div>';
     }
@@ -2083,8 +2124,11 @@ function saveEntry() {
     kiss:         document.getElementById('f-kiss').checked,
   };
 
+  const newKey = entry.castName + '|' + entry.storeName;
+  let oldKey = '';
   if (editId) {
     const i = list.findIndex(e => e.id === editId);
+    if (i >= 0) oldKey = (list[i].castName||'') + '|' + (list[i].storeName||'');
     if (i >= 0) list[i] = entry; else list.push(entry);
   } else {
     list.push(entry);
@@ -2093,8 +2137,10 @@ function saveEntry() {
   var promote = pendingWlPromote;
   pendingWlPromote = null;
   save(list);
+  if (oldKey && oldKey !== newKey) carryOverCastData(list, oldKey, newKey);
   closeForm();
-  renderList();
+  renderCurrentView();
+  renderBackupReminder();
   if (promote && confirm('「' + (entry.castName||'') + '」を気になるキャストのリストから削除しますか？')) {
     var d = loadWatchlist();
     if (d[promote.storeName]) {
@@ -2106,12 +2152,78 @@ function saveEntry() {
   }
 }
 
+// ===== キャスト名・店名の変更（評価とタグは「名前|店名」に紐づくため一緒に移す） =====
+function countCastEntries(list, key) {
+  return list.filter(function(e) { return (e.castName||'') + '|' + (e.storeName||'') === key; }).length;
+}
+function mergeCastRating(from, to) {
+  if (!from) return to;
+  if (!to) return from;
+  var newer = (from.updatedAt || '') > (to.updatedAt || '') ? from : to;
+  var older = newer === from ? to : from;
+  var m = Object.assign({}, older, newer);
+  ['personality','playTendency','ngPrefs','topicMemo','nextMemo'].forEach(function(f) {
+    var a = newer[f] || '', b = older[f] || '';
+    m[f] = a && b && a !== b ? a + '\n' + b : (a || b);
+  });
+  m.diaryUrl = newer.diaryUrl || older.diaryUrl || '';
+  m.favorite = !!(from.favorite || to.favorite);
+  var created = [from.createdAt, to.createdAt].filter(Boolean).sort()[0];
+  if (created) m.createdAt = created;
+  return m;
+}
+function moveCastData(oldKey, newKey) {
+  var ratings = loadCastRatings();
+  if (ratings[oldKey]) {
+    ratings[newKey] = mergeCastRating(ratings[oldKey], ratings[newKey]);
+    delete ratings[oldKey];
+    saveCastRatings(ratings);
+  }
+  var tags = loadCastTags();
+  if (tags[oldKey]) {
+    tags[newKey] = (tags[newKey] || []).concat(tags[oldKey]).filter(function(id, i, a) { return a.indexOf(id) === i; });
+    delete tags[oldKey];
+    saveCastTags(tags);
+  }
+}
+// 記録を1件ずつ編集した場合：旧名の記録がなくなり、新名が他のキャストと重ならないときだけ引き継ぐ
+function carryOverCastData(list, oldKey, newKey) {
+  if (countCastEntries(list, oldKey) === 0 && countCastEntries(list, newKey) === 1) moveCastData(oldKey, newKey);
+}
+function renameCast() {
+  var oldKey = currentCastKey;
+  var parts = oldKey.split('|');
+  var name = prompt('キャスト名', parts[0] || '');
+  if (name === null) return;
+  var store = prompt('店名（移籍していなければそのまま）', parts[1] || '');
+  if (store === null) return;
+  name = name.trim();
+  store = store.trim();
+  if (!name) { alert('キャスト名を入力してください'); return; }
+  if ((name + store).includes('|')) { alert('「|」は使えません'); return; }
+  var newKey = name + '|' + store;
+  if (newKey === oldKey) return;
+  var list = load();
+  var msg = '記録' + countCastEntries(list, oldKey) + '件と評価・タグを「' + name + (store ? ' @' + store : '') + '」に変更します。';
+  if (store !== (parts[1] || '')) msg += '\n過去の記録の店名も変わります。';
+  if (countCastEntries(list, newKey)) msg += '\n\n同じ名前のキャストが既にいるため、1人にまとめます（元に戻せません）。';
+  if (!confirm(msg)) return;
+  closeEpisode();
+  list.forEach(function(e) {
+    if ((e.castName||'') + '|' + (e.storeName||'') === oldKey) { e.castName = name; e.storeName = store; }
+  });
+  save(list);
+  moveCastData(oldKey, newKey);
+  renderCurrentView();
+  openCastDetail(newKey);
+}
+
 function deleteEntry() {
   if (!editId) return;
   if (!confirm('この記録を削除しますか？')) return;
   save(load().filter(e => e.id !== editId));
   closeForm();
-  renderList();
+  renderCurrentView();
 }
 
 // ===== SETTINGS =====
@@ -2318,6 +2430,8 @@ function exportData() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  localStorage.setItem(EXKEY, payload.exportedAt);
+  renderBackupReminder();
 }
 
 function importData(ev) {
@@ -2351,6 +2465,8 @@ function importData(ev) {
       if (data.tagGroups) saveTagGroups(data.tagGroups);
       if (data.tagMaster)  saveTagMaster(data.tagMaster);
       if (data.castTags)   saveCastTags(data.castTags);
+      if (data.exportedAt) localStorage.setItem(EXKEY, data.exportedAt);
+      renderBackupReminder();
       currentCat = 'all';
       renderCatTabs();
       if (currentView === 'casts') renderCasts(); else renderList();
@@ -2710,6 +2826,22 @@ function openAddFormForCast(castKey, category) {
   if (category) selectCat(category);
   applyStoreLoc(parts[1] || '');
   checkNewCast();
+  fillFromLastVisit(castKey);
+}
+
+function fillFromLastVisit(castKey) {
+  var last = load().filter(function(e) {
+    return (e.castName||'') + '|' + (e.storeName||'') === castKey;
+  }).reduce(function(a, b) { return !a || (b.date||'') >= (a.date||'') ? b : a; }, null);
+  if (!last) return;
+  document.getElementById('f-course').value = last.course || '';
+  document.getElementById('f-amount').value = last.amount || '';
+  var lines = ['前回 ' + (last.date || '日付なし') + (last.course || last.amount ? '（コース・金額は前回の内容です）' : '')];
+  var next = getCastRating(castKey).nextMemo;
+  if (next) lines.push('📝 次回メモ：' + next);
+  var el = document.getElementById('f-last-info');
+  el.textContent = lines.join('\n');
+  el.style.display = '';
 }
 
 function promoteWatchlist(storeName, id, category, ev) {
