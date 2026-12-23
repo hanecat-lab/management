@@ -1347,6 +1347,16 @@ function spineBack(g) {
   return [{ transform: g.opened + deep(1) }, { transform: g.placed + deep(1), offset: 0.22 }, { transform: half + deep(1), offset: 0.55 },
           { transform: g.lift + deep(.01), offset: 0.88 }, { transform: g.start + deep(.01) }];
 }
+// 背表紙の本を取り出す動き。同じ理由で、棚の中では奥行きを隠し、半分ほど回るまでに元の奥行きへ戻す
+function spineOut(g) {
+  const deep = k => ` scaleX(${k})`, mix = (a, b) => a + (b - a) * .5, r = g.r;
+  const half = T(mix(r.right, g.cx), mix(r.top - 10, g.cy - 40), 93, mix(g.s0, g.s1 * .88), 45, -3);   // lift と pulled の中間
+  return [{ transform: g.start + deep(.01), offset: 0 },
+          { transform: g.lift + deep(.01), offset: 0.16 },      // 指を掛けて上側を手前に傾ける
+          { transform: half + deep(1), offset: 0.44 },
+          { transform: g.pulled + deep(1), offset: 0.72 },      // 抜き出しながら表紙の向きへ回す
+          { transform: g.placed + deep(1), offset: 1 }];        // 机に置く
+}
 // 横に積んだ本の動き。本の中心の位置・大きさ・向きを決めて、細かいコマに書き出す。
 // q=0 で積み山の中、q=1 で机の上。手前へ引き抜く（out）→ 起こしながら（turn）机へ運ぶ（go）
 function layPose(g, q) {
@@ -1511,12 +1521,7 @@ async function bookOpen(a, el, dust) {
     await fxWait(bk.animate(coverFrames(g, true), opt(MS_PULL, 'linear')), MS_PULL);
     settle();
   } else if (g.lay) await fxWait(bk.animate(layFrames(g), opt(MS_PULL, 'linear')), MS_PULL);
-  else await fxWait(bk.animate([
-    { transform: g.start, offset: 0 },
-    { transform: g.lift, offset: 0.16 },      // 指を掛けて上側を手前に傾ける
-    { transform: g.pulled, offset: 0.72 },    // 抜き出しながら表紙の向きへ回す
-    { transform: g.placed, offset: 1 },       // 机に置く
-  ], opt(MS_PULL)), MS_PULL);
+  else await fxWait(bk.animate(spineOut(g), opt(MS_PULL)), MS_PULL);
   fxWait(bk.animate([{ transform: g.placed }, { transform: g.opened }], opt(MS_OPEN, 'ease-in-out')), MS_OPEN);
   await fxWait(lid.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-165deg)' }], opt(MS_OPEN, 'ease-in-out')), MS_OPEN);
 }
