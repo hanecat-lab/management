@@ -172,12 +172,178 @@ const TESTS = {
       return p;
     }],
   ],
+  changes: [   // 改訂の中身
+    ['改訂の本を開くと、前に開いた後の変更が出る', async (ctx, ok) => {
+      const c = (msg, h, n = 1) => ({ parents: Array(n).fill({}), commit: { message: msg, committer: { date: new Date(Date.now() - h * 36e5).toISOString() } } }), asked = [];
+      await ctx.route(/api\.github\.com.*commits/, r => { asked.push(r.request().url()); r.fulfill({ json: [c('chore: auto-stamp version [skip ci]', 1), c('本0: ボタンを大きくする\n\n詳しい説明', 2), c('Merge branch', 3, 2), c('本0 の色を変える', 3), c('Add files via upload', 4)] }); });
+      const p = await open(ctx, { tab: 'rev', state: { opens: { [id(0)]: [Date.now() - 864e5] } } });
+      await pull(p, 0); await wait(p, () => document.querySelector('.slip u'));
+      const t = await p.evaluate(() => document.querySelector('.slip').innerText);
+      ok('版の番号付けと、まとめるだけの記録は数えない', t.includes('3件') && !/auto-stamp|Merge/.test(t), t);
+      ok('アプリ名を省き、1行目だけを出す', t.includes('ボタンを大きくする') && t.includes('色を変える') && !/本0|詳しい/.test(t), t);
+      ok('説明のない更新は、そう出す', t.includes('説明は書かれていません'), t);
+      ok('前に開いた日より後を聞く', /since=/.test(asked[0]), asked);
+      const b = await p.locator('.slip').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      ok('押すと一覧が出る', await p.evaluate(() => document.querySelectorAll('#editBg.show .revlist > div').length === 3));
+      return p;
+    }],
+    ['読めない時は紙を抜き、ふつうの本には挟まない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      await pull(p, 0); await wait(p, () => !document.querySelector('.slip')); ok('アプリは使える', await p.evaluate(() => !!document.querySelector('.tag.use')));
+      await p.click('#bookBar .main'); await quiet(p); await pull(p, 3);
+      ok('改訂のない本には挟まない', await p.evaluate(() => !document.querySelector('.slip')));
+      return p;
+    }],
+  ],
+  switch: [   // アプリからアプリへ・検索の改行
+    ['🏠の長押しで、別の本へ移る', async (ctx, ok) => {
+      const N = Date.now(), p = await open(ctx, { tab: 'all', state: { recent: [3, 5, 7, 4].map((n, i) => ({ id: id(n), t: N - 1000 * i })) } });
+      await use(p, 0);
+      const b = await p.locator('#homeBtn').boundingBox(); await p.mouse.move(b.x + 10, b.y + 10); await p.mouse.down();
+      await wait(p, () => document.querySelector('#swBg.show')); await p.mouse.up();
+      ok('長押しを離しても閉じない', await p.evaluate(() => !!current));
+      const l = await p.evaluate(() => [...document.querySelectorAll('#swBox button')].map(x => x.dataset.id));
+      ok('最近の順で、今の本・シークレット・隠した本は出ない', l.join() === [3, 4, 1].map(id).join(), l);
+      await p.click('#swBox button'); await wait(p, i => current && current.id === i && document.querySelector('#frameWrap iframe').contentDocument.title === '本3', id(3));
+      ok('前のアプリが残らない', await p.evaluate(() => document.querySelectorAll('#frameWrap iframe').length === 1));
+      ok('記録が付く', await p.evaluate(i => state.recent[0].id === i, id(3)));
+      await p.click('#homeBtn'); await quiet(p);
+      ok('短く押すと棚に戻る', await p.evaluate(() => !current) && await shown(p, 3));
+      return p;
+    }],
+    ['途中の作業がある時は、確認してから移る', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
+      await use(p, 0); await p.evaluate(() => { const w = document.querySelector('#frameWrap iframe').contentWindow; w.addEventListener('beforeunload', e => e.preventDefault()); });
+      await p.evaluate(i => switchTo(i), id(3));
+      ok('断ると、そのまま残る', asked === 1 && await p.evaluate(i => current.id === i, id(0)));
+      return p;
+    }],
+    ['検索の改行で、先頭の本を開く', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      await p.fill('#q', 'ひみつ'); await p.press('#q', 'Enter'); await p.waitForTimeout(500);
+      ok('合言葉の改行では開かない', await p.evaluate(() => !bookState && secretOpen()));
+      await p.fill('#q', '本3'); await p.press('#q', 'Enter'); await wait(p, () => bookState && bookState.phase === 'spread');
+      ok('見つかった本が開く', await p.evaluate(i => bookState.a.id === i, id(3)));
+      return p;
+    }],
+  ],
+  data: [   // 書き出し・読み込み・設定の復元
+    ['photo-location の新しい記録と展示の写真も、書き出して戻せる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); });
+      const put = () => p.evaluate(async () => {   // 写しは古いまま（savedAt 100）、本体だけ新しい（200）
+        const j = (t, n) => JSON.stringify({ records: Array(n).fill({ id: 1 }), folders: [], savedAt: t });
+        localStorage.setItem(LOC_KEY, j(100, 1)); localStorage.setItem(LOC_FLAG, 'idb');
+        let db = await locDb(true); await photoRun(db, 'readwrite', s => { s.put({ json: j(200, 5), savedAt: 200, mirrorAt: 100 }, 'state'); }, LOC_STORE); db.close();
+        db = await expoDb(true); await photoRun(db, 'readwrite', s => { s.put({ id: 'p1', title: '海', ratio: 1.5, t: 9, blob: new Blob([new Uint8Array([1, 2, 250])], { type: 'image/png' }) }); s.put({ id: 'p2', title: '空', ratio: 1, t: 9, blob: null }); }, EXPO_STORE); db.close();
+        await new Promise(r => { const q = indexedDB.open('overlay_db', 4); q.onsuccess = () => { q.result.close(); r(); }; });
+      });
+      await put(); await p.evaluate(() => openFullBackup()); const text = await p.evaluate(() => document.getElementById('editBody').innerText);
+      ok('本体が新しいことを出す', text.includes('photo-location の記録の本体') && text.includes('展示の写真 2枚'), text);
+      ok('入らないものの名前を出す', text.includes('overlay：素材の画像'), text);
+      const [d] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => exportAll())]), file = await d.path(), j = JSON.parse(fs.readFileSync(file, 'utf8'));
+      ok('ファイルに本体と写真が入る', JSON.parse(j.records['photo-location'].json).records.length === 5 && j.exhibition.length === 2, Object.keys(j));
+      ok('済んだ画面にも、入らないものを出す', await p.evaluate(() => document.getElementById('editBody').innerText.includes('overlay：素材の画像')));
+      // 別の内容になった端末へ戻す
+      await p.evaluate(async () => {
+        localStorage.setItem(LOC_KEY, JSON.stringify({ records: [], folders: [], savedAt: 900 }));
+        let db = await locDb(); await photoRun(db, 'readwrite', s => { s.put({ json: '{"records":[],"folders":[]}', savedAt: 900, mirrorAt: 900 }, 'state'); }, LOC_STORE); db.close();
+        db = await expoDb(); await photoRun(db, 'readwrite', s => { s.clear(); }, EXPO_STORE); db.close(); await openFullBackup();
+      });
+      await Promise.all([p.waitForNavigation(), p.setInputFiles('#fullImport', file)]); await p.waitForFunction(() => typeof readLoc === 'function');
+      const r = await p.evaluate(async () => {
+        const l = await readLoc(), db = await expoDb(), e = await photoRun(db, 'readonly', s => s.getAll(), EXPO_STORE); db.close();
+        const d = await locDb(), prev = await photoRun(d, 'readonly', s => s.get('previous'), LOC_STORE); d.close();
+        return { n: JSON.parse(l.json).records.length, newer: l.newer, prev: prev.savedAt, e: e.length, title: e[0].title, type: e[0].blob.type, bytes: [...new Uint8Array(await e[0].blob.arrayBuffer())], none: e[1].blob };
+      });
+      ok('新しい方の記録が戻る', r.n === 5 && r.newer, r); ok('前の本体を1つ残す', r.prev === 900, r);
+      ok('写真が同じ中身で戻る', r.e === 2 && r.title === '海' && r.type === 'image/png' && r.bytes.join() === '1,2,250' && r.none === null, r);
+      return p;
+    }],
+    ['写しの方が新しい時は写しを使い、書き込めなくても本体で戻る', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); p.on('dialog', d => d.accept());
+      const got = await p.evaluate(async () => {
+        const j = (t, n) => JSON.stringify({ records: Array(n).fill({ id: 1 }), folders: [], savedAt: t }), none = await readLoc();
+        localStorage.setItem(LOC_KEY, j(300, 3));
+        const db = await locDb(true); await photoRun(db, 'readwrite', s => { s.put({ json: j(200, 5), savedAt: 200, mirrorAt: 100 }, 'state'); }, LOC_STORE); db.close();
+        const x = await readLoc(); return { none, n: JSON.parse(x.json).records.length, at: x.savedAt };
+      });
+      ok('使っていなければ、何も入れない', got.none === null, got); ok('写しを使う', got.n === 3 && got.at === 300, got);
+      const f = { kind: 'hanecat-apps-backup', version: 1, items: { 'photo-location-v1': JSON.stringify({ records: [1], folders: [], savedAt: 5, pad: 'x'.repeat(6e6) }), 'kb_x': '1' }, records: { 'photo-location': { json: '{"records":[1,2],"folders":[]}', savedAt: 9, mirrorAt: 5 } } };
+      await p.evaluate(() => openFullBackup());
+      await Promise.all([p.waitForNavigation(), p.setInputFiles('#fullImport', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(f)) })]); await p.waitForFunction(() => typeof readLoc === 'function');
+      const r = await p.evaluate(async () => ({ n: JSON.parse((await readLoc()).json).records.length, copy: localStorage.getItem(LOC_KEY), flag: localStorage.getItem(LOC_FLAG), kb: localStorage.getItem('kb_x') }));
+      ok('大きすぎる写しは残さず、本体から読める', r.n === 2 && r.copy === null && r.flag === 'idb' && r.kb === '1', r);
+      return p;
+    }],
+    ['違うファイル・壊れたファイルでは、設定を変えない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); });
+      const before = await p.evaluate(() => localStorage.getItem(APP_KEY));
+      for (const [t, w] of [[{ kind: 'hanecat-apps-backup', items: {} }, '全アプリのデータ'], [{ a: 1 }, '設定のファイルではありません'], [{ order: [], favs: null }, '壊れています'], [[1], '設定のファイルではありません']]) {
+        const n = said.length; await p.setInputFiles('#import-file', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(t)) }); await p.waitForTimeout(200);
+        ok('断る理由を出す: ' + w, said.length === n + 1 && said[n].includes(w), said.slice(n));
+      }
+      ok('設定はそのまま', await p.evaluate(b => localStorage.getItem(APP_KEY) === b, before));
+      return p;
+    }],
+    ['復元した後、元の設定に戻せる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); p.on('dialog', d => d.accept());
+      await p.evaluate(() => openMenu()); ok('控えがない時は、戻すボタンを出さない', await p.evaluate(() => document.getElementById('undoBtn').style.display === 'none'));
+      await Promise.all([p.waitForNavigation(), p.setInputFiles('#import-file', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ order: [], favs: [id(3)], names: { [id(3)]: '新しい名' } })) })]);
+      await p.waitForFunction(() => typeof cats !== 'undefined'); ok('復元される', await p.evaluate(i => state.favs.join() === i && state.names[i] === '新しい名', id(3)));
+      await p.evaluate(() => { openMenu(); menuTab('data'); }); await Promise.all([p.waitForNavigation(), p.click('#undoBtn')]);
+      await p.waitForFunction(() => typeof cats !== 'undefined'); ok('元に戻る', await p.evaluate(i => state.favs.join() === i && state.folders.length === 1, id(1)));
+      return p;
+    }],
+    ['保存されている設定の一部が壊れていても、棚が出る', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      await p.evaluate(() => { const s = loadState(); s.favs = null; s.recent = 5; localStorage.setItem(APP_KEY, JSON.stringify(s)); }); await p.reload(); await p.waitForFunction(() => typeof cats !== 'undefined');
+      ok('棚が出て、ほかの設定は残る', (await titles(p)).includes('本3') && await p.evaluate(() => state.folders.length === 1));
+      return p;
+    }],
+  ],
+  offline: [   // 圏外
+    ['圏外でも棚が開き、開けない本が薄くなる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      await p.evaluate(async () => { await navigator.serviceWorker.ready; const c = await caches.open('event-flow-shell-v2'); await c.put(location.origin + '/a3.html', new Response('<title>本3</title>', { headers: { 'Content-Type': 'text/html' } })); });
+      await p.waitForFunction(async () => !!(await caches.match('/launcher.html'))); await p.reload();
+      await ctx.setOffline(true); await p.goto(ctx.base + '/launcher.html?v=99', { waitUntil: 'domcontentloaded' });
+      await wait(p, () => document.getElementById('offCss').textContent);
+      const op = n => p.evaluate(s => getComputedStyle(document.querySelector(s)).opacity, book(n));
+      ok('控えのある本はそのまま、ない本は薄い', (await op(3)) === '1' && (await op(4)) === '0.42', [await op(3), await op(4)]);
+      ok('圏外と出る', await p.evaluate(() => document.getElementById('status').textContent.includes('圏外')));
+      let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); }); await p.click(book(4)); await p.waitForTimeout(200);
+      ok('薄い本は、開く前に確認する', asked === 1 && await p.evaluate(() => !bookState));
+      await ctx.setOffline(false); await wait(p, () => !document.getElementById('offCss').textContent);
+      ok('電波が戻ると、元の濃さに戻る', (await op(4)) === '1');
+      return p;
+    }],
+    ['新しい版があれば、控えより先に出す', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      await p.evaluate(async () => { await navigator.serviceWorker.ready; const c = await caches.open('launcher-shell-v1'); await c.put('/launcher.html', new Response('古い控え', { headers: { 'Content-Type': 'text/html' } })); });
+      await p.reload(); ok('ネットの版が出る', await p.evaluate(() => typeof cats !== 'undefined'));
+      await p.waitForFunction(async () => (await (await caches.match('/launcher.html')).text()).length > 1000); ok('控えも新しくなる', true);
+      ok('ほかのアプリは受け持たない', await p.evaluate(async () => { const f = document.createElement('iframe'); f.src = '/a1.html'; document.body.append(f); await new Promise(r => { f.onload = r; }); return !f.contentWindow.navigator.serviceWorker.controller; }));
+      return p;
+    }],
+  ],
+  menu: [   // 設定の画面
+    ['3つの見出しに分かれ、どれも1画面に収まる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); await p.evaluate(() => openMenu());
+      for (const [m, n] of [['tidy', 6], ['shelf', 5], ['data', 3]]) {
+        await p.click(`.mtabs [data-m="${m}"]`);
+        const r = await p.evaluate(() => { const e = document.querySelector('#menuBg .sheet'); return { over: e.scrollHeight - e.clientHeight, n: [...document.querySelectorAll('.mgrp button')].filter(b => b.offsetParent).length }; });
+        ok(m, r.over <= 0 && r.n >= n - 1 && r.n <= n, r);
+      }
+      return p;
+    }],
+  ],
 };
 
 (async () => {
   const srv = http.createServer((q, r) => {
     const u = q.url.split('?')[0];
     if (u === '/launcher.html') { r.setHeader('Content-Type', 'text/html; charset=utf-8'); return fs.createReadStream(TARGET).pipe(r); }
+    if (u === '/launcher-sw.js') { r.setHeader('Content-Type', 'text/javascript'); return fs.createReadStream(path.join(__dirname, '../../launcher-sw.js')).pipe(r); }
     const m = u.match(/^\/a(\d)\.html$/);   // 仮のアプリ。題名はランチャーが読みに来るので、本ごとに変える
     if (m) { r.setHeader('Content-Type', 'text/html; charset=utf-8'); return r.end(`<!doctype html><title>本${m[1]}</title><p>app</p>`); }
     r.statusCode = 404; r.end();

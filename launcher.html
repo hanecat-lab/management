@@ -158,6 +158,17 @@
   .prow span { flex: 1; font-size: .85rem; word-break: break-all; }
   .prow small { color: var(--text2); }
 
+  /* 設定の見出し（整理・棚と猫・データ） */
+  .mtabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .mtabs button { flex: 1; padding: 9px 4px; }
+  .mtabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .sheet .mgrp { display: none; }
+  .sheet .mgrp.on { display: flex; }
+
+  /* 改訂の中身の一覧 */
+  .revlist div { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .85rem; line-height: 1.5; }
+  .revlist small { display: block; color: var(--text2); font-size: .7rem; }
+
   /* アプリ表示（iframe） */
   #frameWrap { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; }
   #frameWrap.show { display: block; }
@@ -170,6 +181,16 @@
   #fbtns.tr { top: calc(env(safe-area-inset-top) + 6px); right: 6px; }
   #fbtns.br { bottom: calc(env(safe-area-inset-bottom) + 6px); right: 6px; }
   #fbtns.bl { bottom: calc(env(safe-area-inset-bottom) + 6px); left: 6px; }
+  /* 🏠の長押しで出す、ほかの本への切り替え */
+  #swBg { position: fixed; inset: 0; z-index: 1003; display: none; background: rgba(0,0,0,.25); }
+  #swBg.show { display: block; }
+  #swBox { position: absolute; width: min(280px, calc(100vw - 24px)); padding: 10px; border-radius: 10px; background: #fdf8ec; color: #3b2f22; box-shadow: 0 6px 18px rgba(50,32,12,.4); }
+  #swBox.tl, #swBox.tr { top: calc(env(safe-area-inset-top) + 36px); } #swBox.bl, #swBox.br { bottom: calc(env(safe-area-inset-bottom) + 36px); }
+  #swBox.tl, #swBox.bl { left: 6px; } #swBox.tr, #swBox.br { right: 6px; }
+  #swBox p { font-size: .72rem; color: var(--text2); padding: 0 4px 6px; }
+  #swBox button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid #e6dcc6; border-radius: 0; background: none; color: inherit; text-align: left; font-size: .9rem; }
+  #swBox button span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #swBox .ic { flex: none; width: 36px; height: 36px; border-radius: 9px; font-size: 16px; }
   #diag { position: fixed; z-index: 1002; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 40px);
           max-height: 70vh; overflow: auto; background: rgba(255,255,255,.97); border: 1px solid var(--accent);
           border-radius: 8px; padding: 10px; display: none; font-size: .75rem; }
@@ -464,6 +485,14 @@
   .bk-page .cap { position: absolute; left: 20px; width: 148px; top: 194px; text-align: center; color: var(--ink);
     font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: 10px; letter-spacing: .12em; line-height: 1.5;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+  /* 改訂の中身を書いた差し込みの紙（改訂された本を開いた時だけ、挿絵の上に挟む） */
+  .bk-page .slip { position: absolute; left: 14px; top: 14px; width: 160px; height: 174px; padding: 9px 10px 6px; overflow: hidden; background: #fffdf6; color: var(--ink);
+    border: 1px solid rgba(165,54,42,.35); box-shadow: 0 1px 3px rgba(60,40,20,.3); transform: rotate(-.8deg); font-size: 9.5px; line-height: 1.45; }
+  .bk-page .slip b { display: block; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid rgba(165,54,42,.4); color: #a5362a; text-align: center; letter-spacing: .15em;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; }
+  .bk-page .slip div { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; }
+  .bk-page .slip div small { color: #a5362a; font-size: inherit; margin-right: 4px; }
+  .bk-page .slip u { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0 5px; background: #fffdf6; text-align: center; color: #a5362a; text-underline-offset: 2px; }
   /* 栞紐と、読み込み状況の札 */
   .bk-page .ribbon2 { position: absolute; left: 182px; top: 0; width: 7px; height: 248px; transform: rotate(1.5deg);
     transform-origin: top; background: var(--cloth-04), linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.08) 45%, rgba(0,0,0,.2)), var(--rb);
@@ -580,13 +609,14 @@
   .pocket span { position: absolute; left: 0; right: 0; top: 22px; text-align: center; font-size: 8px; letter-spacing: .3em;
     color: rgba(59,42,30,.55); font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; }
 </style>
+<style id="offCss"></style>
 </head>
 <body>
 
 <div id="light" aria-hidden="true"><div class="lt-morning"></div><div class="lt-evening"></div><div class="lt-night"></div><div class="lt-lamp"></div></div>
 <div class="top">
   <div class="bar">
-    <input type="search" id="q" placeholder="アプリを探す" oninput="render()" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <input type="search" id="q" placeholder="アプリを探す" oninput="render()" onkeydown="searchEnter(event)" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     <button onclick="refresh(true)" title="一覧を更新">↻</button>
     <button onclick="openMenu()" title="設定">⚙︎</button>
   </div>
@@ -605,25 +635,35 @@
 <div class="sheet-bg" id="menuBg" onclick="if(event.target===this)closeSheet('menuBg')">
   <div class="sheet">
     <h3>設定</h3>
-    <div class="col">
+    <div class="mtabs">
+      <button data-m="tidy" onclick="menuTab('tidy')">整理</button>
+      <button data-m="shelf" onclick="menuTab('shelf')">棚と猫</button>
+      <button data-m="data" onclick="menuTab('data')">データ</button>
+    </div>
+    <div class="col mgrp" data-m="tidy">
       <button onclick="closeSheet('menuBg'); setEditing(true)">並べ替え・整理する</button>
       <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
       <button id="secretBtn" onclick="closeSheet('menuBg'); createSecret()">🔒 シークレットフォルダーを作る</button>
+      <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
+      <button id="resumeBtn" onclick="toggleResume()"></button>
+      <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
+    </div>
+    <div class="col mgrp" data-m="shelf">
       <button id="viewBtn" onclick="toggleView()"></button>
       <button id="catBtn" onclick="toggleCat()"></button>
       <button id="denBtn" onclick="closeSheet('menuBg'); openDen()"></button>
       <button id="decoBtn" onclick="toggleDeco()"></button>
-      <button id="resumeBtn" onclick="toggleResume()"></button>
       <button onclick="closeSheet('menuBg'); openLetter()">✉️ 月の読書だより</button>
-      <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
-      <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
-      <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
+    </div>
+    <div class="col mgrp" data-m="data">
       <button id="fullBkBtn" onclick="closeSheet('menuBg'); openFullBackup()">📦 全アプリのデータを書き出す・読み込む</button>
       <button onclick="exportData()">📤 設定のバックアップ</button>
       <button onclick="document.getElementById('import-file').click()">📥 設定の復元</button>
-      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
-      <button onclick="closeSheet('menuBg')">閉じる</button>
+      <button id="undoBtn" onclick="undoImport()"></button>
+      <button id="metaLogBtn" style="display:none" onclick="closeSheet('menuBg'); openMetaLog()">読み取り結果（診断）</button>
     </div>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+    <div class="col" style="margin-top:8px"><button onclick="closeSheet('menuBg')">閉じる</button></div>
     <div class="footer" id="menuInfo"></div>
   </div>
 </div>
@@ -677,10 +717,11 @@
   <button class="main" onclick="shelveBook()">棚に戻す</button>
 </div>
 <div id="fbtns" class="tl">
-  <button onclick="closeApp()" title="ランチャーに戻る">🏠</button>
+  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ）">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
   <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
 </div>
+<div id="swBg" onclick="if(event.target===this)closeSwitch()"><div id="swBox"></div></div>
 <div id="diag"><table id="diagTable"></table></div>
 
 <script>
@@ -738,9 +779,19 @@ checkUpdate();
 document.getElementById('app-ver').textContent = APP_VERSION;
 
 // ===== localStorage 保存・読込 =====
+// 設定の形。形の違う項目は使わず、初めの値にする（壊れた1つのために、棚が出なくならないように）
+const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v), isIds = v => Array.isArray(v) && v.every(x => typeof x === 'string');
+const STATE_SHAPE = {
+  order: isIds, favs: isIds, recent: v => Array.isArray(v) && v.every(r => isMap(r) && typeof r.id === 'string'),
+  folders: v => Array.isArray(v) && v.every(f => isMap(f) && typeof f.id === 'string' && typeof f.name === 'string'),
+  names: isMap, hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
+};
 function loadState() {
-  try { return JSON.parse(localStorage.getItem(APP_KEY)) || {}; }
-  catch (e) { return {}; }
+  try {
+    const d = JSON.parse(localStorage.getItem(APP_KEY)); if (!isMap(d)) return {};
+    Object.keys(STATE_SHAPE).forEach(k => { if (k in d && !STATE_SHAPE[k](d[k])) delete d[k]; });
+    return d;
+  } catch (e) { return {}; }
 }
 // 保存場所は全アプリで共用。いっぱいで書けなくても止めずに続け、一覧の上で知らせる（アプリは開ける）
 let storeFull = false, storeLow = false;
@@ -826,7 +877,7 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
     const tell = moved.filter(id => !isSecret(id)).map(id => nameOf(found[id]));   // シークレットの本の名前は出さない
     setStatus(tell.length ? `置き場所の変わった本の設定を引き継ぎました（${tell.join('・')}）` : '');
   } catch (e) {
-    setStatus(quiet ? '' : e.message);
+    setStatus(quiet || !navigator.onLine ? '' : e.message);
   } finally {
     refreshing = false;
   }
@@ -948,10 +999,32 @@ async function fetchMeta(a) {
   return true;
 }
 
+// ===== 圏外 =====
+// 棚（launcher.html）は launcher-sw.js が控えておき、圏外でも出す。アプリは、それぞれの sw.js が控えたものだけ開ける
+let offOk = new Set();   // 圏外でも開ける本
+async function markOffline() {
+  const off = !navigator.onLine, css = document.getElementById('offCss'), ok = new Set();
+  if (off && self.caches) for (const a of Object.values(cache.apps)) { try { if (await caches.match(location.origin + a.url, { ignoreSearch: true })) ok.add(a.id); } catch (e) {} }
+  if (off !== !navigator.onLine) return;   // 調べる間に変わった
+  offOk = ok;
+  const q = id => `:not([data-id="${id.replace(/["\\]/g, '\\$&')}"])`;
+  css.textContent = off ? `#list .app[data-id]:not([data-id^="folder:"]):not([data-id="addfolder"])${[...ok].map(q).join('')} { opacity: .42; }` : '';
+  setStatus('');
+}
+addEventListener('offline', markOffline);
+addEventListener('online', () => { markOffline(); refresh(false, true).then(readMetas); });
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('launcher-sw.js', { scope: 'launcher.html' }).catch(() => {});
+
 // ===== 表示 =====
 function setStatus(msg) {
+  if (!msg && !navigator.onLine) msg = '圏外です。薄い本は、電波が戻るまで開けません';
   const last = cache.checkedAt ? '最終更新 ' + new Date(cache.checkedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('status').textContent = msg || last;
+}
+function searchEnter(e) {   // 改行で、先頭に見つかった本を開く。漢字変換を決める改行と、シークレットの合言葉の改行では開かない
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  const q = e.target; q.blur(); if (!q.value.trim() || secretOpen()) return;
+  setTimeout(() => { const el = document.querySelector('#list .app[data-id]'); if (el && q.value.trim() && !current && !bookState) openApp(el.dataset.id, el); }, 250);   // キーボードが下がるのを待つ
 }
 // 検索用: 全角半角をそろえ、カタカナをひらがなにして小文字にする
 function norm(s) {
@@ -1048,6 +1121,32 @@ function revisedHtml(title, draw) {   // 改訂を見つけた日ごとに、新
   const l = revised(), day = a => usedText(a.revised).split(' ')[0], days = [...new Set(l.map(day))];
   return l.length ? '<div class="desk-note">前に開いた後で直されたアプリです。開くと、ここから外れます</div>' + days.map(d => title(d) + draw(l.filter(a => day(a) === d))).join('')
                   : '<div class="empty">改訂されたアプリはありません</div>';
+}
+// 前に開いた後の、このファイルの更新の記録を GitHub から読む。まとめるだけの記録と、版の番号付けは除く。読めなければ null
+async function readChanges(a, last) {
+  const ask = since => gh('/repos/' + OWNER + '/' + a.repo + '/commits?path=' + encodeURIComponent(a.path) + '&per_page=30' + (since ? '&since=' + new Date(since).toISOString() : ''));
+  const base = a.path.split('/').pop().replace(/\.html?$/i, ''), heads = [base, a.title, nameOf(a)].filter(Boolean).map(x => x.toLowerCase());
+  const pick = l => l.filter(c => c.parents.length < 2 && !/^chore: auto-stamp/.test(c.commit.message)).map(c => {
+    let t = c.commit.message.split('\n')[0].trim(); const m = /^([^:：]{1,40})[:：]\s*(.+)$/.exec(t);
+    if (m && (heads.includes(m[1].trim().toLowerCase()) || /^(feat|fix|chore|refactor|perf|style|docs)(\(.*\))?$/i.test(m[1]))) t = m[2];   // 頭に付いたアプリ名は省く
+    const h = heads.find(x => new RegExp('^' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*の').test(t.toLowerCase())); if (h) t = t.slice(h.length).replace(/^\s*の\s*/, '');
+    if (/^(add files via upload|(update|create|rename) \S+)$/i.test(t)) t = '更新（説明は書かれていません）';
+    return { t, at: Date.parse(c.commit.committer.date) };
+  });
+  try { let l = last ? pick(await ask(last)) : []; return l.length ? l : pick(await ask()).slice(0, last ? 1 : 3); } catch (e) { return null; }   // 初めて開く本は、新しい3件
+}
+const changeDay = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+async function fillSlip(bs, last) {   // 本を開く動きの間に読んで、差し込みの紙に書く。読めなければ紙を抜く
+  const l = bs.changes = await readChanges(bs.a, last), el = document.querySelector('#bookFx .slip'); if (!el || bookState !== bs) return;
+  if (!l || !l.length) return el.remove();
+  el.innerHTML = `<b>改 訂 ${l.length}件</b>${l.slice(0, 3).map(c => `<div><small>${changeDay(c.at)}</small>${esc(c.t)}</div>`).join('')}<u>押すと全部読めます</u>`;
+}
+function openChanges() {
+  const bs = bookState; if (!bs || !bs.changes) return;
+  document.getElementById('editBody').innerHTML = `<h3>${esc(nameOf(bs.a))} の改訂</h3>
+    <div class="revlist">${bs.changes.map(c => `<div><small>${new Date(c.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small>${esc(c.t)}</div>`).join('')}</div>
+    <div class="acts"><button onclick="closeSheet('editBg')">閉じる</button></div>`;
+  document.getElementById('editBg').classList.add('show');
 }
 function revisedTab() {   // 開いて冊数が減ったら、札の数字も合わせる
   const b = [...document.querySelectorAll('#tabs .tab')].find(x => x.dataset.tab === 'rev'), t = tabsList().find(x => x.key === 'rev');
@@ -1322,6 +1421,7 @@ function pageHtml(a, c, mode) {
                      : `<div class="wood">${esc([...n][0] || '?')}</div>`;
   const tag = mode === 'close' ? '読み終わりました' : 'このアプリを使う';
   return `<div class="frontis">${pic}</div><div class="cap">― ${esc(n)} ―</div>
+    ${mode !== 'close' && bookState && bookState.rev ? '<div class="slip"><b>改 訂</b>変わった所を読んでいます…</div>' : ''}
     <div class="ribbon2" style="--rb:rgb(${rb})"></div>
     <div class="tag${mode === 'close' ? '' : ' use'}">${tag}</div>`;
 }
@@ -1874,7 +1974,12 @@ function openMetaLog() {
     `<div class="acts"><button onclick="closeSheet('editBg')">閉じる</button></div>`;
   document.getElementById('editBg').classList.add('show');
 }
+let menuNow = 'tidy';
+function menuTab(m) { menuNow = m; document.querySelectorAll('#menuBg [data-m]').forEach(e => e.classList.toggle('on', e.dataset.m === m)); }
 function openMenu() {
+  menuTab(menuNow);
+  const before = readBefore(), ub = document.getElementById('undoBtn');
+  ub.style.display = before ? '' : 'none'; if (before) ub.textContent = `↩︎ 復元する前の設定に戻す（${new Date(before.t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} に復元）`;
   document.getElementById('metaLogBtn').style.display = DIAG ? '' : 'none';
   document.getElementById('catBtn').textContent = state.cat === false ? '🐈 棚の猫：いない → 呼ぶ' : '🐈 棚の猫：いる → いなくする';
   document.getElementById('denBtn').textContent = state.den ? '🐾 ねこの棚：あり → 場所と飾りを変える' : '🐾 ねこの棚：なし → 置く';
@@ -1913,6 +2018,7 @@ function onFxClick(e) {
     const inRect = el => { if (!el) return false; const r = el.getBoundingClientRect();
       return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
     if (inRect(document.querySelector('#bookFx .tag.use'))) useBook();
+    else if (inRect(document.querySelector('#bookFx .slip'))) openChanges();
     else if (inRect(document.querySelector('#bookFx .plate-ex'))) bookEdit();   // 蔵書票を押したら書き込む
     else if (!inRect(document.querySelector('#bookFx .bk-page')) && !inRect(document.querySelector('#bookFx .bk-inside'))) shelveBook();   // 本の外（机）を押したら棚に戻す
   } else if (bookState.phase === 'loading' && bookState.go) bookState.go();   // 読み込みを待たずに出す
@@ -1925,9 +2031,10 @@ function holdPage(e) {
   e.preventDefault();
 }
 document.querySelectorAll('#bookFx, #bookBar, .sheet-bg').forEach(el => ['touchmove', 'wheel'].forEach(t => el.addEventListener(t, holdPage, { passive: false })));
-async function openBook(a, el) {
+async function openBook(a, el, rev) {
   const dust = dustLevel(a.id);
-  const bs = bookState = { a, el, dust, phase: 'anim', y: scrollY };
+  const bs = bookState = { a, el, dust, rev, phase: 'anim', y: scrollY };
+  if (rev) fillSlip(bs, lastUsed(a.id));
   await bookOpen(a, el, dust);
   if (bookState !== bs) return;
   bs.phase = 'spread'; fxSkipped = false;
@@ -2015,14 +2122,17 @@ async function shelveBook() {
   await bookClose(bs.a, 'shelve', bs.dust, bs.kind);   // 使っていないので、日付印も埃もそのまま
   fxEnd('閉じる');
 }
+function lastUsed(id) { const r = state.recent.find(x => x.id === id); return Math.max(0, r ? r.t : 0, ...(state.opens[id] || [])); }
 function openApp(id, fromEl) {
   const a = cache.apps[id];
   if (!a) return;
+  if (!navigator.onLine && !offOk.has(id) && !confirm(`いまは圏外のようです。「${nameOf(a)}」は開けないかもしれません。\n開きますか？`)) return;
+  const rev = a.revised;
   if (a.revised) {   // 開いたら改訂の帯を外す
     a.revised = 0; saveCache(); revisedTab();
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
-  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl); giftTaken(id); return r; }
+  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
   launchApp(a, false);
 }
 // ===== 使っていたアプリに戻る =====
@@ -2085,10 +2195,46 @@ function appHolds(f) {
     w.dispatchEvent(e); return e.defaultPrevented || (typeof e.returnValue === 'string' && e.returnValue !== '');
   } catch (e) { return false; }
 }
+function leaveOk() { return !appHolds(document.querySelector('#frameWrap iframe')) || confirm('途中の作業や、まだ保存していない内容があるようです。\n閉じると消えることがあります。閉じますか？'); }
+// 🏠の長押しで、最近の4冊へ棚に戻らずに移る
+let homeTimer = null, homeLong = false;
+{
+  const b = document.getElementById('homeBtn');
+  b.addEventListener('pointerdown', () => { homeLong = false; clearTimeout(homeTimer); homeTimer = setTimeout(() => { homeLong = true; openSwitch(); }, 450); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => clearTimeout(homeTimer)));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+function homeClick() { clearTimeout(homeTimer); if (homeLong) { homeLong = false; return; } closeApp(); }
+function switchList() {   // 最近使った順。足りなければ、よく使うの本で埋める
+  const ids = [...new Set([...state.recent.map(r => r.id), ...state.favs])];
+  return ids.filter(id => cache.apps[id] && !(current && id === current.id) && !state.hidden[id] && !isSecret(id)).slice(0, 4).map(id => cache.apps[id]);
+}
+function openSwitch() {
+  if (!current) return;
+  const l = switchList(), box = document.getElementById('swBox');
+  box.className = state.pos || 'tl';
+  box.innerHTML = '<p>ほかの本へ移る</p>' + (l.map(a => `<button data-id="${esc(a.id)}"><span class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : esc([...nameOf(a)][0] || '?')}</span><span>${esc(nameOf(a))}</span></button>`).join('') || '<p>最近使った本は、まだありません</p>');
+  box.querySelectorAll('button').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
+  document.getElementById('swBg').classList.add('show');
+}
+function closeSwitch() { document.getElementById('swBg').classList.remove('show'); }
+let switching = false;
+async function switchTo(id) {
+  closeSwitch();
+  if (switching || !current || !cache.apps[id] || !leaveOk()) return;
+  switching = true;
+  const f = document.querySelector('#frameWrap iframe'), t0 = Date.now();
+  stopApp(f);   // 音が消えて、前のアプリが外れるのを待つ
+  while (f && f.isConnected && Date.now() - t0 < 900) await new Promise(r => setTimeout(r, 20));
+  switching = false;
+  if (!current) return;   // 待つ間に🏠で閉じた
+  document.getElementById('diag').classList.remove('show');
+  lockSecret(); openApp(id);
+}
 function closeApp() {
   const a = current;
   const wrap = document.getElementById('frameWrap');
-  if (appHolds(wrap.querySelector('iframe')) && !confirm('途中の作業や、まだ保存していない内容があるようです。\n閉じると消えることがあります。閉じますか？')) return;
+  if (!leaveOk()) return;
   stopApp(wrap.querySelector('iframe'));   // 音を止めてから iframe を消す（カメラ等も止まる）
   wrap.classList.remove('show');
   document.getElementById('fbtns').className = state.pos || 'tl';
@@ -2220,14 +2366,33 @@ function exportData() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// 設定のファイルでなければ、その理由を返す
+function notSettings(d) {
+  if (isMap(d) && d.kind === FULL_BK_KIND) return 'これは「全アプリのデータ」のファイルです。⚙︎ →「データ」→「📦 全アプリのデータを書き出す・読み込む」から読み込んでください。';
+  if (!isMap(d) || !('order' in d) || !('favs' in d)) return 'ランチャーの設定のファイルではありません。';
+  return Object.keys(STATE_SHAPE).some(k => k in d && !STATE_SHAPE[k](d[k])) ? 'ファイルの中身が壊れています。' : '';
+}
+// 復元の前の設定を1つだけ残す。戻した時は、戻す前の設定と入れ替わる
+const BEFORE_KEY = 'launcher_before_v1';
+function keepBefore() {
+  try { localStorage.setItem(BEFORE_KEY, JSON.stringify({ t: Date.now(), state: loadState() })); }
+  catch (e) { throw new Error('保存場所がいっぱいで、今の設定を控えられません'); }
+}
+function readBefore() { try { const b = JSON.parse(localStorage.getItem(BEFORE_KEY)); return b && isMap(b.state) ? b : null; } catch (e) { return null; } }
+function undoImport() {
+  const b = readBefore(); if (!b || !confirm(`${new Date(b.t).toLocaleString('ja-JP')} に復元する前の設定に戻します。よろしいですか？`)) return;
+  try { keepBefore(); if (!saveState(b.state)) throw new Error('保存場所がいっぱいです'); location.reload(); } catch (e) { alert('戻せませんでした: ' + e.message); }
+}
 function importData(ev) {
   var file = ev.target.files[0];
   if (!file) return;
   var reader = new FileReader();
   reader.onload = function() {
     try {
-      var data = JSON.parse(reader.result);
-      if (!confirm('現在の設定を取り込んだ内容で上書きします。よろしいですか？')) return;
+      var data = JSON.parse(reader.result), ng = notSettings(data);
+      if (ng) { alert(ng + '\n今の設定は変えていません。'); return; }
+      if (!confirm('現在の設定を取り込んだ内容で上書きします。よろしいですか？\n（今の設定は控えておくので、⚙︎ →「データ」から元に戻せます）')) return;
+      keepBefore();
       if (!saveState(data)) throw new Error('保存場所がいっぱいです');
       location.reload();
     } catch (e) { alert('読み込みに失敗しました: ' + e.message); }
@@ -2238,11 +2403,11 @@ function importData(ev) {
 
 // ===== 全アプリのデータをまとめて書き出す・読み込む =====
 // アプリはどれも同じ hanecat-lab.github.io の上にあるので、ランチャーの中で使ったアプリの localStorage はここから全部読める。
-// 写真・動画の一時データ（IndexedDB）は大きすぎるので対象外にする。
+// 別の保存場所（IndexedDB）は、komichi と展示の写真、photo-location の記録だけを入れる。ほかは名前を出して知らせる（LEFT_OUT）。
 const FULL_BK_KIND = 'hanecat-apps-backup';
 const FULL_BK_DAYS = 30;   // この日数書き出していなければ、一覧の上で知らせる
 // 作り直せる控え。消えても困らないので書き出さない
-const REMAKE = [CACHE_KEY, OPEN_KEY, ROOM_KEY, 'kb_compiled', 'korokoro_weather_cache'];
+const REMAKE = [CACHE_KEY, OPEN_KEY, ROOM_KEY, BEFORE_KEY, 'kb_compiled', 'korokoro_weather_cache'];
 const PRIVATE = ['kb_ai_key'];   // 家計簿の AI の接続キー。ファイルが人の手に渡った時に困るので書き出さない
 function allKeys() { const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); return ks.sort(); }
 function backupKeys() { return allKeys().filter(k => !REMAKE.includes(k) && !PRIVATE.includes(k)); }   // 書き出す鍵
@@ -2294,43 +2459,68 @@ async function openFullBackup() {
   const groups = sizesByApp(), used = groups.reduce((t, g) => t + g.total, 0);
   const row = g => { const line = `<span>${esc(g.name)}${g.remake ? `<small>（うち作り直せる控え ${kb(g.remake)}）</small>` : ''}</span><span>${kb(g.total)}</span>`;
     return g.secret ? `<div>${line}</div>` : `<details><summary>${line}</summary>${g.keys.map(([k, n]) => `<div class="sub"><span>${esc(k)}${REMAKE.includes(k) ? '（控え）' : ''}</span><span>${kb(n)}</span></div>`).join('')}</details>`; };
-  let dbs = [], usage = '';
+  const body = document.getElementById('editBody');
+  body.innerHTML = '<h3>全アプリのデータ</h3><div id="bkWait" class="empty">記録と写真を読み出しています…</div>';
+  document.getElementById('editBg').classList.add('show');
+  const wait = document.getElementById('bkWait');
+  let dbs = null, usage = '';
   try { if (indexedDB.databases) dbs = (await indexedDB.databases()).map(d => d.name).filter(Boolean); } catch (e) {}
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.usage) usage = kb(e.usage); } } catch (e) {}
-  try { bkPhotos = await readPhotos(); } catch (e) { bkPhotos = null; }
-  const photoSize = (bkPhotos || []).reduce((t, x) => t + x.data.length, 0);
-  document.getElementById('editBody').innerHTML = `<h3>全アプリのデータ</h3>
+  bkFail = []; bkLeft = dbs && leftOut(dbs);
+  const read = async (fn, none, what) => { try { return await fn(); } catch (e) { bkFail.push(what); return none; } };
+  bkPhotos = await read(readPhotos, [], 'komichi の写真');
+  bkExpo = await read(readExpo, [], '展示（photo-exhibition）の写真');
+  bkLoc = await read(readLoc, null, 'photo-location の記録');
+  if (!wait.isConnected) return;   // 読む間に、別の画面へ移った
+  const size = l => kb(l.reduce((t, x) => t + (x.size || x.data.length), 0));
+  const more = [bkLoc && bkLoc.newer ? `photo-location の記録の本体（約${kb(new Blob([bkLoc.json]).size)}）` : '',
+    bkPhotos.length ? `アプリの写真 ${bkPhotos.length}枚（約${size(bkPhotos)}）` : '', bkExpo.length ? `展示の写真 ${bkExpo.length}枚（約${size(bkExpo)}）` : ''].filter(Boolean);
+  body.innerHTML = `<h3>全アプリのデータ</h3>
     <div style="font-size:.8rem">ランチャーの中で使ったアプリの記録・設定を、1つのファイルにまとめます。<br>
       前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
-    <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）${!bkPhotos ? '<br>⚠ アプリの写真を読み出せませんでした。画面を開き直してください' : bkPhotos.length ? `＋アプリの写真 ${bkPhotos.length}枚（約${kb(photoSize)}）` : ''}</label>
+    <label>書き出すもの: 記録・設定 ${ks.length}件（約${kb(total)}）${more.map(x => '＋' + x).join('')}${bkFail.length ? `<br>⚠ 読み出せませんでした: ${bkFail.join('、')}。画面を開き直してください` : ''}</label>
     <label>アプリごとの大きさ（合計 約${kb(used)}・押すと内訳）</label>
     <div class="bklist">${groups.map(row).join('') || 'ありません'}</div>
     ${storeFull || storeLow ? '<div style="font-size:.76rem;margin-top:6px">⚠ 保存場所は全アプリで共用です。先に書き出してから、上にある大きい記録のアプリで、古い記録を整理してください。</div>' : ''}
-    <label>書き出さないもの: 作り直せる控え、AIの接続キー（戻した後に入れ直します）、写真・動画の編集途中のデータ</label>
-    <div class="bklist">${dbs.length ? dbs.filter(n => n !== PHOTO_DB).map(n => `<div><span>${esc(n)}</span></div>`).join('') : '一覧を読み取れませんでした'}
+    <label>書き出さないもの: 作り直せる控え、AIの接続キー（戻した後に入れ直します）と、次のデータ。残したい時は、それぞれのアプリで保存してください</label>
+    <div class="bklist" id="bkLeft">${bkLeft ? bkLeft.map(x => `<div><span>${esc(x)}</span></div>`).join('') || 'ほかにはありません' : '一覧を読み取れませんでした'}
       ${usage ? `<div style="margin-top:4px"><span>この端末でランチャー全体が使っている容量</span><span>約${usage}</span></div>` : ''}</div>
     <div style="font-size:.72rem;color:#a5362a;margin-top:6px">中身は実際の記録です。公開の場所には置かず、ファイルアプリか非公開の care-data-backup に保存してください。</div>
     <div class="acts"><button onclick="closeSheet('editBg')">閉じる</button>
       <button onclick="document.getElementById('fullImport').click()">読み込む</button>
       <button class="primary" onclick="exportAll()">書き出す</button></div>
     <input type="file" id="fullImport" accept=".json,application/json" style="display:none" onchange="importAll(event)">`;
-  document.getElementById('editBg').classList.add('show');
+}
+// まとめ書き出しに入らない、写真などの保存場所: [保存場所の名前, アプリのファイル名, 一覧に無い時の名前, 中身]
+const LEFT_OUT = [
+  ['CardCullEventLibraryV1', 'cardcull.html', 'cardcull', '取り込んだ写真'], ['igstock_db', 'ig-stock.html', 'ig-stock', '写真の縮小版'], ['overlay_db', 'overlay.html', 'overlay', '素材の画像'],
+  ['nyanisyarudkai_ghosts', 'nyanisyarudkai.html', 'にゃにしゃる', '走りの記録（ゴースト）'], ['haneiro-vlog-projects', 'Vlog-Studio.html', 'Vlog-Studio', '編集中のデータ'], ['haneiro-camera-captures', 'Vlog-Studio.html', 'Vlog-Studio', '撮った動画'],
+  ['bokasi-autosave', 'bokasi.html', 'bokasi', '編集中のデータ'], ['lineStampMakerDB', 'LINE.html', 'LINE', '編集中のデータ'], ['pinboke-studio-resume', 'PinbokeStudio.html', 'PinbokeStudio', '編集中のデータ'],
+  ['puyo-collage-db', 'PuyoCollage.html', 'PuyoCollage', '編集中のデータ'], ['puyo-reel-resume-v1', 'PuyoReel.html', 'PuyoReel', '編集中のデータ'], ['HikariStudio', 'Hikari-Studio.html', 'Hikari-Studio', '編集中のデータ'],
+];
+function leftOut(dbs) {   // 端末にあるもののうち、書き出しに入らないもの。シークレットの本は名前を出さない
+  const skip = n => [PHOTO_DB, EXPO_DB, LOC_DB, 'kb_cache', 'cardcull'].includes(n) || /^(firebase|\/)/.test(n);   // 書き出すもの・作り直せるもの
+  return [...new Set(dbs.filter(n => !skip(n)).map(n => {
+    const o = LEFT_OUT.find(x => x[0] === n); if (!o) return n;
+    const a = Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + o[1]));
+    return a && isSecret(a.id) ? '🔒 シークレットの本のデータ' : `${a ? nameOf(a) : o[2]}：${o[3]}`;
+  }))];
 }
 // ===== アプリの写真の控え =====
 // こみちは、写真を記録（localStorage）と別の IndexedDB に置いている。記録には写真の目印だけが残るので、写真も一緒に書き出す。
 // 入れ物の形（名前・版・store・keyPath）は、こみち（komichi.html の「写真の保存場所」）と同じにする
 const PHOTO_DB = 'komichi-photos', PHOTO_STORE = 'photos';
-let bkPhotos = [];   // 書き出しの画面を開いた時に読んでおく。null なら読めなかった
-function photoDb(make) {   // make でなければ、まだ無い時に作らず null を返す
+let bkPhotos = [], bkExpo = [], bkLoc = null, bkFail = [], bkLeft = null;   // 書き出しの画面を開いた時に読んでおく。読めなかったものの名前は bkFail に入る
+function photoDb(make, name = PHOTO_DB, build = db => db.createObjectStore(PHOTO_STORE, { keyPath: 'id' })) {   // make でなければ、まだ無い時に作らず null を返す
   return new Promise((ok, ng) => {
-    let none = false; const q = indexedDB.open(PHOTO_DB, 1), t = setTimeout(() => ng(new Error('返事がありません')), 6000);
-    q.onupgradeneeded = () => { if (make) q.result.createObjectStore(PHOTO_STORE, { keyPath: 'id' }); else { none = true; q.transaction.abort(); } };
+    let none = false; const q = indexedDB.open(name, 1), t = setTimeout(() => ng(new Error('返事がありません')), 6000);
+    q.onupgradeneeded = () => { if (make) build(q.result); else { none = true; q.transaction.abort(); } };
     q.onsuccess = () => { clearTimeout(t); ok(q.result); };
     q.onerror = e => { clearTimeout(t); if (none) { e.preventDefault(); ok(null); } else ng(q.error); };
   });
 }
-function photoRun(db, mode, fn) {
-  return new Promise((ok, ng) => { const t = db.transaction(PHOTO_STORE, mode), r = fn(t.objectStore(PHOTO_STORE)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ng(t.error); });
+function photoRun(db, mode, fn, store = PHOTO_STORE) {
+  return new Promise((ok, ng) => { const t = db.transaction(store, mode), r = fn(t.objectStore(store)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ng(t.error); });
 }
 async function readPhotos() { const db = await photoDb(); if (!db) return []; try { return await photoRun(db, 'readonly', s => s.getAll()); } finally { db.close(); } }
 async function writePhotos(list) {   // 書いてから数え直し、そろっていなければ失敗にする
@@ -2340,27 +2530,76 @@ async function writePhotos(list) {   // 書いてから数え直し、そろっ�
     const ids = new Set(await photoRun(db, 'readonly', s => s.getAllKeys())); if (!list.every(x => ids.has(x.id))) throw new Error('書いた写真がそろいません');
   } finally { db.close(); }
 }
+// ===== 展示の写真の控え =====
+// photo-exhibition は、写真を画像のまま IndexedDB に置いている。1枚ずつ文字に直して書き出し、戻す時に画像へ直す。形は photo-exhibition.html の idb() と同じにする
+const EXPO_DB = 'photo_exhibition_db', EXPO_STORE = 'photos';
+const expoDb = make => photoDb(make, EXPO_DB, db => db.createObjectStore(EXPO_STORE, { keyPath: 'id' }));
+function blobText(b) { return new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ng(r.error); r.readAsDataURL(b); }); }
+async function readExpo() {   // 1枚を1つの Blob にして返す（全部を文字のまま持つと、メモリを使いすぎるため）
+  const db = await expoDb(); if (!db) return [];
+  let list; try { list = await photoRun(db, 'readonly', s => s.getAll(), EXPO_STORE); } finally { db.close(); }
+  const out = [];
+  for (const { blob, ...rest } of list) out.push(new Blob([JSON.stringify({ ...rest, data: blob ? await blobText(blob.type ? blob : new Blob([blob], { type: 'image/jpeg' })) : '' })]));
+  return out;
+}
+async function writeExpo(list) {
+  const recs = list.map(({ data, ...rest }) => {
+    if (!data) return { ...rest, blob: null };
+    const [head, body] = data.split(','), bin = atob(body), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return { ...rest, blob: new Blob([u], { type: head.slice(5).split(';')[0] }) };
+  });
+  const db = await expoDb(true);
+  try {
+    await photoRun(db, 'readwrite', s => { recs.forEach(x => s.put(x)); }, EXPO_STORE);
+    const ids = new Set(await photoRun(db, 'readonly', s => s.getAllKeys(), EXPO_STORE)); if (!recs.every(x => ids.has(x.id))) throw new Error('書いた写真がそろいません');
+  } finally { db.close(); }
+}
+// ===== photo-location の記録の控え =====
+// 記録の本体は IndexedDB にあり、localStorage の写しは、保存場所がいっぱいだと古いまま止まる。本体も書き出し、戻す時は両方へ書く。
+// どちらが新しいかの決め方（savedAt と mirrorAt）は、photo-location.html の loadState と同じにする
+const LOC_DB = 'photo-location', LOC_STORE = 'kv', LOC_KEY = 'photo-location-v1', LOC_FLAG = 'photo-loc-store';
+const locDb = make => photoDb(make, LOC_DB, db => db.createObjectStore(LOC_STORE));
+function locParse(raw) { try { const d = JSON.parse(raw); return d && Array.isArray(d.records) && Array.isArray(d.folders) ? d : null; } catch (e) { return null; } }
+async function readLoc() {   // { json, savedAt, mirrorAt: 一緒に書き出す写しの savedAt, newer: 写しより新しい }。まだ使っていなければ null
+  const raw = localStorage.getItem(LOC_KEY), copy = raw && locParse(raw), db = await locDb(); let kept = null;
+  if (db) try { kept = await photoRun(db, 'readonly', s => s.get('state'), LOC_STORE); } finally { db.close(); }
+  const mirrorAt = copy ? copy.savedAt || 0 : 0;
+  if (kept && locParse(kept.json) && (!copy || mirrorAt === kept.mirrorAt)) return { json: kept.json, savedAt: kept.savedAt, mirrorAt, newer: !copy || kept.savedAt !== mirrorAt };
+  if (copy) return { json: raw, savedAt: mirrorAt, mirrorAt, newer: false };
+  if (raw || kept) throw new Error('読めない記録です');
+  return null;
+}
+async function writeLoc(x) {   // 前の本体は previous に残し、書いてから読み直して確かめる
+  const db = await locDb(true), rec = { json: x.json, savedAt: x.savedAt, mirrorAt: x.mirrorAt };
+  try {
+    const old = await photoRun(db, 'readonly', s => s.get('state'), LOC_STORE);
+    await photoRun(db, 'readwrite', s => { if (old) s.put(old, 'previous'); s.put(rec, 'state'); }, LOC_STORE);
+    const now = await photoRun(db, 'readonly', s => s.get('state'), LOC_STORE); if (!now || now.json !== rec.json) throw new Error('書いた記録が合いません');
+  } finally { db.close(); }
+}
 function exportAll() {
-  if (!bkPhotos && !confirm('アプリの写真を読み出せませんでした。写真の入らないファイルになります。\nこのまま書き出しますか？')) return;
+  if (bkFail.length && !confirm(`次のデータを読み出せませんでした。これらの入らないファイルになります。\n・${bkFail.join('\n・')}\nこのまま書き出しますか？`)) return;
   const items = {}; backupKeys().forEach(k => { items[k] = localStorage.getItem(k); });
   const now = new Date();
-  const data = { kind: FULL_BK_KIND, version: 1, exportedAt: now.toISOString(), origin: location.origin, count: Object.keys(items).length, items, photos: { [PHOTO_DB]: bkPhotos || [] } };
+  const data = { kind: FULL_BK_KIND, version: 1, exportedAt: now.toISOString(), origin: location.origin, count: Object.keys(items).length, items, photos: { [PHOTO_DB]: bkPhotos }, records: bkLoc ? { [LOC_DB]: { json: bkLoc.json, savedAt: bkLoc.savedAt, mirrorAt: bkLoc.mirrorAt } } : {} };
+  const parts = [JSON.stringify(data).slice(0, -1), ',"exhibition":[']; bkExpo.forEach((b, i) => { if (i) parts.push(','); parts.push(b); }); parts.push(']}');   // 展示の写真は、1枚ずつつなぐ
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob(parts, { type: 'application/json' }));
   const p2 = n => String(n).padStart(2, '0');
   a.download = `all-apps-backup_${now.getFullYear()}${p2(now.getMonth() + 1)}${p2(now.getDate())}_${p2(now.getHours())}${p2(now.getMinutes())}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   state.lastFullBackup = Date.now(); saveState();
   updateBackupNote();
-  const what = `${data.count}件${bkPhotos && bkPhotos.length ? `と写真${bkPhotos.length}枚` : ''}`;
+  const pics = bkPhotos.length + bkExpo.length, what = `${data.count}件${pics ? `と写真${pics}枚` : ''}`;
   setStatus(`📦 ${what}を書き出しました`);
   // 閉じるまで残る完了の画面に替える（本棚の上の1行だけでは気づけないため）
-  const body = document.getElementById('editBody');
+  const body = document.getElementById('editBody'), miss = [...bkFail, ...(bkLeft || [])];
   body.innerHTML = `<div class="bkdone" role="status"><div class="mark">✓</div>
       <h3>書き出しました</h3><div class="what">${esc(what)}</div><div class="when">${now.toLocaleString('ja-JP')}</div>
       <div class="file">${esc(a.download)}</div>
-      <div class="hint">保存の確認が出たら「ダウンロード」を押してください。ファイルは、ファイルアプリの「ダウンロード」に入ります。</div></div>
+      <div class="hint">保存の確認が出たら「ダウンロード」を押してください。ファイルは、ファイルアプリの「ダウンロード」に入ります。</div>
+      ${miss.length ? `<div class="hint">このファイルに入っていないもの: ${esc(miss.join('、'))}</div>` : ''}</div>
     <div class="acts"><button class="primary" onclick="closeSheet('editBg')">閉じる</button></div>`;
   body.scrollTop = 0;
 }
@@ -2375,9 +2614,14 @@ function importAll(ev) {
     const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '日時不明';
     if (!confirm(`${when} に書き出した ${keys.length}件 を読み込みます。\n\n同じ名前の記録は、ファイルの内容で上書きされます。ファイルにない記録はそのまま残ります。\n心配なときは、先に今のデータを書き出してください。\n\n読み込みますか？`)) return;
     const photos = ((data.photos || {})[PHOTO_DB] || []).filter(x => x && /^kphoto:[0-9a-f]{64}$/.test(x.id) && /^data:image\//.test(x.data));
-    if (photos.length) try { await writePhotos(photos); } catch (e) { alert('写真を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
+    const expo = (Array.isArray(data.exhibition) ? data.exhibition : []).filter(x => x && typeof x.id === 'string' && x.id && (x.data === '' || /^data:image\/[\w.+-]+;base64,/.test(x.data)));
+    const rec = (data.records || {})[LOC_DB], loc = rec && locParse(rec.json) && Number.isFinite(rec.savedAt) && Number.isFinite(rec.mirrorAt) ? rec : null;
+    try { if (expo.length) await writeExpo(expo); if (photos.length) await writePhotos(photos); } catch (e) { alert('写真を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
+    if (loc) try { await writeLoc(loc); } catch (e) { alert('photo-location の記録を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
+    if (loc) localStorage.removeItem(LOC_KEY);   // 今の写しが残ると、戻した本体より新しいとみなされる。写しは書けなくてもよい
     let ok = 0; const failed = [];
-    keys.forEach(k => { try { localStorage.setItem(k, data.items[k]); ok++; } catch (e) { failed.push(k); } });
+    keys.forEach(k => { try { localStorage.setItem(k, data.items[k]); ok++; } catch (e) { if (loc && k === LOC_KEY) ok++; else failed.push(k); } });
+    if (loc) try { localStorage.setItem(LOC_FLAG, localStorage.getItem(LOC_KEY) ? 'both' : 'idb'); } catch (e) {}
     alert(failed.length ? `${ok}件を読み込みました。容量が足りず ${failed.length}件 は読み込めませんでした:\n${failed.join('\n')}` : `${ok}件を読み込みました。画面を読み直します`);
     location.reload();
   };
@@ -3260,6 +3504,7 @@ if (back && publicFolders().some(f => f.id === back.folder)) openFolderId = back
 render();
 showResume();
 if (back) window.scrollTo(0, back.y);
+if (!navigator.onLine) markOffline();
 refresh(false).then(readMetas);
 setTimeout(() => { if (!current) checkRoom(); }, 3000);
 </script>
