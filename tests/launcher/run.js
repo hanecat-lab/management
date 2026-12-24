@@ -275,6 +275,15 @@ const TESTS = {
       ok('大きすぎる写しは残さず、本体から読める', r.n === 2 && r.copy === null && r.flag === 'idb' && r.kb === '1', r);
       return p;
     }],
+    ['設定のバックアップの名前は、朝9時より前でも今日の日付', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); await (await ctx.newCDPSession(p)).send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Tokyo' });
+      const name = await p.evaluate(() => {   // 日本時間 2026-12-25 7:30
+        const D = Date, click = HTMLAnchorElement.prototype.click; let n; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super('2026-12-24T22:30:00Z'); } };
+        HTMLAnchorElement.prototype.click = function () { n = this.download; }; exportData(); window.Date = D; HTMLAnchorElement.prototype.click = click; return n;
+      });
+      ok('今日の日付になる', name === 'ランチャー_2026-12-25.json', name);
+      return p;
+    }],
     ['違うファイル・壊れたファイルでは、設定を変えない', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); });
       const before = await p.evaluate(() => localStorage.getItem(APP_KEY));

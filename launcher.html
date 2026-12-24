@@ -2362,7 +2362,8 @@ function exportData() {
   var blob = new Blob([JSON.stringify(loadState(), null, 1)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = APP_NAME + '_' + new Date().toISOString().slice(0, 10) + '.json';
+  const d = new Date(), p2 = n => String(n).padStart(2, '0');
+  a.download = `${APP_NAME}_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`;   // 端末の日付（世界標準時だと、朝9時より前は前日になる）
   a.click();
   URL.revokeObjectURL(a.href);
 }
