@@ -1972,11 +1972,18 @@ function doAutoSave(type) {
     try { localStorage.setItem(ASKEY, JSON.stringify(list)); return; } catch(e) { list.pop(); }
   }
 }
+// また会いたい度を自分で付けたか。以前は、メモなどを保存しただけで初期値の50が入っていたため、
+// 自分で動かした印（wtmRated）のない50は未評価として扱う
+function isRated(r) {
+  var v = r.wantToMeetAgain != null ? r.wantToMeetAgain : r.compatibility;
+  return v != null && (v !== 50 || !!r.wtmRated);
+}
 function getCastRating(castKey) {
   var r = loadCastRatings()[castKey] || {};
   return {
     wantToMeetAgain: r.wantToMeetAgain != null ? r.wantToMeetAgain
                      : (r.compatibility != null ? r.compatibility : 50),
+    rated:        isRated(r),
     personality:  r.personality  || '',
     playTendency: r.playTendency || '',
     ngPrefs:      r.ngPrefs      || '',
@@ -2251,7 +2258,7 @@ function sortList(list) {
           var ka = (a.castName||'') + '|' + (a.storeName||'');
           var kb = (b.castName||'') + '|' + (b.storeName||'');
           var ra = crMap[ka] || {}; var rb = crMap[kb] || {};
-          return (rb[currentSort]||0) - (ra[currentSort]||0);
+          return (isRated(rb) ? getCastRating(kb).wantToMeetAgain : -1) - (isRated(ra) ? getCastRating(ka).wantToMeetAgain : -1);
         }
         return 0;
       }
@@ -2362,6 +2369,7 @@ function aggregateCasts() {
     var cr = getCastRating(castKey);
     return Object.assign(c, {
       wantToMeetAgain: cr.wantToMeetAgain,
+      rated:           cr.rated,
       favorite:        cr.favorite  || false,
       diaryUrl:        cr.diaryUrl  || '',
       nextMemo:        cr.nextMemo  || '',
@@ -2382,7 +2390,7 @@ function sortCasts(casts) {
         : a.lastDate.localeCompare(b.lastDate);
       case 'count':         return b.count - a.count;
       case 'totalAmount':   return b.totalAmount - a.totalAmount;
-      case 'wantToMeetAgain': return b.wantToMeetAgain - a.wantToMeetAgain;
+      case 'wantToMeetAgain': return (b.rated?1:0) - (a.rated?1:0) || b.wantToMeetAgain - a.wantToMeetAgain;
       case 'fav':           return (b.favorite?1:0) - (a.favorite?1:0);
       default: return 0;
     }
@@ -2498,7 +2506,7 @@ function renderCasts() {
       + '<div class="cast-stat">総額：<span>' + c.totalAmount.toLocaleString() + '円</span></div>'
       + '</div>'
       + '<div class="cast-ratings">'
-      + '<div class="cast-rating-item">また会いたい度 <span style="color:var(--gold)">' + starsStr(c.wantToMeetAgain) + '</span> <span>' + c.wantToMeetAgain + '</span></div>'
+      + '<div class="cast-rating-item">また会いたい度 ' + (c.rated ? '<span style="color:var(--gold)">' + starsStr(c.wantToMeetAgain) + '</span> <span>' + c.wantToMeetAgain + '</span>' : '<span style="color:var(--text2);font-weight:400">未評価</span>') + '</div>'
       + verdictBadgeHtml(c.verdict)
       + '</div>'
       + (c.blankCount ? '<div style="margin-top:8px"><button class="blank-badge" data-blankid="' + esc(c.blankId) + '">✏️ エピソード未記入' + (c.blankCount > 1 ? ' ' + c.blankCount + '件' : '') + '</button></div>' : '')
@@ -2984,6 +2992,7 @@ function mergeCastRating(from, to) {
   var newer = (from.updatedAt || '') > (to.updatedAt || '') ? from : to;
   var older = newer === from ? to : from;
   var m = Object.assign({}, older, newer);
+  if (!isRated(newer) && isRated(older)) m.wantToMeetAgain = older.wantToMeetAgain != null ? older.wantToMeetAgain : older.compatibility;
   ['personality','playTendency','ngPrefs','topicMemo','nextMemo'].forEach(function(f) {
     var a = newer[f] || '', b = older[f] || '';
     m[f] = a && b && a !== b ? a + '\n' + b : (a || b);
@@ -3911,12 +3920,12 @@ function makeBarChart(labels, values, color) {
     var x = i * (W / n) + 1;
     var y = 70 - h;
     s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="' + color + '" rx="2" class="bar" style="--i:' + i + '"/>';
-    if (values[i]) s += '<text x="' + (x+bw/2) + '" y="' + (y-3) + '" text-anchor="middle" font-size="8" fill="var(--text)" class="bar-num" style="--i:' + i + '">' + values[i] + '</text>';
+    if (values[i]) s += '<text x="' + (x+bw/2) + '" y="' + (y-3) + '" text-anchor="middle" font-size="8" fill="var(--text)" class="bar-num" style="--i:' + i + '">' + (values[i] >= 100000 ? Math.round(values[i] / 1000) / 10 + '万' : values[i]) + '</text>';
     s += '<text x="' + (x+bw/2) + '" y="86" text-anchor="middle" font-size="7" fill="var(--text2)">' + lbl.slice(5) + '</text>';
   });
   // 棒の低い月でも押しやすいよう、列全体を押せるようにする
   labels.forEach(function(lbl, i) {
-    s += '<rect x="' + i * (W / n) + '" y="0" width="' + W / n + '" height="' + H + '" fill="transparent" data-month="' + esc(lbl) + '" style="cursor:pointer"/>';
+    if (values[i]) s += '<rect x="' + i * (W / n) + '" y="0" width="' + W / n + '" height="' + H + '" fill="transparent" data-month="' + esc(lbl) + '" style="cursor:pointer"/>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;margin-top:6px">' + s + '</svg>';
 }
@@ -3957,8 +3966,7 @@ function castRankingHtml() {
   };
   // 未評価は初期値50のため、評価済みだけを対象にする
   var rated = casts.filter(function(c) {
-    var r = ratings[keyOf(c)] || {};
-    return r.wantToMeetAgain != null || r.compatibility != null;
+    return isRated(ratings[keyOf(c)] || {});
   });
   return section('また会いたい度 TOP5', rated, 'wantToMeetAgain', function(c) { return c.wantToMeetAgain; })
     + section('指名回数 TOP5', casts, 'count', function(c) { return c.count + '回'; })
@@ -3989,7 +3997,14 @@ function renderStats() {
     monthMap[m].count++;
     monthMap[m].amount += (e.amount||0);
   });
-  const months = Object.keys(monthMap).sort().slice(-12);
+  // 今月までの12ヶ月。行かなかった月も空けて並べる
+  const months = [];
+  const lastMonth = new Date();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(lastMonth.getFullYear(), lastMonth.getMonth() - i, 1);
+    months.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+  }
+  const hasMonths = months.some(function(m) { return monthMap[m]; });
 
   // category breakdown
   const catMap = {};
@@ -4016,10 +4031,10 @@ function renderStats() {
     catCospaMap[e.category][e.cospa] = (catCospaMap[e.category][e.cospa] || 0) + 1;
   });
 
-  const mCounts  = months.map(function(m) { return monthMap[m].count; });
-  const mAmounts = months.map(function(m) { return monthMap[m].amount; });
-  const countChart  = months.length ? makeBarChart(months, mCounts,  'var(--neon-cyan)') : '';
-  const amountChart = months.length ? makeBarChart(months, mAmounts, 'var(--neon-purple)') : '';
+  const mCounts  = months.map(function(m) { return monthMap[m] ? monthMap[m].count : 0; });
+  const mAmounts = months.map(function(m) { return monthMap[m] ? monthMap[m].amount : 0; });
+  const countChart  = hasMonths ? makeBarChart(months, mCounts,  'var(--neon-cyan)') : '';
+  const amountChart = hasMonths ? makeBarChart(months, mAmounts, 'var(--neon-purple)') : '';
 
   const catRowsHtml = catRows.map(function(name) {
     const col = catColor(name);
@@ -4204,11 +4219,11 @@ function openCastDetail(castKey, card) {
   html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
   html += '<span style="font-size:.82rem;color:var(--text2)">また会いたい度</span>';
   html += '<span style="display:flex;gap:8px;align-items:baseline">';
-  html += '<span id="cr-wtm-stars-' + safeId + '" style="font-size:.9rem;color:var(--gold)">' + starsStr(cr.wantToMeetAgain) + '</span>';
-  html += ' <span id="cr-wtm-val-' + safeId + '" style="font-size:.88rem;color:var(--accent2);font-weight:700">' + cr.wantToMeetAgain + '</span>';
+  html += '<span id="cr-wtm-stars-' + safeId + '" style="font-size:.9rem;color:var(--gold)">' + (cr.rated ? starsStr(cr.wantToMeetAgain) : '') + '</span>';
+  html += ' <span id="cr-wtm-val-' + safeId + '" style="font-size:.88rem;color:var(--accent2);font-weight:700">' + (cr.rated ? cr.wantToMeetAgain : '未評価') + '</span>';
   html += '</span></div>';
   html += '<input type="range" min="0" max="100" value="' + cr.wantToMeetAgain + '" id="cr-wtm-' + safeId + '"';
-  html += ' oninput="document.getElementById(\'cr-wtm-val-' + safeId + '\').textContent=this.value;document.getElementById(\'cr-wtm-stars-' + safeId + '\').textContent=starsStr(+this.value);refreshSliderBg(this);scheduleCastRatingAutoSave()"';
+  html += ' oninput="this.dataset.touched=1;document.getElementById(\'cr-wtm-val-' + safeId + '\').textContent=this.value;document.getElementById(\'cr-wtm-stars-' + safeId + '\').textContent=starsStr(+this.value);refreshSliderBg(this);scheduleCastRatingAutoSave()"';
   html += ' style="width:100%">';
   html += '</div>';
 
@@ -4332,7 +4347,6 @@ function saveCastRatingFromModal(btn) {
   var get = function(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
   var wtmEl = document.getElementById('cr-wtm-' + safeId);
   var update = Object.assign({}, existing, {
-    wantToMeetAgain: wtmEl ? parseInt(wtmEl.value) : 50,
     personality:  get('cr-personality-' + safeId),
     playTendency: get('cr-play-'        + safeId),
     ngPrefs:      get('cr-ng-'          + safeId),
@@ -4340,6 +4354,11 @@ function saveCastRatingFromModal(btn) {
     nextMemo:     get('cr-next-'        + safeId),
     updatedAt: todayStr()
   });
+  // 動かしたときだけ保存し、未評価のまま50が入らないようにする
+  if (wtmEl && wtmEl.dataset.touched) {
+    update.wantToMeetAgain = parseInt(wtmEl.value);
+    update.wtmRated = true;
+  }
   if (isFirst) update.createdAt = todayStr();
   setCastRating(currentCastKey, update);
   renderCasts();
