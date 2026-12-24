@@ -1,3 +1,15 @@
+# 実データ(エクスポート)の混入防止: JSON/CSV は既定で除外し、必要なものだけ許可する
+*.json
+*.csv
+!manifest.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!.claude/**/*.json
+!/additional-recipes.json
+!/coconut-coke.csv
+!/public-data.json
+
 # Claude Code の端末固有設定・実行履歴
 .claude/settings.local.json
 .claude/skills/token-guard-setup/SKILL.md
