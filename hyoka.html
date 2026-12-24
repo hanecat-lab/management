@@ -1473,15 +1473,19 @@ function expandFromCard(card) {
     { clipPath: 'inset(' + px(c.top - s.top) + ' ' + px(s.right - c.right) + ' ' + px(s.bottom - c.bottom) + ' ' + px(c.left - s.left) + ' round 12px)' },
     { clipPath: 'inset(0px 0px 0px 0px round 22px)' }
   ], { duration: 340, easing: 'cubic-bezier(.3,.8,.3,1)' });
-  // 元のカードを重ねておき、詳細へ溶けるように消す
+  // 元のカードを重ねておき、すばやく消す
   var g = card.cloneNode(true);
   g.classList.add('card-ghost');
   g.style.cssText = 'left:' + c.left + 'px;top:' + c.top + 'px;width:' + c.width + 'px;height:' + c.height + 'px;box-sizing:border-box';
   g.setAttribute('aria-hidden', 'true');
   g.querySelectorAll('[id]').forEach(function(el) { el.removeAttribute('id'); });
   document.body.appendChild(g);
-  g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
-  setTimeout(function() { g.remove(); }, 230);
+  g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(function() { g.remove(); }, 120);
+  // 文字が重なって見えないよう、カードが消えてから詳細の文字を出す
+  sheet.querySelectorAll('.modal-title, #episode-list').forEach(function(el) {
+    el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.36 }, { opacity: 1 }], { duration: 320 });
+  });
 }
 function burstStar(btn) {
   if (!btn || reducedMotion()) return;
@@ -1654,11 +1658,17 @@ function refreshFormExtras() {
 }
 
 // ===== コースの候補 =====
+// 「60」と「60分」のように、数字だけの書き方は「分」付きにそろえて扱う
+function courseLabel(text) {
+  var t = (text || '').trim();
+  return /^[0-9０-９]+$/.test(t) ? t.normalize('NFKC') + '分' : t;
+}
 function courseCandidates(store) {
   var map = {};
   load().forEach(function(e) {
     if (!e.course) return;
-    var c = map[e.course] || (map[e.course] = { name: e.course, here: 0, all: 0 });
+    var name = courseLabel(e.course);
+    var c = map[name] || (map[name] = { name: name, here: 0, all: 0 });
     c.all++;
     if (store && e.storeName === store) c.here++;
   });
@@ -1666,7 +1676,7 @@ function courseCandidates(store) {
     .slice(0, 8).map(function(c) { return c.name; });
 }
 function renderCourseChips() {
-  var now = document.getElementById('f-course').value.trim();
+  var now = courseLabel(document.getElementById('f-course').value);
   document.getElementById('course-chips').innerHTML = courseCandidates(document.getElementById('f-store').value.trim()).map(function(n) {
     return '<button type="button" class="pick-chip' + (n === now ? ' active' : '') + '" data-course="' + esc(n) + '">' + esc(n) + '</button>';
   }).join('');
@@ -1675,7 +1685,7 @@ document.getElementById('course-chips').addEventListener('click', function(ev) {
   var chip = ev.target.closest('[data-course]');
   if (!chip) return;
   var input = document.getElementById('f-course');
-  input.value = input.value.trim() === chip.dataset.course ? '' : chip.dataset.course;
+  input.value = courseLabel(input.value) === chip.dataset.course ? '' : chip.dataset.course;
   // 並びは変えず、選択中の印だけ付け替える（横スクロールの位置を保つ）
   document.querySelectorAll('#course-chips .pick-chip').forEach(function(c) { c.classList.toggle('active', c.dataset.course === input.value); });
 });
@@ -2127,11 +2137,19 @@ function selectCospa(val) {
 }
 
 // ===== RENDER LIST =====
+var currentMonth = null; // 統計のグラフから開いた月（'2026-07'）。記録の画面を離れると解除する
+function monthLabel(m) { return parseInt(m.slice(0, 4)) + '年' + parseInt(m.slice(5)) + '月'; }
+function openMonthRecords(month) {
+  currentMonth = month;
+  switchView('records');
+  window.scrollTo(0, 0);
+}
 function renderList() {
   var bar = document.getElementById('tag-filter-bar');
   if (bar) { bar.innerHTML = ''; bar.classList.remove('has-tags'); }
   let list = load();
   if (currentCat !== 'all') list = list.filter(e => e.category === currentCat);
+  if (currentMonth) list = list.filter(e => (e.date||'').slice(0, 7) === currentMonth);
   if (currentSearch) {
     list = list.filter(function(e) {
       const q = currentSearch;
@@ -2277,6 +2295,7 @@ const VIEW_ORDER = ['casts','stores','records','stats'];
 var beforeStatsY = 0;
 function switchView(view) {
   const from = currentView;
+  if (view !== 'records') currentMonth = null;
   if (view === 'stats' && from !== 'stats') beforeStatsY = window.scrollY;
   const dir = Math.sign(VIEW_ORDER.indexOf(view) - VIEW_ORDER.indexOf(currentView));
   currentView = view;
@@ -2694,6 +2713,7 @@ function toggleFilterPanel() {
 function clearAllFilters() {
   currentQuickFilter = null;
   currentTagFilter = [];
+  if (currentView === 'records') { currentMonth = null; renderList(); renderFilterRow(); return; }
   renderCasts();
 }
 function renderFilterRow() {
@@ -2715,6 +2735,7 @@ function renderFilterRow() {
       if (t) filters.push(t.name);
     });
   }
+  if (view === 'records' && currentMonth) filters.push(monthLabel(currentMonth));
   document.getElementById('filter-summary').textContent =
     (filters.length ? '🔍 ' + filters.join('・') + '　' : '') + '⇅ ' + (active ? active.textContent : '');
   document.getElementById('filter-arrow').textContent = (view === 'casts' ? '絞り込み ' : '') + (filterPanelOpen ? '▴' : '▾');
@@ -3836,6 +3857,24 @@ function deleteStoreLoc(name, ev) {
 
 // ===== STATS VIEW =====
 // 統計を開いたとき：数字を数え上げ、グラフは見えたところから伸ばす
+function monthNowHtml(entries) {
+  var now = todayStr().slice(0, 7), y = +now.slice(0, 4), m = +now.slice(5);
+  var prev = m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
+  var sum = function(month) {
+    var list = entries.filter(function(e) { return (e.date||'').slice(0, 7) === month; });
+    return { count: list.length, amount: list.reduce(function(a, e) { return a + (e.amount||0); }, 0) };
+  };
+  var a = sum(now), b = sum(prev);
+  var diff = function(d, yen) {
+    return '<div style="font-size:.72rem;color:var(--text2);margin-top:4px">先月より ' + (d === 0 ? '±0' : (d > 0 ? '+' : '−') + yen + Math.abs(d).toLocaleString()) + (yen ? '' : '回') + '</div>';
+  };
+  return '<div class="stats-title">今月のまとめ（' + m + '月）</div>'
+    + '<div class="stats-total-grid" id="month-now" style="margin-bottom:18px">'
+    + '<div class="stats-total-card"><div class="stats-total-label">回数</div><div class="stats-total-value">' + a.count + '<span style="font-size:.8rem;color:var(--text2)"> 回</span></div>' + diff(a.count - b.count, '') + '</div>'
+    + '<div class="stats-total-card"><div class="stats-total-label">金額</div><div class="stats-total-value gold">¥' + a.amount.toLocaleString() + '</div>' + diff(a.amount - b.amount, '¥') + '</div>'
+    + '</div>'
+    + '<div class="stats-title">全期間</div>';
+}
 function growStats() {
   if (reducedMotion() || !window.IntersectionObserver) return;
   document.querySelectorAll('#stats-view .stats-total-value').forEach(function(el) {
@@ -3874,6 +3913,10 @@ function makeBarChart(labels, values, color) {
     s += '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + h + '" fill="' + color + '" rx="2" class="bar" style="--i:' + i + '"/>';
     if (values[i]) s += '<text x="' + (x+bw/2) + '" y="' + (y-3) + '" text-anchor="middle" font-size="8" fill="var(--text)" class="bar-num" style="--i:' + i + '">' + values[i] + '</text>';
     s += '<text x="' + (x+bw/2) + '" y="86" text-anchor="middle" font-size="7" fill="var(--text2)">' + lbl.slice(5) + '</text>';
+  });
+  // 棒の低い月でも押しやすいよう、列全体を押せるようにする
+  labels.forEach(function(lbl, i) {
+    s += '<rect x="' + i * (W / n) + '" y="0" width="' + W / n + '" height="' + H + '" fill="transparent" data-month="' + esc(lbl) + '" style="cursor:pointer"/>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;display:block;margin-top:6px">' + s + '</svg>';
 }
@@ -3935,7 +3978,7 @@ function renderStats() {
   const totalVisits  = entries.length;
   const totalAmount  = entries.reduce(function(s, e) { return s + (e.amount||0); }, 0);
   const avgAmount    = Math.round(totalAmount / totalVisits);
-  const favCount     = entries.filter(function(e) { return e.favorite; }).length;
+  const favCount     = aggregateCasts().filter(function(c) { return c.favorite; }).length;
 
   // monthly data (last 12 months)
   const monthMap = {};
@@ -3990,13 +4033,14 @@ function renderStats() {
   }).join('');
 
   el.innerHTML = ''
+    + monthNowHtml(entries)
     + '<div class="stats-total-grid">'
     + '<div class="stats-total-card"><div class="stats-total-label">総訪問数</div><div class="stats-total-value">' + totalVisits + '<span style="font-size:.8rem;color:var(--text2)"> 回</span></div></div>'
-    + '<div class="stats-total-card"><div class="stats-total-label">⭐ お気に入り</div><div class="stats-total-value">' + favCount + '<span style="font-size:.8rem;color:var(--text2)"> 件</span></div></div>'
+    + '<div class="stats-total-card"><div class="stats-total-label">⭐ お気に入り</div><div class="stats-total-value">' + favCount + '<span style="font-size:.8rem;color:var(--text2)"> 人</span></div></div>'
     + '<div class="stats-total-card"><div class="stats-total-label">合計金額</div><div class="stats-total-value gold">¥' + totalAmount.toLocaleString() + '</div></div>'
     + '<div class="stats-total-card"><div class="stats-total-label">平均単価</div><div class="stats-total-value gold">¥' + avgAmount.toLocaleString() + '</div></div>'
     + '</div>'
-    + '<div class="stats-section"><div class="stats-title">月別訪問回数（直近12ヶ月）</div>' + (countChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
+    + '<div class="stats-section"><div class="stats-title">月別訪問回数（直近12ヶ月）</div><div style="font-size:.7rem;color:var(--text2)">棒を押すと、その月の記録を表示します</div>' + (countChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
     + '<div class="stats-section"><div class="stats-title">月別支出額（直近12ヶ月）</div>' + (amountChart || '<div style="color:var(--text2);font-size:.82rem">データなし</div>') + '</div>'
     + breakdownStatsHtml(entries)
     + castRankingHtml()
@@ -4033,6 +4077,8 @@ function renderStats() {
   el.onclick = function(ev) {
     var row = ev.target.closest('[data-rankkey]');
     if (row) openCastDetail(row.dataset.rankkey);
+    var month = ev.target.closest('[data-month]');
+    if (month) openMonthRecords(month.dataset.month);
   };
 }
 
