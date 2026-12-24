@@ -58,6 +58,9 @@ async function back(p) {   // アプリから戻る。戻る間のいちばん�
     })();
   });
 }
+const away = p => p.evaluate(() => {   // ホームへ出て、戻る
+  for (const v of [true, false]) { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }
+});
 const carried = async p => { await quiet(p); await wait(p, () => 'none' in rec.at); return p.evaluate(() => ({ ...rec, left: document.querySelectorAll('.tidy').length })); };
 const titles = p => p.evaluate(() => [...document.querySelectorAll('#list .app[data-id]')].filter(e => !e.closest('.gift-lane')).map(e => '本' + e.dataset.id.match(/\d/)[0]).join());
 const tabs = p => p.evaluate(() => [...document.querySelectorAll('#tabs .tab')].map(e => e.textContent));
@@ -159,6 +162,60 @@ const TESTS = {
       ok('「最近」に残らない', await p.evaluate(() => !state.recent.length));
       return p;
     }]),
+  ],
+  hide: [   // シークレットを出したままホームへ出た時と、書き出しの画面
+    ['選択・情報の画面と見開きの本も、裏に回すと閉じる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), left = () => p.evaluate(() => secretOpen() || !!bookState || !!document.querySelector('.sheet-bg.show, #bookFx.show, #bookBar.show') || document.body.classList.contains('bookopen'));
+      await p.fill('#q', 'ひみつ'); await p.evaluate(() => openPicker('s')); await away(p); ok('選択の画面', !await left());
+      await p.fill('#q', 'ひみつ'); await p.evaluate(i => openAppInfo(i), id(5)); await away(p); ok('情報の画面', !await left());
+      await p.fill('#q', 'ひみつ'); await pull(p, 5); await away(p); ok('見開きの本', !await left());
+      await p.fill('#q', 'ひみつ'); await p.locator(book(6)).first().click(); await p.waitForTimeout(300); await away(p); await p.waitForTimeout(3500); ok('取り出している途中の本', !await left());
+      ok('棚にも出ていない', !/本[56]/.test(await titles(p)));
+      await pull(p, 3); await away(p); ok('ふつうの本は、開いたまま', await p.evaluate(() => bookState.phase === 'spread'));
+      return p;
+    }],
+    ['シークレットのアプリを使っている間は、そのまま続けられる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); await p.fill('#q', 'ひみつ'); await use(p, 5); await away(p);
+      ok('アプリは出たまま', await p.evaluate(i => current.id === i && !!document.querySelector('#frameWrap.show iframe'), id(5)));
+      await back(p); await carried(p); ok('閉じると隠れている', !/本[56]/.test(await titles(p)));
+      return p;
+    }],
+    ['書き出しの画面に、シークレットのアプリの名前を出さない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      const [a, b] = await p.evaluate(async () => {
+        for (const f of ['photo-location', 'photo-exhibition', 'komichi']) cache.apps[`r/${f}.html`] = { id: `r/${f}.html`, repo: 'r', path: f + '.html', title: f, url: '/x.html' };
+        let db = await locDb(true); await photoRun(db, 'readwrite', s => { s.put({ json: '{"records":[],"folders":[]}', savedAt: 5, mirrorAt: 0 }, 'state'); }, LOC_STORE); db.close();
+        db = await expoDb(true); await photoRun(db, 'readwrite', s => { s.put({ id: 'p', blob: null }); }, EXPO_STORE); db.close();
+        const text = async () => { await openFullBackup(); return document.getElementById('editBody').innerText; }, before = await text();
+        for (const f of ['photo-location', 'photo-exhibition', 'komichi']) state.folderOf[`r/${f}.html`] = 's';
+        const real = readPhotos; readPhotos = async () => { throw new Error('x'); }; const after = await text(); readPhotos = real; return [before, after];
+      });
+      ok('ふつうは名前が出る', /photo-location の記録の本体/.test(a) && /展示の写真 1枚/.test(a), a); ok('シークレットなら出ない', !/photo-|展示|komichi/.test(b) && b.includes('シークレットの本のデータ'), b);
+      return p;
+    }],
+  ],
+  refresh: [   // 一覧の更新・札
+    ['更新している間に開いた本に、改訂が戻らない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      const r = await p.evaluate(async ([a0, a1, a3]) => {
+        Object.values(cache.apps).forEach(a => { a.sha = 's'; a.metaSha = 's'; a.metaVer = META_VER; }); cache.apps[a3].firstSeen = Date.now(); cache.apps[a3].spine = 'hsl(1, 2%, 40%)'; cache.apps[a3].spineTc = '#fff';
+        const wait = ms => new Promise(r => setTimeout(r, ms)), n = Object.values(cache.apps).map(a => ({ type: 'blob', path: a.path, sha: a.id === a1 ? 'new' : 's' })); fetchMeta = async () => true;
+        gh = async x => { await wait(150); return x.startsWith('/users') ? ['r', 'z'].map(name => ({ name, has_pages: true, default_branch: 'main' })) : { tree: x.includes('/z/') ? [] : n }; };
+        const job = refresh(true); await wait(370); openApp(a0); await job; closeApp();   // r を集め終え、z を集めている間に開く
+        const colors = [...document.querySelectorAll('#list .app[data-id="' + a3 + '"]')].map(e => e.style.getPropertyValue('--c'));
+        bookState = { a: { ...cache.apps[a3] }, phase: 'x' }; launchApp(bookState.a, false); bookState = null;   // 見開きの間に入れ替わった本
+        return { a0: cache.apps[a0].revised, a1: cache.apps[a1].revised, a3: cache.apps[a3].firstSeen, spine: cache.apps[a3].spine, want: fadeColor('hsl(1, 2%, 40%)'), colors };
+      }, [id(0), id(1), id(3)]);
+      ok('開いた本の印は外れたまま', r.a0 === 0, r); ok('中身の変わった本には付く', r.a1 > Date.now() - 20000, r);
+      ok('背の色を引き継ぐ', r.spine === 'hsl(1, 2%, 40%)' && r.colors.length && r.colors.every(c => c.replace(/\s/g, '') === r.want.replace(/\s/g, '')), r); ok('見開きの間に入れ替わっても、NEW が外れる', r.a3 === 0, r);
+      return p;
+    }],
+    ['検索中に札を押すと、検索を消してその棚を出す', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); await p.fill('#q', '本3'); await p.click('#tabs [data-tab="fav"]');
+      ok('よく使うの棚が出る', (await titles(p)) === '本1' && (await p.inputValue('#q')) === '', await titles(p));
+      await p.fill('#q', 'ひみつ'); await p.click('#tabs [data-tab="all"]'); ok('シークレットは隠れる', !/本[56]/.test(await titles(p)));
+      return p;
+    }],
   ],
   gift: [   // 猫が本を持ってくる
     ['本を持ってきて、放っておくと返しに行く', async (ctx, ok) => {
@@ -324,6 +381,14 @@ const TESTS = {
       ok('薄い本は、開く前に確認する', asked === 1 && await p.evaluate(() => !bookState));
       await ctx.setOffline(false); await wait(p, () => !document.getElementById('offCss').textContent);
       ok('電波が戻ると、元の濃さに戻る', (await op(4)) === '1');
+      return p;
+    }],
+    ['圏外で開いた改訂の本は、改訂のまま残る', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'rev' }); p.on('dialog', d => d.accept());
+      await ctx.setOffline(true); await wait(p, () => document.getElementById('offCss').textContent); await pull(p, 0);
+      ok('読めない紙は挟まない', await p.evaluate(() => !document.querySelector('.slip')));
+      await p.click('#bookBar .main'); await quiet(p); ok('改訂のまま、元の場所に収まる', (await tabs(p)).includes('改訂 3') && await shown(p, 0));
+      await ctx.setOffline(false); await wait(p, () => !document.getElementById('offCss').textContent); await pull(p, 0); ok('電波が戻ってから開くと外れる', (await tabs(p)).includes('改訂 2'));
       return p;
     }],
     ['新しい版があれば、控えより先に出す', async (ctx, ok) => {

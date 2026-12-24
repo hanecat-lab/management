@@ -854,19 +854,23 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
         const url = baseOf(r.name) + t.path.split('/').map(encodeURIComponent).join('/');
         if (url === location.pathname) continue;
         const id = r.name + '/' + t.path;
-        const old = cache.apps[id];
-        found[id] = {
-          id, repo: r.name, path: t.path, url, sha: t.sha,
-          title: old ? old.title : '',
-          icon: old ? old.icon : '',
-          metaSha: old ? old.metaSha : '',
-          metaVer: old ? old.metaVer : 0,
-          firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
-          // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す。「改訂」の札は、この時刻の新しい順に並べる
-          revised: old && old.sha && old.sha !== t.sha ? Date.now() : (old && old.revised) || 0,
-        };
+        found[id] = { id, repo: r.name, path: t.path, url, sha: t.sha };
       }
     }
+    // 前の一覧からの引き継ぎは、入れ替える直前にまとめて行う（集めている間に開いた本の印を、古い内容で消さないように）
+    Object.values(found).forEach(a => {
+      const old = cache.apps[a.id];
+      Object.assign(a, {
+        title: old ? old.title : '',
+        icon: old ? old.icon : '',
+        metaSha: old ? old.metaSha : '',
+        metaVer: old ? old.metaVer : 0,
+        firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
+        // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す。「改訂」の札は、この時刻の新しい順に並べる
+        revised: old && old.sha && old.sha !== a.sha ? Date.now() : (old && old.revised) || 0,
+      });
+      if (old && old.spine) { a.spine = old.spine; a.spineTc = old.spineTc; }   // アイコンから作った背の色
+    });
     const moved = carryOver(cache.apps, found);
     cache.apps = found;
     cache.repos = repos.map(r => r.name).filter(n => Object.values(found).some(a => a.repo === n));
@@ -994,7 +998,7 @@ async function fetchMeta(a) {
   }
   const t = doc.querySelector('title');
   a.title = t && t.textContent.trim() ? t.textContent.trim() : '';
-  a.icon = await slimIcon(icon);
+  a.icon = await slimIcon(icon); if (!a.icon) { delete a.spine; delete a.spineTc; }
   Object.assign(log, { bytes, reason, title: !!a.title, icon: icon ? (/^data:/.test(icon) ? '埋め込み' : 'ファイル') : 'なし' });
   return true;
 }
@@ -1087,7 +1091,12 @@ function deleteSecret() {
   saveState(); render();
 }
 // ランチャーを裏に回したら、すぐ隠す
-document.addEventListener('visibilitychange', () => { if (document.hidden && secretOpen()) { lockSecret(); render(); } });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || !secretOpen()) return;
+  ['pickBg', 'editBg'].forEach(closeSheet);   // 上に重なった、アプリの選択・情報の画面
+  if (bookState && bookState.phase !== 'loading' && isSecret(bookState.a.id)) { bookState = null; showBookBar(false); fxEnd('隠す'); }   // 見開きの本。使い始めた後は、アプリの方が出ている
+  lockSecret(); render();
+});
 // フォルダーの順を1段動かす（シークレットは数えない）
 function moveFolder(fid, dir) {
   const pub = publicFolders(), i = pub.findIndex(f => f.id === fid), j = i + dir;
@@ -1166,7 +1175,7 @@ function currentTab() {
   if (state.tab && keys.includes(state.tab)) return state.tab;
   return startTab;
 }
-function setTab(k) { state.tab = k; openFolderId = null; saveState(); render(); }
+function setTab(k) { state.tab = k; openFolderId = null; document.getElementById('q').value = ''; saveState(); render(); }
 
 function render() {
   document.body.classList.toggle('shelfview', state.view !== 'grid');
@@ -1338,9 +1347,10 @@ function renderShelf() {
 }
 // アイコンの平均色から背表紙の色を作る（1回だけ計算して覚える）
 let colorSaveTimer = null;
+const colored = new Set();   // 今回の起動で色を作ったアイコン。前の色があっても、起動ごとに1回は作り直す（アイコンの絵だけが変わった時のため）
 function spineColor(img) {
   const el = img.closest('.app'); if (!el) return;
-  const a = cache.apps[el.dataset.id]; if (!a || a.spine) return;
+  const a = cache.apps[el.dataset.id]; if (!a || (a.spine && colored.has(a.id + a.icon))) return;
   try {
     const cv = document.createElement('canvas'); cv.width = cv.height = 12;
     const g = cv.getContext('2d'); g.drawImage(img, 0, 0, 12, 12);
@@ -1351,7 +1361,7 @@ function spineColor(img) {
     let [h, s, l] = rgbToHsl(r / n, gg / n, b / n);
     s = Math.min(s, 0.55); l = Math.min(Math.max(l, 0.3), 0.66);   // 布表紙らしく、くすませて明るさをそろえる
     a.spine = `hsl(${Math.round(h * 360)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
-    a.spineTc = l > 0.58 ? '#2b2b2b' : '#fff';
+    a.spineTc = l > 0.58 ? '#2b2b2b' : '#fff'; colored.add(a.id + a.icon);
   } catch (e) { return; }
   document.querySelectorAll(`.app[data-id="${CSS.escape(a.id)}"]`).forEach(x => { x.style.setProperty('--c', bookColor(a)); x.style.setProperty('--tc', bookTc(a)); });
   clearTimeout(colorSaveTimer); colorSaveTimer = setTimeout(saveCache, 800);
@@ -2127,8 +2137,8 @@ function openApp(id, fromEl) {
   const a = cache.apps[id];
   if (!a) return;
   if (!navigator.onLine && !offOk.has(id) && !confirm(`いまは圏外のようです。「${nameOf(a)}」は開けないかもしれません。\n開きますか？`)) return;
-  const rev = a.revised;
-  if (a.revised) {   // 開いたら改訂の帯を外す
+  const rev = navigator.onLine && a.revised;   // 圏外では変更点を読めないので、帯を残す
+  if (rev) {   // 開いたら改訂の帯を外す
     a.revised = 0; saveCache(); revisedTab();
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
@@ -2159,7 +2169,7 @@ function toggleResume() { state.resumeBar = state.resumeBar === false; saveState
 function resumeApp() { if (resume && !current && !bookState && cache.apps[resume.id]) openApp(resume.id); }
 // アプリを起動する。viaBook のときは透明のまま読み込み、読み込み完了で解決する Promise を返す
 function launchApp(a, viaBook) {
-  const id = a.id;
+  const id = a.id; a = cache.apps[id] || a;   // 見開きの間に一覧が入れ替わっていたら、新しい方に印を付ける
   current = a;
   a.firstSeen = 0; saveCache();
   // 今日の続きを開いた時は、使った回数を重ねて数えない
@@ -2469,13 +2479,13 @@ async function openFullBackup() {
   try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.usage) usage = kb(e.usage); } } catch (e) {}
   bkFail = []; bkLeft = dbs && leftOut(dbs);
   const read = async (fn, none, what) => { try { return await fn(); } catch (e) { bkFail.push(what); return none; } };
-  bkPhotos = await read(readPhotos, [], 'komichi の写真');
-  bkExpo = await read(readExpo, [], '展示（photo-exhibition）の写真');
-  bkLoc = await read(readLoc, null, 'photo-location の記録');
+  bkPhotos = await read(readPhotos, [], dataName('komichi.html', 'komichi ', 'の写真'));
+  bkExpo = await read(readExpo, [], dataName('photo-exhibition.html', '展示（photo-exhibition）', 'の写真'));
+  bkLoc = await read(readLoc, null, dataName('photo-location.html', 'photo-location ', 'の記録'));
   if (!wait.isConnected) return;   // 読む間に、別の画面へ移った
   const size = l => kb(l.reduce((t, x) => t + (x.size || x.data.length), 0));
-  const more = [bkLoc && bkLoc.newer ? `photo-location の記録の本体（約${kb(new Blob([bkLoc.json]).size)}）` : '',
-    bkPhotos.length ? `アプリの写真 ${bkPhotos.length}枚（約${size(bkPhotos)}）` : '', bkExpo.length ? `展示の写真 ${bkExpo.length}枚（約${size(bkExpo)}）` : ''].filter(Boolean);
+  const more = [bkLoc && bkLoc.newer ? `${dataName('photo-location.html', 'photo-location ', 'の記録の本体')}（約${kb(new Blob([bkLoc.json]).size)}）` : '',
+    bkPhotos.length ? `アプリの写真 ${bkPhotos.length}枚（約${size(bkPhotos)}）` : '', bkExpo.length ? `${dataName('photo-exhibition.html', '展示', 'の写真')} ${bkExpo.length}枚（約${size(bkExpo)}）` : ''].filter(Boolean);
   body.innerHTML = `<h3>全アプリのデータ</h3>
     <div style="font-size:.8rem">ランチャーの中で使ったアプリの記録・設定を、1つのファイルにまとめます。<br>
       前回の書き出し: ${state.lastFullBackup ? new Date(state.lastFullBackup).toLocaleString('ja-JP') : 'まだありません'}</div>
@@ -2499,6 +2509,8 @@ const LEFT_OUT = [
   ['bokasi-autosave', 'bokasi.html', 'bokasi', '編集中のデータ'], ['lineStampMakerDB', 'LINE.html', 'LINE', '編集中のデータ'], ['pinboke-studio-resume', 'PinbokeStudio.html', 'PinbokeStudio', '編集中のデータ'],
   ['puyo-collage-db', 'PuyoCollage.html', 'PuyoCollage', '編集中のデータ'], ['puyo-reel-resume-v1', 'PuyoReel.html', 'PuyoReel', '編集中のデータ'], ['HikariStudio', 'Hikari-Studio.html', 'Hikari-Studio', '編集中のデータ'],
 ];
+// 書き出しの画面に出す「○○の記録」などの呼び名。シークレットの本は名前を出さない
+function dataName(file, name, what) { const a = Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + file)); return a && isSecret(a.id) ? '🔒 シークレットの本のデータ' : name + what; }
 function leftOut(dbs) {   // 端末にあるもののうち、書き出しに入らないもの。シークレットの本は名前を出さない
   const skip = n => [PHOTO_DB, EXPO_DB, LOC_DB, 'kb_cache', 'cardcull'].includes(n) || /^(firebase|\/)/.test(n);   // 書き出すもの・作り直せるもの
   return [...new Set(dbs.filter(n => !skip(n)).map(n => {
@@ -2618,7 +2630,7 @@ function importAll(ev) {
     const expo = (Array.isArray(data.exhibition) ? data.exhibition : []).filter(x => x && typeof x.id === 'string' && x.id && (x.data === '' || /^data:image\/[\w.+-]+;base64,/.test(x.data)));
     const rec = (data.records || {})[LOC_DB], loc = rec && locParse(rec.json) && Number.isFinite(rec.savedAt) && Number.isFinite(rec.mirrorAt) ? rec : null;
     try { if (expo.length) await writeExpo(expo); if (photos.length) await writePhotos(photos); } catch (e) { alert('写真を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
-    if (loc) try { await writeLoc(loc); } catch (e) { alert('photo-location の記録を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
+    if (loc) try { await writeLoc(loc); } catch (e) { alert(dataName('photo-location.html', 'photo-location ', 'の記録') + 'を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
     if (loc) localStorage.removeItem(LOC_KEY);   // 今の写しが残ると、戻した本体より新しいとみなされる。写しは書けなくてもよい
     let ok = 0; const failed = [];
     keys.forEach(k => { try { localStorage.setItem(k, data.items[k]); ok++; } catch (e) { if (loc && k === LOC_KEY) ok++; else failed.push(k); } });
