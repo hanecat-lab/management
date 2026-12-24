@@ -32,7 +32,7 @@
     position: fixed; inset: 0; display: flex; flex-direction: column;
     padding: calc(16px + env(safe-area-inset-top)) 16px 0;
   }
-  h1, .tabbar, .msg, .edit-sticky { flex: none; }
+  h1, .tabbar, .edit-sticky { flex: none; }
   /* 固定部分から始めたスワイプでは何も動かさない */
   h1, .tabbar, .edit-sticky { touch-action: none; }
   .app-scroll {
@@ -103,7 +103,12 @@
   /* ===== メッセージ(トースト) ===== */
   .msg {
     border-radius: 12px; padding: 12px 14px; font-size: .85rem;
-    margin-bottom: 12px; border-left: 4px solid var(--accent); background: var(--bg2);
+    border-left: 4px solid var(--accent); background: var(--bg3);
+    /* 表示中にプレビューや操作部分がずれないよう、タイトルの位置に重ねて出す。
+       左右はランチャーの 🏠⇄ に隠れない幅を空ける。下のタブは押せるままにする */
+    position: absolute; z-index: 60; pointer-events: none;
+    top: calc(6px + env(safe-area-inset-top)); left: 64px; right: 64px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
   }
   .msg.success { border-left-color: var(--success); }
   .msg.error { border-left-color: var(--danger); }
@@ -129,7 +134,7 @@
   .edit-sticky { margin-bottom: 12px; }
   .edit-tools { display: flex; gap: 6px; margin-bottom: 8px; }
   .edit-tools button {
-    flex: 1 1 auto; padding: 6px 4px; font-size: .72rem; border-radius: 8px; white-space: nowrap;
+    flex: 1 1 auto; height: 36px; padding: 0 4px; font-size: .72rem; border-radius: 8px; white-space: nowrap;
   }
   .group-bar { display: flex; gap: 2px; background: var(--bg2); border-radius: 14px; padding: 3px; }
   .group-btn {
@@ -184,7 +189,14 @@
     background-size: 16px 16px;
     background-position: 0 0, 8px 8px;
   }
-  .preview-wrap.collapsed { min-height: 44px; }
+  .preview-wrap.collapsed { min-height: 50px; }
+  .preview-wrap.small { min-height: 120px; }
+  .preview-wrap.small #preview-canvas { max-height: 24vh; max-height: 24dvh; }
+  .preview-size-btns { position: absolute; top: 8px; left: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; }
+  .preview-size-btns button {
+    width: 40px; height: 34px; padding: 0; border-radius: 17px; font-size: .75rem;
+    background: rgba(44, 44, 46, 0.8); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
   .preview-wrap.collapsed .preview-empty { display: none; }
   .zoom-reset-btn {
     position: absolute; top: 10px; right: 10px; z-index: 5;
@@ -250,8 +262,8 @@
   }
   .layer-row {
     /* 要素が多い(番号/名前/▲/▼/⌖/ON)ため gap は詰めめ。名前側は ellipsis で吸収する */
-    display: flex; align-items: center; gap: 6px;
-    background: var(--bg2); border-radius: 12px; padding: 6px 10px; font-size: .8rem;
+    display: flex; align-items: center; gap: 4px;
+    background: var(--bg2); border-radius: 12px; padding: 4px 6px 4px 10px; font-size: .8rem;
   }
   .layer-row.active { background: var(--accent); color: #ffffff; font-weight: 600; }
   .layer-row.disabled { opacity: .45; }
@@ -264,11 +276,9 @@
     flex: 1 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .layer-row button { flex: 0 0 auto; padding: 4px 8px; font-size: .7rem; border-radius: 8px; background: var(--bg3); }
-  /* 矢印は確実にタップできる大きさを確保する(ドラッグが狙いにくい問題の代替手段なので、
-     ここが小さいと同じ不満になる)。padding ではなく min幅/高で決め打ちする。 */
+  /* 確実にタップできる大きさを確保する。padding ではなく幅/高さで決め打ちする */
+  .layer-row button { flex: 0 0 auto; width: 36px; height: 40px; padding: 0; font-size: .75rem; border-radius: 8px; background: var(--bg3); }
   .layer-row button.layer-step {
-    padding: 0; min-width: 34px; min-height: 32px;
     font-size: .8rem; line-height: 1;
   }
   #pad-color, .color-input {
@@ -293,6 +303,7 @@
   /* ===== 設定パネル ===== */
   .item-panel { background: var(--bg2); border-radius: 18px; padding: 16px; margin-bottom: 16px; }
   .item-panel-header { display: flex; justify-content: space-between; align-items: center; }
+  .item-panel-header button { min-width: 40px; min-height: 34px; }
   .item-panel-title { font-size: .85rem; font-weight: 600; color: var(--text2); }
   .panel-toggle-btn { padding: 6px 12px; font-size: .8rem; border-radius: 8px; }
   .panel-toggle-btn.active { background: var(--accent); color: #fff; }
@@ -309,7 +320,15 @@
   .anchor-btn[data-anchor="br"] { grid-area: 3 / 3; }
   .anchor-btn.active { background: var(--accent); color: #fff; }
   .slider-row { margin-bottom: 12px; }
-  .slider-row .label-row { display: flex; justify-content: space-between; font-size: .8rem; color: var(--text2); margin-bottom: 4px; }
+  .slider-row .label-row { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: var(--text2); margin-bottom: 4px; }
+  /* スライダーの値を [−] 値 [＋] で挟む(setupSliderSteppers が付ける) */
+  .val-step { display: inline-flex; align-items: center; gap: 2px; user-select: none; -webkit-user-select: none; }
+  .label-row .panel-toggle-btn { white-space: nowrap; }
+  .val-step button { width: 38px; height: 30px; padding: 0; font-size: 1rem; line-height: 1; border-radius: 8px; -webkit-touch-callout: none; }
+  .val-step .val-tap {
+    min-width: 46px; height: 30px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--text); cursor: pointer; text-decoration: underline dotted var(--text2); text-underline-offset: 4px;
+  }
   .stepper-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: .85rem; }
   .stepper-row span.label { width: 64px; color: var(--text2); }
   .stepper-row button { padding: 6px 12px; border-radius: 8px; }
@@ -470,7 +489,10 @@
     <button type="button" id="blur-badge" class="blur-mode-badge" style="display:none">✏️ </button>
 
     <button type="button" id="zoom-reset-btn" class="zoom-reset-btn" style="display:none">🔍 100%</button>
-    <button type="button" id="preview-collapse-btn" class="zoom-reset-btn" style="right:auto; left:8px;" title="プレビューを最小化">▲</button>
+    <div class="preview-size-btns">
+      <button type="button" id="preview-collapse-btn" title="プレビューを小さく">▲</button>
+      <button type="button" id="preview-expand-btn" title="プレビューを大きく">▼</button>
+    </div>
 </div>
     <div class="edit-tools">
     <button type="button" id="undo-btn">↩ 戻す</button>
@@ -802,7 +824,7 @@
       </div>
       <div class="slider-row">
         <div class="label-row">
-          <span>このレイヤーを回転</span>
+          <span>回転</span>
           <span style="display:flex; align-items:center; gap:8px">
             <span id="rotation-value"></span>
             <button type="button" id="rotation-reset-btn" class="panel-toggle-btn">0°に戻す</button>
@@ -3545,6 +3567,63 @@ function setupEditGroups() {
   });
 }
 
+// ===== スライダーの −/＋ と数値入力 =====
+// −/＋・数値入力での変更中だけ true。0付近や水平・垂直への吸着は指のドラッグ用なので、
+// ここで効かせると 0 から 1 ずつ動かせなくなる。
+var sliderFine = false;
+function setSliderValue(el, v) {
+  el.value = Math.max(+el.min, Math.min(+el.max, v)); // 目盛りへの丸めは input 要素に任せる
+  sliderFine = true;
+  try {
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  } finally { sliderFine = false; }
+}
+function promptSliderValue(el, label) {
+  // 不透明度など 0〜1 で持つ値は、画面の表示に合わせて % で入力する
+  var scale = +el.max <= 1 ? 100 : 1;
+  var show = function(n) { return String(Math.round(n * scale * 100) / 100); };
+  var ans = prompt(label + '(' + show(+el.min) + '〜' + show(+el.max) + ')', show(+el.value));
+  if (ans === null) return;
+  // 全角の数字・記号でも入力できるようにする
+  var n = parseFloat(ans.normalize('NFKC').replace(/[−ー―]/g, '-'));
+  if (isNaN(n)) { if (ans.trim()) showMessage('数字で入力してください', 'error'); return; }
+  setSliderValue(el, n / scale);
+}
+function setupSliderSteppers() {
+  document.querySelectorAll('#tab-edit .slider-row').forEach(function(row) {
+    var el = row.querySelector('input[type=range]');
+    var val = row.querySelector('.label-row [id$="-value"]');
+    if (!el || !val) return;
+    var label = row.querySelector('.label-row > span').textContent.trim();
+    var wrap = document.createElement('span');
+    wrap.className = 'val-step';
+    val.parentNode.insertBefore(wrap, val);
+    function makeBtn(text, dir) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = text;
+      b.setAttribute('aria-label', label + (dir < 0 ? 'を下げる' : 'を上げる'));
+      var timer = null, held = false;
+      function step() { setSliderValue(el, +el.value + dir * (+el.step || 1)); }
+      function stop() { clearTimeout(timer); clearInterval(timer); timer = null; }
+      b.addEventListener('pointerdown', function() {
+        stop(); held = false;
+        timer = setTimeout(function() { held = true; timer = setInterval(step, 90); }, 400); // 押し続けで連続
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(n) { b.addEventListener(n, stop); });
+      b.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+      b.addEventListener('click', function() { if (!held) step(); held = false; });
+      return b;
+    }
+    wrap.appendChild(makeBtn('−', -1));
+    val.classList.add('val-tap');
+    val.title = 'タップして数値を入力';
+    val.addEventListener('click', function() { promptSliderValue(el, label); });
+    wrap.appendChild(val);
+    wrap.appendChild(makeBtn('＋', 1));
+  });
+}
+
 // ===== 素材チップ =====
 function markDirty() {
   state.current.appliedPresetId = null;
@@ -4101,7 +4180,7 @@ function setupItemPanel() {
     if (!item) return;
     var deg = +e.target.value;
     var SNAP = 7; // 回転ハンドルのドラッグ操作と同じ吸着幅
-    [0, 90, -90, 180, -180].forEach(function(t) {
+    if (!sliderFine) [0, 90, -90, 180, -180].forEach(function(t) {
       if (Math.abs(deg - t) <= SNAP) deg = t;
     });
     item.rotation = deg;
@@ -4664,7 +4743,7 @@ function setupBlurRow() {
   });
   document.getElementById('brightness-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0; // 0付近で吸着
+    if (!sliderFine && Math.abs(v) <= 3) v = 0; // 0付近で吸着
     e.target.value = v; // つまみの見た目も吸着させる
     state.current.brightness = v;
     document.getElementById('brightness-value').textContent = state.current.brightness;
@@ -4673,7 +4752,7 @@ function setupBlurRow() {
   });
   document.getElementById('contrast-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.contrast = v;
     document.getElementById('contrast-value').textContent = state.current.contrast;
@@ -4682,7 +4761,7 @@ function setupBlurRow() {
   });
   document.getElementById('saturation-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.saturation = v;
     document.getElementById('saturation-value').textContent = state.current.saturation;
@@ -4691,7 +4770,7 @@ function setupBlurRow() {
   });
   document.getElementById('highlights-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.highlights = v;
     document.getElementById('highlights-value').textContent = state.current.highlights;
@@ -4700,7 +4779,7 @@ function setupBlurRow() {
   });
   document.getElementById('shadows-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.shadows = v;
     document.getElementById('shadows-value').textContent = state.current.shadows;
@@ -4709,7 +4788,7 @@ function setupBlurRow() {
   });
   document.getElementById('whites-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.whites = v;
     document.getElementById('whites-value').textContent = state.current.whites;
@@ -4718,7 +4797,7 @@ function setupBlurRow() {
   });
   document.getElementById('blacks-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.blacks = v;
     document.getElementById('blacks-value').textContent = state.current.blacks;
@@ -4727,7 +4806,7 @@ function setupBlurRow() {
   });
   document.getElementById('temperature-slider').addEventListener('input', function(e) {
     var v = +e.target.value;
-    if (Math.abs(v) <= 3) v = 0;
+    if (!sliderFine && Math.abs(v) <= 3) v = 0;
     e.target.value = v;
     state.current.temperature = v;
     document.getElementById('temperature-value').textContent = state.current.temperature;
@@ -5068,6 +5147,7 @@ function setupDrag() {
   }
   canvas.addEventListener('pointerdown', function(evt) {
     if (activePointers.size === 0) preGestureSelectedIndex = selectedIndex;
+    emptyTap = null;
     activePointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
     if (activePointers.size >= 2) {
       // 1本目の指が2本目より先に届いた場合、単独ドラッグとして誤って
@@ -5165,6 +5245,7 @@ function setupDrag() {
     }
     var i = hitTest(p.x, p.y);
     if (i === -1) {
+      emptyTap = { x: evt.clientX, y: evt.clientY }; // 動かさずに離したら選択を外す
       if (startPhotoPanDrag(p, eff)) canvas.setPointerCapture(evt.pointerId);
       return;
     }
@@ -5179,6 +5260,7 @@ function setupDrag() {
   });
   canvas.addEventListener('pointermove', function(evt) {
     if (activePointers.has(evt.pointerId)) activePointers.set(evt.pointerId, { x: evt.clientX, y: evt.clientY });
+    if (emptyTap && Math.hypot(evt.clientX - emptyTap.x, evt.clientY - emptyTap.y) > 8) emptyTap = null;
     if (activePointers.size >= 2 && slotPinchState) {
       evt.preventDefault();
       updateSlotZoomPinch();
@@ -5333,6 +5415,7 @@ function setupDrag() {
     item.marginY = placement.marginY;
     redrawPreview(); renderItemPanel();
   });
+  var emptyTap = null; // レイヤーの無い所を押した位置
   function endDrag() {
     if (painting && blurLineMode && blurLineDrag) {
       stampBlurLine(blurLineDrag);
@@ -5360,8 +5443,15 @@ function setupDrag() {
     }
     if (activePointers.size === 0) inGesture = false;
   }
-  canvas.addEventListener('pointerup', function(evt) { releasePointer(evt); endDrag(); });
-  canvas.addEventListener('pointercancel', function(evt) { releasePointer(evt); endDrag(); });
+  canvas.addEventListener('pointerup', function(evt) {
+    releasePointer(evt); endDrag();
+    if (emptyTap && selectedIndex != null) {
+      selectedIndex = null;
+      renderChips(); renderItemPanel(); redrawPreview();
+    }
+    emptyTap = null;
+  });
+  canvas.addEventListener('pointercancel', function(evt) { emptyTap = null; releasePointer(evt); endDrag(); });
 }
 
 // ===== 編集タブ：写真選択・保存 =====
@@ -5550,8 +5640,9 @@ function setupEditTab() {
   });
   setupItemPanel();
   setupDrag();
-  document.getElementById('preview-collapse-btn').addEventListener('click', togglePreviewCollapsed);
-  applyPreviewCollapsed();
+  document.getElementById('preview-collapse-btn').addEventListener('click', function() { stepPreviewSize(1); });
+  document.getElementById('preview-expand-btn').addEventListener('click', function() { stepPreviewSize(-1); });
+  applyPreviewSize();
   // iOS はキーボードを出すとページごとずらすことがあるので、入力を終えたら元の位置へ戻す
   document.addEventListener('focusout', function() {
     setTimeout(function() {
@@ -5646,26 +5737,32 @@ function presetItemsOf(ids) {
   });
   return out;
 }
-function previewCollapsed() {
-  return !!(state.settings && state.settings.previewCollapsed);
+// プレビューの大きさ。large → small → none(たたむ)の3段階
+var PREVIEW_SIZES = ['large', 'small', 'none'];
+function previewSize() {
+  var s = state.settings || {};
+  // previewSize を持たない旧データは、たたみ中だったかどうか(previewCollapsed)から読み替える
+  return PREVIEW_SIZES.indexOf(s.previewSize) !== -1 ? s.previewSize : (s.previewCollapsed ? 'none' : 'large');
 }
-// プレビューの最小化/展開。固定プレビューが下の操作ボタンへのタップを吸い取るため、
-// 必要なときに1タップで畳めるようにする。
-function applyPreviewCollapsed() {
-  var collapsed = previewCollapsed();
+function previewCollapsed() {
+  return previewSize() === 'none';
+}
+// 固定プレビューは画面上部を大きく占めるため、操作部分を広く使いたいときに段階的に小さくできるようにする。
+function applyPreviewSize() {
+  var size = previewSize();
   var wrap = document.getElementById('preview-wrap');
-  var btn = document.getElementById('preview-collapse-btn');
-  if (wrap) wrap.classList.toggle('collapsed', collapsed);
-  if (btn) {
-    btn.textContent = collapsed ? '▼' : '▲';
-    btn.title = collapsed ? 'プレビューを表示' : 'プレビューを最小化';
-  }
+  wrap.classList.toggle('small', size === 'small');
+  wrap.classList.toggle('collapsed', size === 'none');
+  document.getElementById('preview-collapse-btn').style.display = size === 'none' ? 'none' : '';
+  document.getElementById('preview-expand-btn').style.display = size === 'large' ? 'none' : '';
   redrawPreview();
 }
-function togglePreviewCollapsed() {
-  state.settings.previewCollapsed = !previewCollapsed();
+function stepPreviewSize(dir) {
+  var i = PREVIEW_SIZES.indexOf(previewSize()) + dir;
+  if (i < 0 || i >= PREVIEW_SIZES.length) return;
+  state.settings.previewSize = PREVIEW_SIZES[i];
   saveState(state);
-  applyPreviewCollapsed();
+  applyPreviewSize();
 }
 
 async function saveSingle() {
@@ -8691,6 +8788,7 @@ async function init() {
   setupWatercolorRow();
   setupAccordions();
   setupEditGroups();
+  setupSliderSteppers();
   setupBulkViewer();
   setupRegenRow();
   setupGuideAssistant();
