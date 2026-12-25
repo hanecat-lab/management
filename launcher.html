@@ -196,6 +196,9 @@
   #swBox p { font-size: .72rem; color: var(--text2); padding: 0 4px 6px; }
   #swBox button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid #e6dcc6; border-radius: 0; background: none; color: inherit; text-align: left; font-size: .9rem; }
   #swBox button span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #swBox .cond { margin-top: 6px; font-size: .8rem; color: var(--text2); }
+  #condBg { z-index: 1004; }   /* アプリの上に出す */
+  #condText { height: 46vh; font-size: 16px; line-height: 1.5; }   /* 16px より小さいと、iPhone が押した時に拡大する */
   #swBox .ic { flex: none; width: 36px; height: 36px; border-radius: 9px; font-size: 16px; }
   #diag { position: fixed; z-index: 1002; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 40px);
           max-height: 70vh; overflow: auto; background: rgba(255,255,255,.97); border: 1px solid var(--accent);
@@ -724,10 +727,11 @@
   <button class="main" onclick="shelveBook()">棚に戻す</button>
 </div>
 <div id="fbtns" class="tl">
-  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ）">🏠</button>
+  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・調子をコピー）">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
   <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
 </div>
+<div class="sheet-bg" id="condBg" onclick="if(event.target===this)closeSheet('condBg')"><div class="sheet" id="condBody"></div></div>
 <div id="swBg" onclick="if(event.target===this)closeSwitch()"><div id="swBox"></div></div>
 <div id="diag"><table id="diagTable"></table></div>
 
@@ -2231,11 +2235,11 @@ function verNote(msg, wait = 0, keep = 5000) {   // wait 後に出し、keep 後
   noteTimer = setTimeout(() => { el.textContent = msg; el.classList.add('show'); noteTimer = setTimeout(() => el.classList.remove('show'), keep); }, wait);
 }
 async function loadFresh(a, f, job) {   // 照合が済んでから読み込む
-  const here = () => f.isConnected && current === a && !switching, load = go => new Promise(res => { f.addEventListener('load', res, { once: true }); setTimeout(res, 15000); watchSound(f); go(); });
+  const here = () => f.isConnected && current === a && !switching, load = go => new Promise(res => { f.addEventListener('load', res, { once: true }); setTimeout(res, 15000); go(); watchSound(f); watchErrors(f, a.id); });
   verNote('新しい版を取り寄せています…', 700, FRESH_WAIT);
   const r = await Promise.race([job, new Promise(res => setTimeout(res, FRESH_WAIT, null))]);
   if (!here()) return;
-  await load(() => { f.src = a.url; });
+  await load(() => { const wrap = f.parentNode; f.remove(); f.src = a.url; wrap.appendChild(f); });   // 付け直すと、読み込みの初めに起きたエラーから拾える
   if (!here()) return;
   // 取り寄せたものより古い控えが開いていたら、1度だけ読み直す
   let old = false; try { old = !!(r && r.at) && Date.parse(f.contentDocument.lastModified) < r.at; } catch (e) {}
@@ -2258,7 +2262,7 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
   const f = document.createElement('iframe');   // 開くたびに作り直し、履歴が積み重ならないようにする
   f.setAttribute('allow', 'camera; microphone; fullscreen; autoplay; display-capture; clipboard-read; clipboard-write; geolocation; screen-wake-lock');
   f.setAttribute('allowfullscreen', '');
-  verNote('');
+  verNote(''); openedAt = Date.now();
   if (job === undefined) job = checkFresh(a);
   const done = () => {   // 栞紐の札を「読み込みました」にする
     const t = document.querySelector('#bookFx .tag.loading');
@@ -2272,7 +2276,7 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
       f.addEventListener('load', () => { done(); res(); }, { once: true });
       setTimeout(res, 15000);   // 読み込み完了が届かなくても、15秒で出す
     });
-    wrap.appendChild(f); watchSound(f);
+    wrap.appendChild(f); watchSound(f); watchErrors(f, id);
   }
   wrap.classList.add('show');
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
@@ -2306,7 +2310,8 @@ function openSwitch() {
   const l = switchList(), box = document.getElementById('swBox');
   box.className = state.pos || 'tl';
   box.innerHTML = '<p>ほかの本へ移る</p>' + (l.map(a => `<button data-id="${esc(a.id)}"><span class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : esc([...nameOf(a)][0] || '?')}</span><span>${esc(nameOf(a))}</span></button>`).join('') || '<p>最近使った本は、まだありません</p>');
-  box.querySelectorAll('button').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
+  if (!isSecret(current.id)) { const n = errs.filter(x => x.id === current.id && x.s === openedAt).length; box.innerHTML += `<button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
+  box.querySelectorAll('button[data-id]').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
   document.getElementById('swBg').classList.add('show');
 }
 function closeSwitch() { document.getElementById('swBg').classList.remove('show'); }
@@ -2415,6 +2420,93 @@ function moveBtns() {
   document.getElementById('fbtns').className = state.pos + ' show';
 }
 
+// ===== アプリの調子 =====
+// アプリの中で起きたエラーを書き留め、端末の設定と一緒にコピーできるようにする（🏠の長押し）。端末の中だけに置き、書き出しにも入れない。
+// シークレットの本は書き留めない
+const ERR_KEY = 'launcher_errors_v1', ERR_KEEP = 20, ERR_ALL = 100, ERR_DAYS = 30;   // 1つのアプリで20件、全部で100件、30日まで
+let openedAt = 0, errTimer = null;
+let errs = (() => { try { const l = JSON.parse(localStorage.getItem(ERR_KEY)); return Array.isArray(l) ? l.filter(x => x && typeof x.id === 'string' && typeof x.m === 'string' && Number.isFinite(x.t) && Date.now() - x.t < ERR_DAYS * 864e5 && !isSecret(x.id)) : []; } catch (e) { return []; } })();
+function saveErrs() {   // エラーが続けて起きても、書き込みは1秒に1回まで
+  if (errTimer) return;
+  const put = () => { errs = errs.filter(x => !isSecret(x.id)); try { localStorage.setItem(ERR_KEY, JSON.stringify(errs)); } catch (e) {} };
+  put(); errTimer = setTimeout(() => { errTimer = null; put(); }, 1000);
+}
+function cleanErr(s) {   // 鍵や、URL の ? より後ろ、埋め込みの画像などは残さない
+  return String(s).replace(/data:[\w/+.-]*[;,][^\s"'`)]*/g, 'data:…').replace(/((?:https?|blob):[^\s?#"'`)]+)[?#][^\s"'`)]*/g, '$1?…')
+    .replace(/\b(sk-|AIza|gh[a-z]_|github_pat_)[\w-]{8,}/g, '（鍵）').replace(/[\w+/=-]{40,}/g, t => t.includes('/') && /\.\w{2,5}$/.test(t) ? t : '（長い文字列）').replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+function noteErr(id, kind, msg, at) {
+  if (isSecret(id)) return;
+  const m = cleanErr(msg), v = ((cache.apps[id] || {}).sha || '').slice(0, 7); if (!m || /^ResizeObserver loop|AbortError/.test(m)) return;
+  const same = errs.find(x => x.id === id && x.s === openedAt && x.m === m && x.at === at);
+  if (same) { same.n++; same.t = Date.now(); }
+  else {
+    errs.push({ id, k: kind, m, at, v, s: openedAt, t: Date.now(), n: 1 });
+    const mine = errs.filter(x => x.id === id); if (mine.length > ERR_KEEP) errs.splice(errs.indexOf(mine[0]), 1);
+    if (errs.length > ERR_ALL) errs.shift();
+  }
+  saveErrs();
+}
+const errPlace = s => { const m = /([^/\s()@?]+\.(?:html?|m?js))(?:\?[^\s:]*)?:(\d+)(?::\d+)?/.exec(s || ''); let f = m && m[1]; try { f = decodeURIComponent(f); } catch (e) {} return m ? `${f} の ${m[2]}行目` : ''; };
+function errText(v) {
+  if (v && typeof v === 'object') { if (v.message !== undefined) return (v.name && !String(v.message).startsWith(v.name) ? v.name + ': ' : '') + v.message; try { return JSON.stringify(v).slice(0, 300); } catch (e) {} }
+  return String(v);
+}
+function watchErrors(f, id) {
+  if (isSecret(id)) return;
+  const hook = () => {
+    let w; try { w = f.contentWindow; if (!w || !w.document) return; } catch (e) { return; }
+    const h = w.lnErr = w.lnErr || {
+      error: e => {
+        if (e.target && e.target !== w && e.target.tagName) return noteErr(id, '読み込めない', `${e.target.tagName.toLowerCase()} ${e.target.currentSrc || e.target.src || e.target.href || ''}`, '');
+        noteErr(id, 'エラー', e.message || errText(e.error), e.filename && e.lineno ? errPlace(`${e.filename.split('#')[0]}:${e.lineno}`) : errPlace(e.error && e.error.stack));
+      },
+      reject: e => noteErr(id, 'エラー', errText(e.reason), errPlace(e.reason && e.reason.stack)),
+    };
+    if (h.doc === w.document) return;
+    h.doc = w.document;   // 中身が入れ替わったら、外してから付け直す（外さないと、画像などの読み込みの失敗が届かないことがある）
+    w.removeEventListener('error', h.error, true); w.removeEventListener('unhandledrejection', h.reject);
+    w.addEventListener('error', h.error, true); w.addEventListener('unhandledrejection', h.reject);
+    if (!h.log && w.console) { const o = h.log = w.console.error; w.console.error = function (...a) { try { const x = a.find(v => v && v.stack); noteErr(id, '記録', a.map(errText).join(' '), errPlace(x && x.stack)); } catch (e) {} return o.apply(this, a); }; }
+  };
+  hook(); const t = setInterval(hook, 30); f.addEventListener('load', () => { hook(); clearInterval(t); }); setTimeout(() => clearInterval(t), 15000);
+}
+function conditionText() {
+  const a = current, on = q => matchMedia(q).matches, yn = b => b ? 'オン' : 'オフ', at = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  let ver = '', pub = '', size = `${innerWidth}×${innerHeight}`, font = '';
+  try {
+    const w = document.querySelector('#frameWrap iframe').contentWindow, d = w.document;
+    for (const s of d.scripts) { const m = /\b(?:\w*APP_VERSION|HYOKA_VERSION|SPACE_VERSION|_APP_V)\s*=\s*["']?([\w.-]+)["']?\s*;/.exec(s.src ? '' : s.textContent); if (m) { ver = m[1]; break; } }
+    pub = at(Date.parse(d.lastModified)); size = `${w.innerWidth}×${w.innerHeight}`;
+  } catch (e) {}
+  if (IOS) { const e = document.createElement('span'); e.style.cssText = 'font: -apple-system-body; position: absolute; visibility: hidden'; document.body.append(e); font = ` / 文字の大きさ ${parseFloat(getComputedStyle(e).fontSize)}px（標準は17px）`; e.remove(); }
+  let used = 0; try { used = allKeys().reduce((t, k) => t + k.length + (localStorage.getItem(k) || '').length, 0); } catch (e) {}
+  const v = (a.sha || '').slice(0, 7), l = errs.filter(x => x.id === a.id).sort((x, y) => y.t - x.t).slice(0, 10);
+  return [`アプリ: ${nameOf(a)}（${a.id}）`,
+    `版: ${[ver, pub && '公開 ' + pub, v && 'GitHub の印 ' + v + (a.unsure ? '（最新かは未確認）' : '')].filter(Boolean).join(' / ') || '不明'}`,
+    '',
+    l.length ? 'エラー（新しい順）:' : 'エラー: 書き留めたものはありません',
+    ...l.map(x => `・${at(x.t)}${x.s === openedAt ? '' : '（前に開いた時）'}${x.v && v && x.v !== v ? '（前の版）' : ''} ${x.k}: ${x.m}${x.at ? ' ― ' + x.at : ''}${x.n > 1 ? `（${x.n}回）` : ''}`), '',
+    `開いた時刻: ${at(openedAt)} / 今: ${at(Date.now())}`,
+    `画面: ${size}（端末 ${screen.width}×${screen.height}、${devicePixelRatio}倍）/ ${on('(display-mode: standalone)') || navigator.standalone ? 'ホーム画面から起動' : 'ブラウザで起動'}`,
+    `設定: ダークモード ${yn(on('(prefers-color-scheme: dark)'))} / 視差効果を減らす ${yn(on('(prefers-reduced-motion: reduce)'))}${font}`,
+    `通信: ${navigator.onLine ? 'つながっている' : '圏外'} / 保存場所: 約${Math.round(used / 1000)}千文字を使用${storeFull ? '（いっぱい）' : storeLow ? '（残りわずか）' : ''}`,
+    `端末: ${navigator.userAgent}`, `ランチャー: ver ${APP_VERSION}`].join('\n');
+}
+function openCondition() {
+  closeSwitch(); if (!current || isSecret(current.id)) return;
+  document.getElementById('condBody').innerHTML = `<h3>🩺 アプリの調子</h3>
+    <label for="condText">この内容をコピーします。見せたくない所があれば、消してから押してください</label><textarea id="condText" spellcheck="false"></textarea>
+    <div class="acts"><button onclick="closeSheet('condBg')">閉じる</button><button class="primary" onclick="copyCondition(this)">コピー</button></div>`;
+  document.getElementById('condText').value = conditionText();
+  document.getElementById('condBg').classList.add('show');
+}
+async function copyCondition(b) {   // コピーできない時は、全部を選んだ状態にして手で写せるようにする
+  const t = document.getElementById('condText');
+  try { await navigator.clipboard.writeText(t.value); b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1600); }
+  catch (e) { t.focus(); t.setSelectionRange(0, t.value.length); }
+}
+
 // ===== 観測用（?diag=1） =====
 function toggleDiag() {
   const box = document.getElementById('diag');
@@ -2500,7 +2592,7 @@ function importData(ev) {
 const FULL_BK_KIND = 'hanecat-apps-backup';
 const FULL_BK_DAYS = 30;   // この日数書き出していなければ、一覧の上で知らせる
 // 作り直せる控え。消えても困らないので書き出さない
-const REMAKE = [CACHE_KEY, OPEN_KEY, ROOM_KEY, BEFORE_KEY, 'kb_compiled', 'korokoro_weather_cache'];
+const REMAKE = [CACHE_KEY, OPEN_KEY, ERR_KEY, ROOM_KEY, BEFORE_KEY, 'kb_compiled', 'korokoro_weather_cache'];
 const PRIVATE = ['kb_ai_key'];   // 家計簿の AI の接続キー。ファイルが人の手に渡った時に困るので書き出さない
 function allKeys() { const ks = []; for (let i = 0; i < localStorage.length; i++) ks.push(localStorage.key(i)); return ks.sort(); }
 function backupKeys() { return allKeys().filter(k => !REMAKE.includes(k) && !PRIVATE.includes(k)); }   // 書き出す鍵

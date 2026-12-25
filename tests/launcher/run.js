@@ -326,6 +326,46 @@ const TESTS = {
       return p;
     }],
   ],
+  condition: [   // アプリの調子
+    ...['plain', 'fresh'].map(how => [`エラーを初めから書き留め、設定と一緒にコピーできる（${how}）`, async (ctx, ok) => {
+      const u = `/x-cond-${how}.html`, body = `<!doctype html><script>const APP_VERSION = 120; early()</script><title>x</title><script>setTimeout(() => { document.body.insertAdjacentHTML("beforeend", "<img src=/none.png?key=himitsu>"); }, 150);\n\n\nconsole.error('保存に失敗', new Error('容量不足'), 'https://e.com/a?token=himitsu', 'AIzaSyA1234567890abc');</script><button style="margin:90px" onclick="late()">b</button>`;
+      LIVE[u] = () => ({ body, at: Date.now() - 6e4 });
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } });
+      await p.evaluate(([i, url, s, r]) => { Object.assign(cache.apps[i], { url, sha: s, revised: r }); saveCache(); openApp(i); }, [id(3), u, sha(body), how === 'fresh' ? 1 : 0]);
+      const f = p.frameLocator('#frameWrap iframe').locator('button'); for (let i = 0; i < 3; i++) await f.click();
+      await p.evaluate(() => { document.querySelector('#frameWrap iframe').contentWindow.eval("Promise.reject(new TypeError('約束'))"); }); await wait(p, () => errs.length >= 5);
+      await p.evaluate(() => openSwitch()); ok('件数が出る', (await p.locator('#swBox .cond').innerText()).includes('エラー 5件'), await p.locator('#swBox .cond').innerText());
+      await p.click('#swBox .cond'); await p.click('#condBody .primary'); await wait(p, () => /コピーしました/.test(document.querySelector('#condBody .primary').textContent));
+      const t = await p.evaluate(() => navigator.clipboard.readText());
+      ok('アプリと版', t.includes('本3（r/a3.html）') && t.includes('版: 120 / 公開'), t);
+      ok('読み込みの初めのエラーと行', /early is not defined ― x-cond-\w+\.html の 1行目/.test(t), t);
+      ok('同じエラーは回数でまとめる', /late is not defined.*（3回）/.test(t), t);
+      ok('アプリが記録したエラーと、約束の失敗', /保存に失敗 Error: 容量不足/.test(t) && /TypeError: 約束/.test(t), t);
+      ok('読み込めない画像', /読み込めない: img .*none\.png\?…/.test(t), t);
+      ok('鍵や ? の後ろを残さない', !/himitsu|AIza/.test(t + await p.evaluate(() => localStorage.getItem(ERR_KEY))), t);
+      ok('書き出しに入らない', await p.evaluate(() => !backupKeys().includes(ERR_KEY)));
+      await p.click('#condBody .acts button'); ok('閉じるとアプリに戻る', await p.evaluate(() => !document.querySelector('#condBg.show') && !!current));
+      await p.waitForTimeout(1100); await p.reload(); await wait(p, () => typeof errs !== 'undefined' && errs.length === 5); ok('読み直しても残る', true);
+      p.errs = []; return p;
+    }]),
+    ['シークレットの本は書き留めず、札も出さない', async (ctx, ok) => {
+      const u = '/x-cond-secret.html'; LIVE[u] = () => ({ body: '<!doctype html><title>x</title><script>nai()</script>', at: Date.now() });
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } });
+      await p.evaluate(([i, url]) => { cache.apps[i].url = url; openApp(i); }, [id(5), u]); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument.title === 'x'); await p.waitForTimeout(200);
+      ok('書き留めない', await p.evaluate(() => !errs.length && !localStorage.getItem(ERR_KEY)));
+      await p.evaluate(() => openSwitch()); ok('札がない', !(await p.locator('#swBox .cond').count()));
+      await p.evaluate(i => { closeSwitch(); closeApp(); errs = [3, 4].map(n => ({ id: `r/a${n}.html`, m: 'x', t: Date.now(), n: 1, s: 1 })); state.folderOf[i] = 's'; saveState(); saveErrs(); }, id(3));
+      ok('後からシークレットにした本の分は消える', await p.evaluate(() => JSON.parse(localStorage.getItem(ERR_KEY)).map(x => x.id).join()) === id(4));
+      p.errs = []; return p;
+    }],
+    ['エラーが続いても、ため込まない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' });
+      const r = await p.evaluate(([a, b]) => { let n = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (...x) { n++; return o.apply(this, x); }; for (let i = 0; i < 500; i++) noteErr(a, 'エラー', 'e' + i, ''); noteErr(b, 'エラー', 'x', ''); return { n, a: errs.filter(x => x.id === a).map(x => x.m), all: errs.length }; }, [id(3), id(4)]);
+      ok('新しい20件だけ残す', r.a.length === 20 && r.a[19] === 'e499' && r.all === 21, r); ok('書き込みは1回', r.n === 1, r.n);
+      return p;
+    }],
+  ],
   switch: [   // アプリからアプリへ・検索の改行
     ['🏠の長押しで、別の本へ移る', async (ctx, ok) => {
       const N = Date.now(), p = await open(ctx, { tab: 'all', state: { recent: [3, 5, 7, 4].map((n, i) => ({ id: id(n), t: N - 1000 * i })) } });
@@ -333,7 +373,7 @@ const TESTS = {
       const b = await p.locator('#homeBtn').boundingBox(); await p.mouse.move(b.x + 10, b.y + 10); await p.mouse.down();
       await wait(p, () => document.querySelector('#swBg.show')); await p.mouse.up();
       ok('長押しを離しても閉じない', await p.evaluate(() => !!current));
-      const l = await p.evaluate(() => [...document.querySelectorAll('#swBox button')].map(x => x.dataset.id));
+      const l = await p.evaluate(() => [...document.querySelectorAll('#swBox button[data-id]')].map(x => x.dataset.id));
       ok('最近の順で、今の本・シークレット・隠した本は出ない', l.join() === [3, 4, 1].map(id).join(), l);
       await p.click('#swBox button'); await wait(p, i => current && current.id === i && document.querySelector('#frameWrap iframe').contentDocument.title === '本3', id(3));
       ok('前のアプリが残らない', await p.evaluate(() => document.querySelectorAll('#frameWrap iframe').length === 1));
