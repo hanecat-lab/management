@@ -8,6 +8,9 @@ const ONLY = opt('--only') && opt('--only').split(','), PAGES = 4;   // 同時�
 
 // ===== 仮のデータ =====  本0〜本7: 本0〜2 は改訂あり（本2 は前日）、本1 はよく使う、本5・6 はシークレット、本7 は隠した本
 const id = n => `r/a${n}.html`;
+const LIVE = {};   // テストごとに、公開中のファイルの代わりをする { '/x1.html': 要求 => { body, at } }
+const sha = t => require('crypto').createHash('sha1').update(`blob ${Buffer.byteLength(t)}\0${t}`).digest('hex');
+const page = t => `<!doctype html><title>${t}</title><p>${t}</p>`;
 function seed(o) {
   const N = Date.now(), D = 864e5, today = new Date().toDateString();
   localStorage.clear();
@@ -252,6 +255,63 @@ const TESTS = {
       return p;
     }],
   ],
+  fresh: [   // 最新の版で開く
+    ...['shelf', 'grid'].flatMap(view => [['new', '最新なら、知らせを出さずに開く'], ['stale', '控えが古ければ、読み直して最新にする'], ['old', '公開の途中なら知らせ、次も確かめる'],
+      ['newer', '一覧より新しい版が届いても、途中とは言わない'], ['unknown', '確かめられなくても開く']].map(([kind, name]) => [`${name}（${view}）`, async (ctx, ok) => {
+      const u = `/x-${view}-${kind}.html`, OLD = { body: page('前の版'), at: Date.now() - 864e5 }, NEW = { body: page('新しい版'), at: Date.now() - 6e4 }; let frames = 0, asked = 0;
+      LIVE[u] = q => { const inFrame = q.headers['sec-fetch-dest'] === 'iframe'; if (inFrame) frames++;
+        return kind === 'old' || kind === 'unknown' || (kind === 'stale' && inFrame && frames === 1) ? OLD : NEW; };   // stale: 開く画面だけ、初めは古い控えが出る
+      await ctx.route(/api\.github\.com.*trees/, r => { asked++; return kind === 'unknown' ? r.abort() : r.fulfill({ json: { tree: [{ path: 'a0.html', sha: sha(NEW.body) }] } }); });
+      const p = await open(ctx, { tab: 'rev', state: { view } });
+      await p.evaluate(([i, url, s]) => { Object.assign(cache.apps[i], { url, sha: s }); saveCache(); }, [id(0), u, kind === 'newer' ? 'f'.repeat(40) : sha(NEW.body)]);
+      if (view === 'grid') await p.locator(book(0)).first().click(); else await use(p, 0);
+      const want = kind === 'old' || kind === 'unknown' ? '前の版' : '新しい版';
+      await wait(p, t => { try { return document.querySelector('#frameWrap iframe').contentDocument.title === t; } catch (e) { return false; } }, want);
+      if (want === '前の版') await wait(p, () => document.querySelector('#verNote.show') && !/取り寄せ/.test(document.querySelector('#verNote').textContent));
+      else await wait(p, i => cache.apps[i].unsure === 0, id(0));
+      const n = await p.evaluate(() => { const e = document.querySelector('#verNote'); return e.classList.contains('show') ? e.textContent : ''; });
+      ok('知らせ', kind === 'old' ? n.includes('公開の途中') : kind === 'unknown' ? n.includes('確かめられませんでした') : !n, n);
+      ok('読み込みは、古い控えの時だけ2回', frames === (kind === 'stale' ? 2 : 1), frames);
+      ok('GitHub に聞くのは、合わない時だけ', asked === (kind === 'new' || kind === 'stale' ? 0 : 1), asked);
+      ok('まだの時は、次も確かめる', await p.evaluate(([i, w]) => !!cache.apps[i].unsure === w, [id(0), want === '前の版']));
+      ok('札の冊数が減る', (await tabs(p)).includes('改訂 2'));
+      await p.evaluate(() => closeApp()); ok('閉じると知らせも消える', await p.evaluate(() => !current && !document.querySelector('#verNote.show')));
+      return p;
+    }])),
+    ['取り寄せている間に閉じたら、後から開かない', async (ctx, ok) => {
+      const u = '/x-close.html'; let frames = 0; LIVE[u] = q => { if (q.headers['sec-fetch-dest'] === 'iframe') frames++; return { body: page('新しい版'), at: Date.now() }; };
+      const p = await open(ctx, { tab: 'rev', state: { view: 'grid' } });
+      await p.evaluate(([i, url, s]) => { Object.assign(cache.apps[i], { url, sha: s }); const o = fetch; window.fetch = async (...a) => { if (a[0] === url) await new Promise(r => setTimeout(r, 1500)); return o(...a); }; }, [id(0), u, sha(page('新しい版'))]);
+      await p.locator(book(0)).first().click(); await wait(p, () => document.querySelector('#verNote.show'));
+      ok('取り寄せ中と出る', (await p.evaluate(() => document.querySelector('#verNote').textContent)).includes('取り寄せています'));
+      await p.click('#homeBtn'); await p.waitForTimeout(1800);
+      ok('開かない', await p.evaluate(() => !current && !document.querySelector('#frameWrap iframe') && !document.querySelector('#verNote.show')) && frames === 0, frames);
+      return p;
+    }],
+    ['改訂のない本は、照合せずに開く', async (ctx, ok) => {
+      const u = '/x-none.html', from = []; LIVE[u] = q => { from.push(q.headers['sec-fetch-dest']); return { body: page('そのまま'), at: Date.now() }; };
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } });
+      await p.evaluate(([i, url]) => Object.assign(cache.apps[i], { url, sha: 'f'.repeat(40) }), [id(3), u]);
+      await p.locator(book(3)).first().click(); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument.title === 'そのまま');
+      ok('1回読むだけ', from.join() === 'iframe', from);
+      return p;
+    }],
+  ],
+  info: [   // アプリの情報
+    ['「最近の変更」は、改訂のない本でも読める', async (ctx, ok) => {
+      let asked = 0, down = true;
+      await ctx.route(/api\.github\.com.*commits/, r => { asked++; return down ? r.abort() : r.fulfill({ json: Array.from({ length: 12 }, (_, i) => ({ parents: [{}], commit: { message: `本3: <b>変更${i}`, committer: { date: new Date(Date.now() - i * 36e5).toISOString() } } })) }); });
+      const p = await open(ctx, { tab: 'all' }), text = () => p.evaluate(() => document.querySelector('.chg .revlist').innerText);
+      await p.evaluate(i => openAppInfo(i), id(3)); ok('押すまで聞かない', asked === 0);
+      await p.click('.chg summary'); await wait(p, () => /読めませんでした/.test(document.querySelector('.chg').innerText));
+      down = false; await p.click('.chg summary'); await p.click('.chg summary'); await wait(p, () => document.querySelectorAll('.chg .revlist > div').length === 10);
+      const t = await text(); ok('新しい10件を、記号もそのまま出す', t.includes('<b>変更0') && t.includes('変更9') && !t.includes('本3'), t);
+      await p.click('.chg summary'); await p.click('.chg summary'); ok('読めた後は聞き直さない', asked === 2, asked);
+      const s = await p.evaluate(() => { const e = document.querySelector('#editBg .sheet'); e.scrollTop = 1e5; const b = e.querySelector('.primary').getBoundingClientRect(); return b.bottom <= innerHeight; });
+      ok('保存のボタンまで届く', s);
+      return p;
+    }],
+  ],
   switch: [   // アプリからアプリへ・検索の改行
     ['🏠の長押しで、別の本へ移る', async (ctx, ok) => {
       const N = Date.now(), p = await open(ctx, { tab: 'all', state: { recent: [3, 5, 7, 4].map((n, i) => ({ id: id(n), t: N - 1000 * i })) } });
@@ -420,6 +480,7 @@ const TESTS = {
     if (u === '/launcher-sw.js') { r.setHeader('Content-Type', 'text/javascript'); return fs.createReadStream(path.join(__dirname, '../../launcher-sw.js')).pipe(r); }
     const m = u.match(/^\/a(\d)\.html$/);   // 仮のアプリ。題名はランチャーが読みに来るので、本ごとに変える
     if (m) { r.setHeader('Content-Type', 'text/html; charset=utf-8'); return r.end(`<!doctype html><title>本${m[1]}</title><p>app</p>`); }
+    if (LIVE[u]) { const l = LIVE[u](q); r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.setHeader('Last-Modified', new Date(l.at).toUTCString()); return r.end(l.body); }
     r.statusCode = 404; r.end();
   });
   await new Promise(f => srv.listen(0, '127.0.0.1', f));
