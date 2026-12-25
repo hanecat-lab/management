@@ -876,6 +876,7 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
         // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す。「改訂」の札は、この時刻の新しい順に並べる
         revised: old && old.sha && old.sha !== a.sha ? Date.now() : (old && old.revised) || 0,
         unsure: old && old.unsure || 0,   // 改訂を開いた時刻。最新の版で開けたと確かめるまで残す
+        stamp: old && old.stamp || '',
       });
       if (old && old.spine) { a.spine = old.spine; a.spineTc = old.spineTc; }   // アイコンから作った背の色
     });
@@ -2194,19 +2195,34 @@ async function blobSha(buf) {   // GitHub が付けるファイルの印（sha�
   all.set(h); all.set(new Uint8Array(buf), h.length);
   return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(x => x.toString(16).padStart(2, '0')).join('');
 }
-// 確かめる必要がなければ null。あれば { state: 'new' | 'old' | 'unknown', sha, at: 届いたファイルが公開された時刻 } を返す約束
+// 公開する時にだけ版の番号を書き込むアプリ（photo-location など）は、番号の所だけ GitHub のファイルと違う。番号を除いて比べる
+const STAMP = /const +APP_VERSION *= *"[^"]*"/g;
+const textOf = buf => new TextDecoder('utf-8', { ignoreBOM: true }).decode(buf);
+async function quickSame(a, buf, sha, want) {   // GitHub 側の番号の書き方（a.stamp）に戻して計算し直せば、読まずに比べられる
+  if (sha === want) return true;
+  const t = textOf(buf); if (t.search(STAMP) < 0) return false;
+  return await blobSha(new TextEncoder().encode(t.replace(STAMP, () => a.stamp || 'const APP_VERSION="dev"')).buffer) === want;
+}
+async function deepSame(a, buf, want) {   // 番号の書き方が違っていたら、GitHub のファイルを読んで比べ、書き方を覚える
+  const t = textOf(buf); if (t.search(STAMP) < 0) return false;
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${a.repo}/git/blobs/${want}`, { headers: { Accept: 'application/vnd.github.raw+json' } }); if (!res.ok) throw new Error('HTTP ' + res.status);
+  const src = textOf(await res.arrayBuffer()), m = src.match(STAMP); if (m) a.stamp = m[0];
+  return src.replace(STAMP, '') === t.replace(STAMP, '');
+}
+// 確かめる必要がなければ null。あれば { state: 'new' | 'old' | 'unknown', sha: GitHub の最新の印, at: 届いたファイルが公開された時刻 } を返す約束
 function checkFresh(a) {
   if (!a.unsure || !a.sha || Date.now() - a.unsure > UNSURE_MS || !navigator.onLine || !(self.crypto && crypto.subtle)) return null;
   return (async () => {
     const res = await fetch(a.url, { cache: 'no-cache' }); if (!res.ok) throw new Error('HTTP ' + res.status);
-    const at = Date.parse(res.headers.get('Last-Modified')) || 0, sha = await blobSha(await res.arrayBuffer());
-    if (sha === (cache.apps[a.id] || a).sha) return { state: 'new', sha, at };
+    const at = Date.parse(res.headers.get('Last-Modified')) || 0, buf = await res.arrayBuffer(), sha = await blobSha(buf), b = cache.apps[a.id] || a;
+    if (await quickSame(b, buf, sha, b.sha)) return { state: 'new', sha: b.sha, at };
     // 一覧を集めた後に、もう一度直されていることがある。今の最新を聞き直す
     try {
       const t = ((await gh('/repos/' + OWNER + '/' + a.repo + '/git/trees/HEAD?recursive=1')).tree || []).find(x => x.path === a.path);
-      return { state: t ? (t.sha === sha ? 'new' : 'old') : 'unknown', sha, at };
-    } catch (e) { return { state: 'unknown', sha, at }; }
-  })().catch(() => ({ state: 'unknown', sha: '', at: 0 }));
+      if (!t) return { state: 'unknown', at };
+      return { state: await quickSame(b, buf, sha, t.sha) || await deepSame(b, buf, t.sha) ? 'new' : 'old', sha: t.sha, at };
+    } catch (e) { return { state: 'unknown', at }; }
+  })().catch(() => ({ state: 'unknown', at: 0 }));
 }
 let noteTimer = null;
 function verNote(msg, wait = 0, keep = 5000) {   // wait 後に出し、keep 後に消す。空なら消す

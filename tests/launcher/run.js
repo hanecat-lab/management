@@ -278,6 +278,20 @@ const TESTS = {
       await p.evaluate(() => closeApp()); ok('閉じると知らせも消える', await p.evaluate(() => !current && !document.querySelector('#verNote.show')));
       return p;
     }])),
+    ...[['dev', 'const APP_VERSION="dev"', true, 0, 0], ['日付', 'const APP_VERSION = "20260703-020824"', true, 1, 1], ['途中', 'const APP_VERSION="20260703-020824"', false, 1, 1]].map(([kind, line, done, trees, blobs]) =>
+      [`公開する時だけ番号が付くアプリでも、正しく見分ける（${kind}）`, async (ctx, ok) => {
+        const u = `/x-stamp-${trees}-${done}.html`, src = page('新しい版') + `<script>${line};</script>`, n = { trees: 0, blobs: 0 };
+        LIVE[u] = () => ({ body: page(done ? '新しい版' : '前の版') + '<script>const APP_VERSION="20261225-020729";</script>', at: Date.now() - 6e4 });
+        await ctx.route(/api\.github\.com.*(trees|blobs)/, r => { const k = /blobs/.test(r.request().url()) ? 'blobs' : 'trees'; n[k]++; return r.fulfill(k === 'blobs' ? { body: src } : { json: { tree: [{ path: 'a0.html', sha: sha(src) }] } }); });
+        const p = await open(ctx, { tab: 'rev', state: { view: 'grid' } });
+        await p.evaluate(([i, url, s]) => { Object.assign(cache.apps[i], { url, sha: s }); saveCache(); }, [id(0), u, sha(src)]);
+        const go = async () => { await p.evaluate(i => { cache.apps[i].revised = 1; openApp(i); }, id(0));
+          await wait(p, ([i, d]) => d ? cache.apps[i].unsure === 0 : /公開の途中/.test(document.querySelector('#verNote.show')?.textContent), [id(0), done]); await p.evaluate(() => closeApp()); };
+        await go(); ok('GitHub に聞く回数', n.trees === trees && n.blobs === blobs, n);
+        ok('GitHub の印を残す（また改訂と出ないように）', await p.evaluate(i => cache.apps[i].sha, id(0)) === sha(src));
+        if (done) { await go(); ok('2回目は聞かずに分かる', n.trees === trees && n.blobs === blobs, n); }
+        return p;
+      }]),
     ['取り寄せている間に閉じたら、後から開かない', async (ctx, ok) => {
       const u = '/x-close.html'; let frames = 0; LIVE[u] = q => { if (q.headers['sec-fetch-dest'] === 'iframe') frames++; return { body: page('新しい版'), at: Date.now() }; };
       const p = await open(ctx, { tab: 'rev', state: { view: 'grid' } });
