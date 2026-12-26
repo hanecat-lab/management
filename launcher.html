@@ -166,6 +166,11 @@
   .sheet .mgrp.on { display: flex; }
 
   /* 改訂の中身の一覧 */
+  .one-list button { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; margin-bottom: 8px; padding: 12px; text-align: left; font-size: .88rem; }
+  .one-list button span { min-width: 0; overflow-wrap: anywhere; }
+  .one-list button small { flex: none; color: var(--text2); font-size: .7rem; }
+  .one-list button:disabled { opacity: .45; }
+  .one-note { margin: 4px 0 10px; font-size: .74rem; line-height: 1.6; color: var(--text2); }
   .chg { margin-bottom: 12px; font-size: .85rem; }
   .chg summary { padding: 8px 0; color: var(--text2); }
   .revlist div { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .85rem; line-height: 1.5; }
@@ -684,6 +689,7 @@
     </div>
     <div class="col mgrp" data-m="data">
       <button id="fullBkBtn" onclick="closeSheet('menuBg'); openFullBackup()">📦 全アプリのデータを書き出す・読み込む</button>
+      <button onclick="closeSheet('menuBg'); openOne()">↩️ アプリを1つだけ前の状態に戻す</button>
       <button onclick="exportData()">📤 設定のバックアップ</button>
       <button onclick="document.getElementById('import-file').click()">📥 設定の復元</button>
       <button id="undoBtn" onclick="undoImport()"></button>
@@ -2849,7 +2855,7 @@ const LEFT_OUT = [
 // 書き出しの画面に出す「○○の記録」などの呼び名。シークレットの本は名前を出さない
 function dataName(file, name, what) { const a = Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + file)); return a && isSecret(a.id) ? '🔒 シークレットの本のデータ' : name + what; }
 function leftOut(dbs) {   // 端末にあるもののうち、書き出しに入らないもの。シークレットの本は名前を出さない
-  const skip = n => [PHOTO_DB, EXPO_DB, LOC_DB, 'kb_cache', 'cardcull'].includes(n) || /^(firebase|\/)/.test(n);   // 書き出すもの・作り直せるもの
+  const skip = n => [PHOTO_DB, EXPO_DB, LOC_DB, SNAP_DB, 'kb_cache', 'cardcull'].includes(n) || /^(firebase|\/)/.test(n);   // 書き出すもの・作り直せるもの
   return [...new Set(dbs.filter(n => !skip(n)).map(n => {
     const o = LEFT_OUT.find(x => x[0] === n); if (!o) return n;
     const a = Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + o[1]));
@@ -2953,6 +2959,12 @@ function exportAll() {
     <div class="acts"><button class="primary" onclick="closeSheet('editBg')">閉じる</button></div>`;
   body.scrollTop = 0;
 }
+function fileParts(data) {   // ファイルのうち、localStorage 以外に戻すもの。形の合わないものは除く
+  const photos = ((data.photos || {})[PHOTO_DB] || []).filter(x => x && /^kphoto:[0-9a-f]{64}$/.test(x.id) && /^data:image\//.test(x.data));
+  const expo = (Array.isArray(data.exhibition) ? data.exhibition : []).filter(x => x && typeof x.id === 'string' && x.id && (x.data === '' || /^data:image\/[\w.+-]+;base64,/.test(x.data)));
+  const rec = (data.records || {})[LOC_DB], loc = rec && locParse(rec.json) && Number.isFinite(rec.savedAt) && Number.isFinite(rec.mirrorAt) ? rec : null;
+  return { photos, expo, loc };
+}
 function importAll(ev) {
   const file = ev.target.files[0]; if (!file) return;
   const reader = new FileReader();
@@ -2963,9 +2975,7 @@ function importAll(ev) {
     const keys = Object.keys(data.items).filter(k => typeof data.items[k] === 'string' && !REMAKE.includes(k));
     const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('ja-JP') : '日時不明';
     if (!confirm(`${when} に書き出した ${keys.length}件 を読み込みます。\n\n同じ名前の記録は、ファイルの内容で上書きされます。ファイルにない記録はそのまま残ります。\n心配なときは、先に今のデータを書き出してください。\n\n読み込みますか？`)) return;
-    const photos = ((data.photos || {})[PHOTO_DB] || []).filter(x => x && /^kphoto:[0-9a-f]{64}$/.test(x.id) && /^data:image\//.test(x.data));
-    const expo = (Array.isArray(data.exhibition) ? data.exhibition : []).filter(x => x && typeof x.id === 'string' && x.id && (x.data === '' || /^data:image\/[\w.+-]+;base64,/.test(x.data)));
-    const rec = (data.records || {})[LOC_DB], loc = rec && locParse(rec.json) && Number.isFinite(rec.savedAt) && Number.isFinite(rec.mirrorAt) ? rec : null;
+    const { photos, expo, loc } = fileParts(data);
     try { if (expo.length) await writeExpo(expo); if (photos.length) await writePhotos(photos); } catch (e) { alert('写真を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
     if (loc) try { await writeLoc(loc); } catch (e) { alert(dataName('photo-location.html', 'photo-location ', 'の記録') + 'を戻せなかったので、読み込みを中止しました。今の記録は変えていません。\n' + (e && e.message || '')); return; }
     if (loc) localStorage.removeItem(LOC_KEY);   // 今の写しが残ると、戻した本体より新しいとみなされる。写しは書けなくてもよい
@@ -2977,6 +2987,114 @@ function importAll(ev) {
   };
   reader.readAsText(file);
   ev.target.value = '';
+}
+
+// ===== 毎日の自動の控え =====
+// 1日1回、その日に初めてランチャーを開いた時の全アプリの記録を、端末の中（IndexedDB）に控える。新しい7日分だけ残す。
+// 中身は書き出しと同じだが、写真は入れない。端末が壊れた時には効かないので、書き出しの代わりにはならない
+// 控え1つ = { id: '2026-12-26' か 'before:アプリ名', t: 時刻, items: { 記録の名前: 中身 }, loc: photo-location の本体 か null, 戻す前の控えには name: アプリ名, sample: そのアプリの記録の名前1つ }
+const SNAP_DB = 'launcher-snaps', SNAP_STORE = 'snaps', SNAP_DAYS = 7;
+const snapDb = make => photoDb(make, SNAP_DB, db => db.createObjectStore(SNAP_STORE, { keyPath: 'id' }));
+const dayId = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const pickItems = ks => { const o = {}; ks.forEach(k => { o[k] = localStorage.getItem(k); }); return o; };
+const locPart = l => l && { json: l.json, savedAt: l.savedAt, mirrorAt: l.mirrorAt };
+let snapDay = '', snapBusy = false;
+async function readSnaps() { const db = await snapDb(); if (!db) return []; try { return (await photoRun(db, 'readonly', s => s.getAll(), SNAP_STORE)).sort((x, y) => y.t - x.t); } finally { db.close(); } }
+async function putSnap(x) { const db = await snapDb(true); try { await photoRun(db, 'readwrite', s => { s.put(x); }, SNAP_STORE); } finally { db.close(); } }
+async function takeSnap() {
+  const id = dayId(Date.now()); if (snapBusy || snapDay === id || !backupKeys().some(k => k !== APP_KEY)) return;
+  snapBusy = true;
+  try {
+    const db = await snapDb(true);
+    try {
+      const ids = await photoRun(db, 'readonly', s => s.getAllKeys(), SNAP_STORE);
+      if (!ids.includes(id)) {
+        const items = pickItems(backupKeys()), t = Date.now(), loc = locPart(await readLoc().catch(() => null));
+        await photoRun(db, 'readwrite', s => { s.put({ id, t, items, loc }); }, SNAP_STORE);   // 古い分は、書けたのを確かめてから消す
+        const all = await photoRun(db, 'readonly', s => s.getAllKeys(), SNAP_STORE), old = all.filter(x => /^\d/.test(x)).sort().reverse().slice(SNAP_DAYS);
+        const undo = (await photoRun(db, 'readonly', s => s.getAll(), SNAP_STORE)).filter(x => x.id.startsWith('before:') && Date.now() - x.t > SNAP_DAYS * 864e5).map(x => x.id);
+        if (old.length + undo.length) await photoRun(db, 'readwrite', s => { [...old, ...undo].forEach(x => s.delete(x)); }, SNAP_STORE);
+      }
+      snapDay = id;
+    } finally { db.close(); }
+  } catch (e) {} finally { snapBusy = false; }   // 控えられなくても、使う分には困らない。次の機会にやり直す
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) takeSnap(); });
+
+// ===== アプリを1つだけ戻す =====
+// 控えかファイルから、選んだアプリの記録だけを入れ替える。戻す前の状態を必ず控えてから書くので、取り消せる
+const SHARED = ['care-stockmobile.html'];   // 記録の本体が、ほかの端末と共有するデータベースにあるアプリ。端末の分だけ戻すと食い違うので、戻さない
+let oneSrc = [];
+function ownerOf(k) {   // 記録の名前から、どのアプリのものかを調べる。分からないものは null
+  const o = KEY_OWNERS.find(x => x[0].test(k)); if (!o) return null;
+  const a = o[1] && Object.values(cache.apps).find(x => ('/' + x.id).endsWith('/' + o[1]));
+  return { key: o[2], file: o[1], id: a ? a.id : '', name: a ? nameOf(a) : o[2], hide: !!(a && isSecret(a.id)) && !secretOpen() };
+}
+const ownKeys = (ks, key) => ks.filter(k => { const o = ownerOf(k); return o && o.key === key; });
+const snapTime = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function oneSheet(html) { const b = document.getElementById('editBody'); b.innerHTML = html; b.scrollTop = 0; document.getElementById('editBg').classList.add('show'); }
+async function openOne() {
+  oneSheet('<h3>アプリを1つだけ戻す</h3><div class="empty">控えを読んでいます…</div>');
+  let bad = false; try { oneSrc = await readSnaps(); } catch (e) { oneSrc = []; bad = true; }
+  const day = oneSrc.filter(x => !x.name), undo = oneSrc.filter(x => x.name && !(ownerOf(x.sample || '') || {}).hide);
+  const btn = (x, text, sub) => `<button onclick="openOneApps(${oneSrc.indexOf(x)})"><span>${text}</span><small>${sub}</small></button>`;
+  oneSheet(`<h3>アプリを1つだけ戻す</h3><label>いつの状態に戻しますか</label><div class="one-list">
+    ${undo.map(x => btn(x, `↩️ 「${esc(x.name)}」を戻す前の状態`, snapTime(x.t))).join('')}
+    ${day.map(x => btn(x, snapTime(x.t) + ' の控え', '自動')).join('') || `<div class="empty">${bad ? '控えを読めませんでした' : '自動の控えは、まだありません'}</div>`}
+    <button onclick="document.getElementById('oneFile').click()"><span>書き出したファイルから選ぶ…</span></button></div>
+    <div class="one-note">自動の控えは、1日1回、その日に初めてランチャーを開いた時に残します。残るのは新しい${SNAP_DAYS}日分で、写真は入りません。<br>端末の中だけにあるので、故障や紛失には効きません。「全アプリのデータを書き出す」も続けてください。</div>
+    <input type="file" id="oneFile" accept=".json,application/json" style="display:none" onchange="oneFile(event)">
+    <div class="acts"><button onclick="closeSheet('editBg')">閉じる</button></div>`);
+}
+async function oneFile(ev) {
+  const file = ev.target.files[0]; if (!file) return; ev.target.value = '';
+  let d; try { d = JSON.parse(await blobStr(file)); } catch (e) { return alert('ファイルを読めませんでした: ' + e.message); }
+  if (!isMap(d) || d.kind !== FULL_BK_KIND || !isMap(d.items)) return alert('「全アプリのデータ」のファイルではありません');
+  const items = {}; Object.keys(d.items).forEach(k => { if (typeof d.items[k] === 'string' && !REMAKE.includes(k) && !PRIVATE.includes(k)) items[k] = d.items[k]; });
+  oneSrc.push({ id: 'file', t: Date.parse(d.exportedAt) || 0, items, ...fileParts(d), file: true }); openOneApps(oneSrc.length - 1);
+}
+function blobStr(b) { return new Promise((ok, ng) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ng(r.error); r.readAsText(b); }); }
+async function openOneApps(n) {
+  const src = oneSrc[n]; if (!src) return;
+  const now = backupKeys(), l = {}, nowLoc = await readLoc().catch(() => null);
+  Object.keys(src.items).concat(src.sample || []).forEach(k => { const o = ownerOf(k); if (o && !o.hide) l[o.key] = o; });
+  if (src.loc) { const o = ownerOf(LOC_KEY); if (!o.hide) l[o.key] = o; }
+  const same = o => {
+    const a = ownKeys(Object.keys(src.items), o.key), b = ownKeys(now, o.key);
+    if (src.loc && o.file === 'photo-location.html') return !!nowLoc && nowLoc.json === src.loc.json;
+    return a.length === b.length && a.every(k => localStorage.getItem(k) === src.items[k]) && !(src.photos && src.photos.length && o.file === 'komichi.html') && !(src.expo && src.expo.length && o.file === 'photo-exhibition.html');
+  };
+  const rows = Object.values(l).map(o => ({ o, same: same(o) || SHARED.includes(o.file) })).sort((x, y) => x.same - y.same || x.o.name.localeCompare(y.o.name, 'ja'));
+  const when = src.t ? snapTime(src.t) : '日時不明';
+  oneSheet(`<h3>どのアプリを戻しますか</h3><label>${when} の${src.file ? 'ファイル' : src.name ? '状態' : '控え'}</label><div class="one-list" id="oneApps">
+    ${rows.map(({ o, same }) => `<button data-key="${esc(o.key)}" ${same ? 'disabled' : ''}><span>${esc(o.name)}</span><small>${SHARED.includes(o.file) ? '共有の記録なので戻せません' : same ? '今と同じ' : '今と違う'}</small></button>`).join('') || '<div class="empty">戻せる記録がありません</div>'}</div>
+    <div class="acts"><button onclick="openOne()">‹ 戻る</button><button onclick="closeSheet('editBg')">閉じる</button></div>`);
+  document.getElementById('oneApps').onclick = e => { const b = e.target.closest('[data-key]'); if (b && !b.disabled) askOne(src, l[b.dataset.key], when); };
+}
+async function askOne(src, o, when) {
+  const pics = ['komichi.html', 'photo-exhibition.html'].includes(o.file) && !src.file ? '\n写真は控えに入っていないので、戻りません。' : '';
+  if (!confirm(`「${o.name}」を ${when} の状態に戻します。\n\nそれより後に書いた「${o.name}」の記録は、今の画面から消えます。ほかのアプリは変わりません。${pics}\n今の状態は控えておくので、この後で元に戻せます。\n\n戻しますか？`)) return;
+  let before; try { before = await restoreOne(src, o); } catch (e) { return alert(`戻せませんでした。「${o.name}」の記録は、今のままです。\n${e && e.message || ''}`); }
+  if (o.key === 'ランチャー') return location.reload();   // 今の画面が持っている古い設定で、上書きしないように
+  oneSheet(`<div class="bkdone" role="status"><div class="mark">✓</div><h3>「${esc(o.name)}」を戻しました</h3><div class="when">${when} の状態</div>
+      <div class="hint">アプリを開いて確かめてください。違っていたら「元に戻す」か、同じ画面の「戻す前の状態」から取り消せます。</div></div>
+    <div class="acts"><button id="oneUndo">元に戻す</button><button class="primary" onclick="closeSheet('editBg')">閉じる</button></div>`);
+  document.getElementById('oneUndo').onclick = () => askOne(before, o, '戻す前（' + snapTime(before.t) + '）');
+}
+async function restoreOne(src, o) {   // 途中で失敗したら、今の状態へ書き戻す
+  const isLoc = o.file === 'photo-location.html', keys = ownKeys(Object.keys(src.items), o.key), had = ownKeys(backupKeys(), o.key);
+  const before = { id: 'before:' + o.key, t: Date.now(), name: o.name, sample: had[0] || keys[0] || '', items: pickItems(had), loc: isLoc ? locPart(await readLoc()) : null };
+  await putSnap(before);
+  if (src.photos && src.photos.length && o.file === 'komichi.html') await writePhotos(src.photos);
+  if (src.expo && src.expo.length && o.file === 'photo-exhibition.html') await writeExpo(src.expo);
+  const put = async (from, ks, loc) => {
+    if (isLoc && loc) await writeLoc(loc);
+    ownKeys(backupKeys(), o.key).forEach(k => localStorage.removeItem(k));
+    ks.forEach(k => { try { localStorage.setItem(k, from[k]); } catch (e) { if (!(isLoc && loc && k === LOC_KEY)) throw new Error('保存場所が足りません'); } });
+    if (isLoc && loc) try { localStorage.setItem(LOC_FLAG, localStorage.getItem(LOC_KEY) ? 'both' : 'idb'); } catch (e) {}
+  };
+  try { await put(src.items, keys, src.loc); } catch (e) { await put(before.items, had, before.loc); throw e; }
+  return before;
 }
 
 // ===== 書斎の光 =====
@@ -3857,6 +3975,7 @@ if (back) window.scrollTo(0, back.y);
 if (!navigator.onLine) markOffline();
 refresh(false).then(readMetas);
 setTimeout(() => { if (!current) checkRoom(); }, 3000);
+setTimeout(takeSnap, 1500);
 </script>
 
 </body>

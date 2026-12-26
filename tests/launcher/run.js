@@ -464,6 +464,51 @@ const TESTS = {
       await p.evaluate(() => { deny = true; return toggleAwake(); }); await wait(p, () => /できませんでした/.test(document.querySelector('#verNote.show')?.textContent)); ok('使えない端末では、入にしない', await p.evaluate(() => !Object.keys(state.awake).length)); return p;
     }],
   ],
+  snap: [   // 毎日の自動の控えと、1つだけ戻す
+    ['1日1回控え、新しい7日分だけ残す', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); const ids = () => p.evaluate(async () => (await readSnaps()).map(x => x.id));
+      await p.evaluate(() => takeSnap()); ok('ランチャーの設定しかなければ、控えない', !(await ids()).length);
+      await p.evaluate(async () => { localStorage.setItem('kb_a', '1'); localStorage.setItem('kb_ai_key', 'himitsu'); for (let i = 1; i <= 8; i++) await putSnap({ id: dayId(Date.now() - i * 864e5), t: Date.now() - i * 864e5, items: {}, loc: null }); await putSnap({ id: 'before:x', name: 'x', t: Date.now() - 9 * 864e5, items: {} }); await takeSnap(); });
+      const l = await ids(); ok('新しい7日分と今日', l.length === 7 && l[0] === await p.evaluate(() => dayId(Date.now())), l);
+      ok('中身は書き出しと同じで、鍵は入らない', await p.evaluate(async () => { const x = (await readSnaps())[0].items; return x.kb_a === '1' && !('kb_ai_key' in x) && !(CACHE_KEY in x); }));
+      await p.evaluate(async () => { localStorage.setItem('kb_a', '2'); snapDay = ''; await takeSnap(); }); ok('同じ日は上書きしない', await p.evaluate(async () => (await readSnaps())[0].items.kb_a) === '1');
+      await p.evaluate(() => openFullBackup()); await wait(p, () => document.querySelector('#bkLeft')); ok('書き出しに入らないものとして出さない', !(await p.locator('#bkLeft').innerText()).includes('launcher-snaps')); return p;
+    }],
+    ['選んだアプリだけを戻し、元にも戻せる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); }); const now = () => p.evaluate(() => ['kb_a', 'kb_b', 'kb_c', 'kb_ai_key', 'saifu_a', 'diaper_x', 'nazo'].map(k => localStorage.getItem(k)).join());
+      await p.evaluate(async () => { const s = (k, v) => localStorage.setItem(k, v); s('kb_a', 'A1'); s('kb_b', 'B1'); s('saifu_a', 'S1'); s('saifu_same', 'x'); s('diaper_x', 'D1'); s('nazo', 'N1'); s('hyoka_a', 'H'); await takeSnap(); s('kb_a', 'A2'); localStorage.removeItem('kb_b'); s('kb_c', 'C2'); s('kb_ai_key', 'K2'); s('saifu_a', 'S2'); s('diaper_x', 'D2'); s('nazo', 'N2'); await openOne(); });
+      await p.locator('.one-list button', { hasText: 'の控え' }).click(); await wait(p, () => document.querySelector('#oneApps')); const t = await p.locator('#oneApps').innerText();
+      ok('違いが分かり、共有のものと持ち主の分からないものは選べない', /家計簿\s*今と違う/.test(t) && /評価\s*今と同じ/.test(t) && /オムツ注文管理\s*共有の記録/.test(t) && !t.includes('nazo') && await p.locator('#oneApps button', { hasText: 'オムツ' }).isDisabled(), t);
+      await p.locator('#oneApps button', { hasText: '家計簿' }).click(); await wait(p, () => document.querySelector('#oneUndo'));
+      ok('家計簿だけが戻り、鍵は残る', await now() === 'A1,B1,,K2,S2,D2,N2', await now()); ok('確認が出る', said.some(x => x.includes('「家計簿」を') && x.includes('ほかのアプリは変わりません')), said);
+      await p.click('#oneUndo'); await wait(p, () => localStorage.getItem('kb_a') === 'A2'); ok('元に戻せる', await now() === 'A2,,C2,K2,S2,D2,N2', await now());
+      await p.evaluate(() => openOne()); ok('後からでも取り消せる', (await p.locator('#editBody').innerText()).includes('「家計簿」を戻す前の状態')); return p;
+    }],
+    ['書けない時は、今のまま変えない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); });
+      const r = await p.evaluate(async () => {
+        localStorage.setItem('kb_a', 'A2'); localStorage.setItem('kb_c', 'C2'); const o = ownerOf('kb_a'), src = { t: 1, items: { kb_a: 'A1', kb_big: 'x'.repeat(6e6) } }, now = () => ['kb_a', 'kb_c', 'kb_big'].map(k => localStorage.getItem(k)).join();
+        await askOne(src, o, 'x'); const a = now(), put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = () => { throw new Error('控えられない'); }; await askOne({ t: 1, items: { kb_a: 'A0' } }, o, 'x'); IDBObjectStore.prototype.put = put; return [a, now()];
+      });
+      ok('容量が足りない時', r[0] === 'A2,C2,', r); ok('戻す前の控えが取れない時', r[1] === 'A2,C2,', r); ok('知らせる', said.filter(x => x.includes('今のままです')).length === 2, said); return p;
+    }],
+    ['photo-location は本体ごと戻る・ファイルから1つだけ戻せる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), j = (t, n) => JSON.stringify({ records: Array(n).fill({ id: 1 }), folders: [], savedAt: t }); p.on('dialog', d => d.accept());
+      const set = (a, b, c) => p.evaluate(async ([a, b, c]) => { localStorage.setItem(LOC_KEY, a); const db = await locDb(true); await photoRun(db, 'readwrite', s => { s.put({ json: b, savedAt: c, mirrorAt: JSON.parse(a).savedAt }, 'state'); }, LOC_STORE); db.close(); }, [a, b, c]);
+      const n = () => p.evaluate(async () => JSON.parse((await readLoc()).json).records.length);
+      await set(j(100, 1), j(200, 5), 200); await p.evaluate(() => takeSnap()); await set(j(900, 0), j(900, 0), 900); await p.evaluate(() => openOne());
+      await p.locator('.one-list button', { hasText: 'の控え' }).click(); await p.locator('#oneApps button', { hasText: 'photo-location' }).click(); await wait(p, () => document.querySelector('#oneUndo')); ok('控えの本体が戻る', await n() === 5, await n());
+      await p.click('#oneUndo'); await p.waitForTimeout(300); ok('元に戻せる', await n() === 0, await n());
+      await p.evaluate(() => { localStorage.setItem('kb_a', 'A2'); localStorage.setItem('saifu_a', 'S2'); return openOne(); });
+      const f = { kind: 'hanecat-apps-backup', exportedAt: '2026-12-01T00:00:00Z', items: { kb_a: 'A0', kb_ai_key: 'warui', saifu_a: 'S0' } }; await p.setInputFiles('#oneFile', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(f)) });
+      await p.locator('#oneApps button', { hasText: '家計簿' }).click(); await wait(p, () => document.querySelector('#oneUndo')); ok('ファイルから、選んだものだけ', await p.evaluate(() => ['kb_a', 'saifu_a', 'kb_ai_key'].map(k => localStorage.getItem(k)).join()) === 'A0,S2,'); return p;
+    }],
+    ['シークレットの本は、合言葉なしでは出さない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); await p.evaluate(async ([i]) => { cache.apps['r/kakeibo.html'] = { ...cache.apps[i], id: 'r/kakeibo.html', title: 'ないしょ' }; state.folderOf['r/kakeibo.html'] = 's'; saveCache(); saveState(); localStorage.setItem('kb_a', '1'); localStorage.setItem('saifu_a', '1'); await takeSnap(); localStorage.setItem('kb_a', '2'); await putSnap({ id: 'before:家計簿', name: 'ないしょ', sample: 'kb_a', t: Date.now(), items: { kb_a: '1' } }); await openOne(); }, [id(5)]);
+      ok('戻す前の状態に出ない', !(await p.locator('#editBody').innerText()).includes('ないしょ')); await p.locator('.one-list button', { hasText: 'の控え' }).click(); await wait(p, () => document.querySelector('#oneApps')); const t = await p.locator('#oneApps').innerText(); ok('一覧に出ない', !/ないしょ|家計簿/.test(t) && t.includes('さいふ'), t);
+      await p.evaluate(() => closeSheet('editBg')); await p.fill('#q', 'ひみつ'); await p.evaluate(() => openOne()); await p.locator('.one-list button', { hasText: 'の控え' }).click(); await wait(p, () => document.querySelector('#oneApps')); ok('合言葉を入れている間は出る', (await p.locator('#oneApps').innerText()).includes('ないしょ')); return p;
+    }],
+  ],
   switch: [   // アプリからアプリへ・検索の改行
     ['🏠の長押しで、別の本へ移る', async (ctx, ok) => {
       const N = Date.now(), p = await open(ctx, { tab: 'all', state: { recent: [3, 5, 7, 4].map((n, i) => ({ id: id(n), t: N - 1000 * i })) } });
@@ -615,7 +660,7 @@ const TESTS = {
   menu: [   // 設定の画面
     ['3つの見出しに分かれ、どれも1画面に収まる', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); await p.evaluate(() => openMenu());
-      for (const [m, n] of [['tidy', 7], ['shelf', 5], ['data', 3]]) {
+      for (const [m, n] of [['tidy', 7], ['shelf', 5], ['data', 4]]) {
         await p.click(`.mtabs [data-m="${m}"]`);
         const r = await p.evaluate(() => { const e = document.querySelector('#menuBg .sheet'); return { over: e.scrollHeight - e.clientHeight, n: [...document.querySelectorAll('.mgrp button')].filter(b => b.offsetParent).length }; });
         ok(m, r.over <= 0 && r.n >= n - 1 && r.n <= n, r);
