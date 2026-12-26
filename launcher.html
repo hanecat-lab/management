@@ -484,6 +484,12 @@
   #light > div { position: fixed; inset: 0; pointer-events: none; z-index: 99; opacity: 0; transition: opacity .25s; }
   body:has(#bookFx.show) #light > div { z-index: 1550; }        /* 動いている本・見開きにも同じ光を当てる */
   body:has(#fbtns.show) #light > div { opacity: 0 !important; } /* アプリを使っている間は消す */
+  /* 夜の見開きで「このアプリを使う」の札を光らせる、まわりの明かり。位置と形は tagGlow() が決める */
+  #tagGlow { position: fixed; inset: 0; z-index: 1560; pointer-events: none; mix-blend-mode: screen; opacity: 0; visibility: hidden; }
+  #tagGlow.show { opacity: var(--w, 1); visibility: visible; transition: opacity .5s; }
+  #tagGlow.show::before { animation: tagBreath 3.2s ease-in-out infinite; }
+  #tagGlow::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse var(--rx) var(--ry) at var(--cx) var(--cy), rgba(255,200,80,.85), rgba(255,180,50,.38) 55%, rgba(255,170,40,0)); }
+  @keyframes tagBreath { 50% { opacity: .55; } }
   #light .lt-morning { mix-blend-mode: screen;
     background: radial-gradient(120% 70% at 0% 0%, rgba(255,226,170,.42), rgba(255,226,170,0) 62%),
                 linear-gradient(118deg, rgba(255,240,205,0) 26%, rgba(255,240,205,.16) 33%, rgba(255,240,205,0) 41%,
@@ -647,6 +653,7 @@
 <body>
 
 <div id="light" aria-hidden="true"><div class="lt-morning"></div><div class="lt-evening"></div><div class="lt-night"></div><div class="lt-lamp"></div></div>
+<div id="tagGlow" aria-hidden="true"></div>
 <div class="top">
   <div class="bar">
     <input type="search" id="q" placeholder="アプリを探す" oninput="render()" onkeydown="searchEnter(event)" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -2112,6 +2119,7 @@ function showBookBar(on) {
     document.getElementById('bbFav').textContent = state.favs.includes(bookState.a.id) ? '☆ 外す' : '★ よく使う';
     resetHide();
   }
+  tagGlow();
 }
 let hideTimer = null;
 function resetHide() {
@@ -3120,7 +3128,24 @@ function updateLight() {
   const w = lightWeights(hourNow());
   const set = (c, v) => { const e = box.querySelector(c); e.style.opacity = v; e.style.display = v ? '' : 'none'; };
   set('.lt-morning', w.morning); set('.lt-evening', w.evening); set('.lt-night', w.night); set('.lt-lamp', w.night);
+  tagGlow();
 }
+// 夜は、見開きの「このアプリを使う」の札を光らせる。部屋の暗がりから札の形だけを切り抜き、まわりに明かりを足す
+function tagGlow() {
+  const tag = document.body.classList.contains('bookopen') && document.querySelector('#bookFx .tag.use:not(.loading)'), w = lightWeights(hourNow()).night, g = document.getElementById('tagGlow');
+  let hole = '';
+  if (tag && w > 0) {   // 札は立体の本の上で傾いているので、四隅に目印を置いて、画面の上の位置を測る
+    const pts = [['left', 'top'], ['right', 'top'], ['right', 'bottom'], ['left', 'bottom']].map(c => {
+      const m = document.createElement('i'); m.style.cssText = `position:absolute;width:0;height:0;${c.map(x => x + ':-1px').join(';')}`; tag.appendChild(m);
+      const r = m.getBoundingClientRect(); m.remove(); return `${r.left.toFixed(1)}px ${r.top.toFixed(1)}px`;
+    });
+    hole = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${pts.join(', ')}, ${pts[0]})`;
+    const r = tag.getBoundingClientRect(); Object.entries({ '--w': w, '--cx': r.left + r.width / 2 + 'px', '--cy': r.top + r.height / 2 + 'px', '--rx': r.width * .78 + 'px', '--ry': r.height * 1.35 + 'px' }).forEach(([k, v]) => g.style.setProperty(k, v));
+  }
+  [g, ...document.querySelectorAll('#light .lt-evening, #light .lt-night')].forEach(e => { e.style.clipPath = hole; });
+  g.classList.toggle('show', !!hole);
+}
+addEventListener('resize', tagGlow);
 updateLight(); setInterval(updateLight, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLight(); });
 

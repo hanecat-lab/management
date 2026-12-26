@@ -81,6 +81,17 @@ const TESTS = {
       ok('開いた日が残る', await p.evaluate(i => state.opens[i].length === 1 && state.recent[0].id === i, id(1)));
       return p;
     }]),
+    ['夜だけ、見開きの「このアプリを使う」を光らせる', async (ctx, ok) => {
+      const lit = p => p.evaluate(() => { const g = document.querySelector('#tagGlow'), n = document.querySelector('.lt-night').style.clipPath; return [g.classList.contains('show'), n]; });
+      const p = await open(ctx, { tab: 'all', query: '?light=night' }); ok('棚では光らない', !(await lit(p))[0]);
+      await pull(p, 3); const [on, clip] = await lit(p); ok('見開きで光る', on && clip.startsWith('polygon'), clip);
+      const r = await p.locator('.tag.use').boundingBox(), n = clip.match(/[\d.]+px [\d.]+px/g).map(x => x.split(' ').map(parseFloat)).slice(-5), xs = n.map(a => a[0]), ys = n.map(a => a[1]);
+      ok('札の形に合う', [Math.min(...xs) - r.x, Math.max(...xs) - r.x - r.width, Math.min(...ys) - r.y, Math.max(...ys) - r.y - r.height].every(d => Math.abs(d) < 2), [n, r]);
+      await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await wait(p, () => bookState && bookState.phase === 'loading'); ok('押すと消える', (await lit(p)).join() === 'false,'); await wait(p, () => document.getElementById('fbtns').classList.contains('show')); await back(p); await quiet(p);
+      await pull(p, 3); await p.click('#bookBar .main'); ok('棚に戻しても消える', (await lit(p)).join() === 'false,'); await quiet(p);
+      const q = await open(ctx, { tab: 'all', query: '?light=day' }); await pull(q, 3); ok('昼は光らない', (await lit(q)).join() === 'false,');
+      return p;
+    }],
     ['使わずに棚へ戻すと、開いた記録は付かない', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' });
       await pull(p, 3); await p.click('#bookBar .main'); await quiet(p);
