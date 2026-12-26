@@ -335,8 +335,8 @@ const TESTS = {
       await p.evaluate(([i, url, s, r]) => { Object.assign(cache.apps[i], { url, sha: s, revised: r }); saveCache(); openApp(i); }, [id(3), u, sha(body), how === 'fresh' ? 1 : 0]);
       const f = p.frameLocator('#frameWrap iframe').locator('button'); for (let i = 0; i < 3; i++) await f.click();
       await p.evaluate(() => { document.querySelector('#frameWrap iframe').contentWindow.eval("Promise.reject(new TypeError('約束'))"); }); await wait(p, () => errs.length >= 5);
-      await p.evaluate(() => openSwitch()); ok('件数が出る', (await p.locator('#swBox .cond').innerText()).includes('エラー 5件'), await p.locator('#swBox .cond').innerText());
-      await p.click('#swBox .cond'); await p.click('#condBody .primary'); await wait(p, () => /コピーしました/.test(document.querySelector('#condBody .primary').textContent));
+      await p.evaluate(() => openSwitch()); ok('件数が出る', (await p.locator('#swBox .cond').last().innerText()).includes('エラー 5件'), await p.locator('#swBox .cond').last().innerText());
+      await p.locator('#swBox .cond').last().click(); await p.click('#condBody .primary'); await wait(p, () => /コピーしました/.test(document.querySelector('#condBody .primary').textContent));
       const t = await p.evaluate(() => navigator.clipboard.readText());
       ok('アプリと版', t.includes('本3（r/a3.html）') && t.includes('版: 120 / 公開'), t);
       ok('読み込みの初めのエラーと行', /early is not defined ― x-cond-\w+\.html の 1行目/.test(t), t);
@@ -369,6 +369,43 @@ const TESTS = {
       const p = await open(ctx, { tab: 'all' });
       const r = await p.evaluate(([a, b]) => { let n = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (...x) { n++; return o.apply(this, x); }; for (let i = 0; i < 500; i++) noteErr(a, 'エラー', 'e' + i, ''); noteErr(b, 'エラー', 'x', ''); return { n, a: errs.filter(x => x.id === a).map(x => x.m), all: errs.length }; }, [id(3), id(4)]);
       ok('新しい20件だけ残す', r.a.length === 20 && r.a[19] === 'e499' && r.all === 21, r); ok('書き込みは1回', r.n === 1, r.n);
+      return p;
+    }],
+  ],
+  todo: [   // 直したい所のメモ
+    ['アプリを閉じずに書き、まとめてコピーし、直ったら消せる', async (ctx, ok) => {
+      await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } }), saved = () => p.evaluate(() => JSON.parse(localStorage.getItem(APP_KEY)).todos), row = t => p.locator('.td-r', { hasText: t });
+      const clip = async () => { await p.click('#todoBody [data-do=copy]'); await p.click('#condBody .primary'); await wait(p, () => /コピーしました/.test(document.querySelector('#condBody .primary').textContent)); const t = await p.evaluate(() => navigator.clipboard.readText()); await p.click('#condBody .acts button'); return t; };
+      await p.evaluate(i => { cache.apps[i].sha = 'abcdef1234'; openApp(i); openSwitch(); }, id(3)); await p.locator('#swBox .cond').first().click();
+      await p.fill('#tdText', '<b>1つ目</b>\n2行目'); await p.click('#todoBody [data-do=add]');
+      ok('記号もそのまま出る', (await row('1つ目').innerText()).includes('<b>1つ目</b>')); ok('欄が空になる', await p.inputValue('#tdText') === '');
+      await p.fill('#tdText', '書きかけ'); await p.click('#todoBody [data-do=close]'); ok('アプリは開いたまま', await p.evaluate(() => !!current && !document.querySelector('.sheet-bg.show')));
+      await p.evaluate(i => openTodos(i), id(3)); ok('書きかけが残る', await p.inputValue('#tdText') === '書きかけ');
+      let t = await clip(); ok('書きかけも入れ、書いた順に、版と調子を付ける', /【本3】の直したい所（r\/a3\.html）\n1\. <b>1つ目<\/b>\n   2行目（.*印 abcdef1）\n2\. 書きかけ/.test(t) && t.includes('― アプリの調子 ―\nアプリ: 本3'), t);
+      ok('コピー済みになる', (await saved()).every(x => x.s > 0) && (await row('1つ目').innerText()).includes('コピー済み'));
+      await p.fill('#tdText', '3つ目'); t = await clip(); ok('次は新しい分だけ', t.includes('1. 3つ目') && !t.includes('1つ目</b>'), t);
+      await row('書きかけ').locator('[data-do=again]').click(); t = await clip(); ok('選べば、もう一度入る', t.includes('1. 書きかけ') && !t.includes('3つ目'), t);
+      await row('3つ目').locator('[data-do=done]').click(); ok('直ったら消える', (await saved()).length === 2);
+      await row('3つ目').locator('[data-do=undo]').click(); ok('閉じるまでは戻せる', (await saved()).length === 3);
+      await row('3つ目').locator('[data-do=done]').click(); await p.click('#todoBody [data-do=close]'); await p.evaluate(() => { closeApp(); openMenu(); });
+      ok('設定に件数が出る', await p.locator('#todoCount').innerText() === '(2)'); await p.click('#todoCount'); ok('全アプリの分が出る', await p.locator('.td-r').count() === 2 && (await p.locator('.td-h').innerText()).includes('本3'));
+      return p;
+    }],
+    ['シークレットの本のメモは出さない・本の引っ越しと前のバックアップでも残る', async (ctx, ok) => {
+      const N = Date.now(), p = await open(ctx, { tab: 'all', state: { todos: [3, 5].map(n => ({ k: 'k' + n, id: id(n), m: 'メモ' + n, t: N, v: '', s: 0 })) } }); p.on('dialog', d => d.accept());
+      await p.evaluate(() => openTodos()); const t = await p.locator('#todoBody').innerText(); ok('シークレットの分は出ない', t.includes('メモ3') && !/メモ5|本5/.test(t), t);
+      await p.evaluate(i => { closeSheet('todoBg'); openTodos(i); }, id(5)); ok('シークレットの本では開かない', !(await p.locator('#todoBg.show').count()));
+      ok('引っ越しても付いてくる', await p.evaluate(([a, b]) => { moveBook(a, b, false); saveState(); return state.todos[0].id; }, [id(3), id(4)]) === id(4));
+      const old = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem(APP_KEY)); delete d.todos; return JSON.stringify(d); });
+      await Promise.all([p.waitForNavigation(), p.setInputFiles('#import-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(old) })]); await wait(p, () => typeof cats !== 'undefined');
+      ok('メモのないファイルを復元しても、今のメモが残る', await p.evaluate(() => state.todos.length) === 2);
+      return p;
+    }],
+    ['保存できない時は、書きかけのまま知らせる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); let said = ''; p.on('dialog', d => { said = d.message(); d.accept(); });
+      await p.evaluate(i => { openTodos(i); Storage.prototype.setItem = () => { throw new Error('full'); }; }, id(3)); await p.fill('#tdText', '大事'); await p.click('#todoBody [data-do=add]');
+      ok('知らせる', said.includes('書き留められませんでした'), said); ok('消えない', await p.inputValue('#tdText') === '大事' && await p.evaluate(() => !state.todos.length));
       return p;
     }],
   ],
@@ -523,7 +560,7 @@ const TESTS = {
   menu: [   // 設定の画面
     ['3つの見出しに分かれ、どれも1画面に収まる', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); await p.evaluate(() => openMenu());
-      for (const [m, n] of [['tidy', 6], ['shelf', 5], ['data', 3]]) {
+      for (const [m, n] of [['tidy', 7], ['shelf', 5], ['data', 3]]) {
         await p.click(`.mtabs [data-m="${m}"]`);
         const r = await p.evaluate(() => { const e = document.querySelector('#menuBg .sheet'); return { over: e.scrollHeight - e.clientHeight, n: [...document.querySelectorAll('.mgrp button')].filter(b => b.offsetParent).length }; });
         ok(m, r.over <= 0 && r.n >= n - 1 && r.n <= n, r);

@@ -197,7 +197,14 @@
   #swBox button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 6px; border: 0; border-top: 1px solid #e6dcc6; border-radius: 0; background: none; color: inherit; text-align: left; font-size: .9rem; }
   #swBox button span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #swBox .cond { margin-top: 6px; font-size: .8rem; color: var(--text2); }
-  #condBg { z-index: 1004; }   /* アプリの上に出す */
+  #swBox .cond + .cond { margin-top: 0; }
+  #todoBg { z-index: 1004; } #condBg { z-index: 1005; }   /* アプリの上に出す。コピーの画面は、メモの画面の上 */
+  .td-h { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: .85rem; font-weight: 600; }
+  .td-r { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .9rem; line-height: 1.5; }
+  .td-r > div { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .td-r small { display: block; color: var(--text2); font-size: .7rem; }
+  .td-r button { flex: none; padding: 6px 10px; font-size: .75rem; }
+  .td-r.done > div { color: var(--text2); text-decoration: line-through; }
   #condText { height: 46vh; font-size: 16px; line-height: 1.5; }   /* 16px より小さいと、iPhone が押した時に拡大する */
   #swBox .ic { flex: none; width: 36px; height: 36px; border-radius: 9px; font-size: 16px; }
   #diag { position: fixed; z-index: 1002; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 40px);
@@ -654,6 +661,7 @@
       <button onclick="closeSheet('menuBg'); createFolder()">フォルダーを作る</button>
       <button id="secretBtn" onclick="closeSheet('menuBg'); createSecret()">🔒 シークレットフォルダーを作る</button>
       <button onclick="closeSheet('menuBg'); openHidden()">非表示のアプリ <span id="hiddenCount"></span></button>
+      <button onclick="closeSheet('menuBg'); openTodos()">✏️ 直したい所のメモ <span id="todoCount"></span></button>
       <button id="resumeBtn" onclick="toggleResume()"></button>
       <button onclick="closeSheet('menuBg'); refresh(true)">一覧を今すぐ更新</button>
     </div>
@@ -727,11 +735,12 @@
   <button class="main" onclick="shelveBook()">棚に戻す</button>
 </div>
 <div id="fbtns" class="tl">
-  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・調子をコピー）">🏠</button>
+  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・直したい所・調子）">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
   <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
 </div>
 <div class="sheet-bg" id="condBg" onclick="if(event.target===this)closeSheet('condBg')"><div class="sheet" id="condBody"></div></div>
+<div class="sheet-bg" id="todoBg" onclick="if(event.target===this)closeSheet('todoBg')"><div class="sheet" id="todoBody"></div></div>
 <div id="swBg" onclick="if(event.target===this)closeSwitch()"><div id="swBox"></div></div>
 <div id="diag"><table id="diagTable"></table></div>
 
@@ -796,6 +805,7 @@ const STATE_SHAPE = {
   order: isIds, favs: isIds, recent: v => Array.isArray(v) && v.every(r => isMap(r) && typeof r.id === 'string'),
   folders: v => Array.isArray(v) && v.every(f => isMap(f) && typeof f.id === 'string' && typeof f.name === 'string'),
   names: isMap, hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
+  todos: v => Array.isArray(v) && v.every(x => isMap(x) && ['k', 'id', 'm'].every(n => typeof x[n] === 'string') && Number.isFinite(x.t)),
 };
 function loadState() {
   try {
@@ -823,7 +833,7 @@ function loadCache() {
 function saveCache() { return store(CACHE_KEY, cache); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
-                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {} }, loadState());
+                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {}, todos: [] }, loadState());
 if (!state.opensSince) { state.opensSince = Date.now(); saveState(); }   // 開いた日の記録を始めた日（埃はここから数える）
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
@@ -920,6 +930,7 @@ function carryOver(old, found) {
 }
 function moveBook(from, to, all) {   // all でなければ（移った先を自分で整えてあれば）、使った日だけを足す
   ['names', 'memos', 'folderOf', 'hidden'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
+  state.todos.forEach(x => { if (x.id === from) x.id = to; });
   if (all && state.favs.includes(from) && !state.favs.includes(to)) state.favs[state.favs.indexOf(from)] = to;
   state.favs = state.favs.filter(id => id !== from);
   if (all && state.order.includes(from)) { state.order = state.order.filter(id => id !== to); state.order[state.order.indexOf(from)] = to; }
@@ -2019,6 +2030,7 @@ function openMenu() {
   document.getElementById('decoBtn').textContent = state.deco === false ? '🎍 季節の飾り：なし → 飾る' : '🎍 季節の飾り：あり → しまう';
   document.getElementById('resumeBtn').textContent = state.resumeBar === false ? '📖 「続きを開く」の案内：出さない → 出す' : '📖 「続きを開く」の案内：出す → 出さない';
   document.getElementById('viewBtn').textContent = state.view === 'grid' ? '表示：アイコン一覧 → 本棚にする' : '表示：本棚 → アイコン一覧にする';
+  document.getElementById('todoCount').textContent = `(${todosOf().length})`;
   document.getElementById('hiddenCount').textContent = '(' + Object.keys(state.hidden).filter(id => cache.apps[id] && !isSecret(id)).length + ')';
   document.getElementById('secretBtn').style.display = secretFolder() ? 'none' : '';   // 作った後は出さない
   const bd = daysSinceBackup();
@@ -2310,7 +2322,8 @@ function openSwitch() {
   const l = switchList(), box = document.getElementById('swBox');
   box.className = state.pos || 'tl';
   box.innerHTML = '<p>ほかの本へ移る</p>' + (l.map(a => `<button data-id="${esc(a.id)}"><span class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : esc([...nameOf(a)][0] || '?')}</span><span>${esc(nameOf(a))}</span></button>`).join('') || '<p>最近使った本は、まだありません</p>');
-  if (!isSecret(current.id)) { const n = errs.filter(x => x.id === current.id && x.s === openedAt).length; box.innerHTML += `<button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
+  if (!isSecret(current.id)) { const n = errs.filter(x => x.id === current.id && x.s === openedAt).length; const m = todosOf(current.id).length;
+    box.innerHTML += `<button class="cond" onclick="closeSwitch(); openTodos(current.id)">✏️ 直したい所を書く${m ? `（今 ${m}件）` : ''}</button><button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
   box.querySelectorAll('button[data-id]').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
   document.getElementById('swBg').classList.add('show');
 }
@@ -2475,6 +2488,7 @@ function deviceName(ua, touch, side) {   // デスクトップ用の表示では
   const m = /iPhone|iPad|iPod/.exec(ua); if (m) return m[0];
   return /Macintosh/.test(ua) && touch > 1 ? (side < 600 ? 'iPhone' : 'iPad') + '（デスクトップ用の表示）' : '';
 }
+const deviceLines = () => [`端末: ${[deviceName(navigator.userAgent, navigator.maxTouchPoints, Math.min(screen.width, screen.height)), navigator.userAgent].filter(Boolean).join(' / ')}`, `ランチャー: ver ${APP_VERSION}`];
 function conditionText() {
   const a = current, on = q => matchMedia(q).matches, yn = b => b ? 'オン' : 'オフ', at = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   let ver = '', pub = '', size = `${innerWidth}×${innerHeight}`, font = '';
@@ -2495,21 +2509,77 @@ function conditionText() {
     `画面: ${size}（端末 ${screen.width}×${screen.height}、${devicePixelRatio}倍）/ ${on('(display-mode: standalone)') || navigator.standalone ? 'ホーム画面から起動' : 'ブラウザで起動'}`,
     `設定: ダークモード ${yn(on('(prefers-color-scheme: dark)'))} / 視差効果を減らす ${yn(on('(prefers-reduced-motion: reduce)'))}${font}`,
     `通信: ${navigator.onLine ? 'つながっている' : '圏外'} / 保存場所: 約${Math.round(used / 1000)}千文字を使用${storeFull ? '（いっぱい）' : storeLow ? '（残りわずか）' : ''}`,
-    `端末: ${[deviceName(navigator.userAgent, navigator.maxTouchPoints, Math.min(screen.width, screen.height)), navigator.userAgent].filter(Boolean).join(' / ')}`, `ランチャー: ver ${APP_VERSION}`].join('\n');
+    ...deviceLines()].join('\n');
 }
-function openCondition() {
-  closeSwitch(); if (!current || isSecret(current.id)) return;
-  document.getElementById('condBody').innerHTML = `<h3>🩺 アプリの調子</h3>
+function openCondition(text, copied) {   // text: 調子の代わりに出す内容。copied: コピーできた時にすること
+  closeSwitch(); if (!text && (!current || isSecret(current.id))) return;
+  condDone = copied || null;
+  document.getElementById('condBody').innerHTML = `<h3>${text ? '✏️ 直したい所をコピー' : '🩺 アプリの調子'}</h3>
     <label for="condText">この内容をコピーします。見せたくない所があれば、消してから押してください</label><textarea id="condText" spellcheck="false"></textarea>
     <div class="acts"><button onclick="closeSheet('condBg')">閉じる</button><button class="primary" onclick="copyCondition(this)">コピー</button></div>`;
-  document.getElementById('condText').value = conditionText();
+  document.getElementById('condText').value = text || conditionText();
   document.getElementById('condBg').classList.add('show');
 }
+let condDone = null;
 async function copyCondition(b) {   // コピーできない時は、全部を選んだ状態にして手で写せるようにする
   const t = document.getElementById('condText');
-  try { await navigator.clipboard.writeText(t.value); b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1600); }
+  try { await navigator.clipboard.writeText(t.value); if (condDone) condDone(); b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1600); }
   catch (e) { t.focus(); t.setSelectionRange(0, t.value.length); }
 }
+
+// ===== 直したい所のメモ =====
+// 使っているアプリを閉じずに書き留め、まとめてコピーする。state.todos = [{ k: 印, id: アプリ, m: 内容, t: 書いた時刻, v: その時の GitHub の印, s: コピーした時刻（まだなら 0） }]
+// 「直った」を押したら消す。画面を閉じるまでは戻せる。シークレットの本では書けず、後からシークレットにした本の分も出さない
+let todoId = '', todoDone = [], todoDraft = {};
+const todosOf = id => state.todos.filter(x => (!id || x.id === id) && !isSecret(x.id));
+const todoName = id => cache.apps[id] ? nameOf(cache.apps[id]) : id;
+function openTodos(id) {   // id がなければ、全アプリの分をまとめて出す
+  if (id && isSecret(id)) return;
+  todoId = id || ''; todoDone = []; drawTodos();
+  document.getElementById('todoBg').classList.add('show');
+}
+function drawTodos() {
+  const l = [...todosOf(todoId), ...todoDone].sort((x, y) => y.t - x.t), n = todosOf(todoId).filter(x => !x.s).length, ids = todoId ? [todoId] : [...new Set(l.map(x => x.id))];
+  const row = x => { const done = todoDone.includes(x);
+    return `<div class="td-r${done ? ' done' : ''}" data-k="${esc(x.k)}"><div>${esc(x.m)}<small>${changeDay(x.t)}${x.s ? ` ・ ${changeDay(x.s)} にコピー済み` : ''}</small></div>
+      ${done ? '<button data-do="undo">戻す</button>' : (x.s ? '<button data-do="again">もう一度送る</button>' : '') + '<button data-do="done">直った</button>'}</div>`; };
+  document.getElementById('todoBody').innerHTML = `<h3>✏️ ${todoId ? esc(todoName(todoId)) + ' の直したい所' : '直したい所のメモ'}</h3>` +
+    (todoId ? '<textarea id="tdText" maxlength="1000" placeholder="例: 保存のボタンが小さくて押しにくい"></textarea><button data-do="add" style="width:100%">書き留める</button>' : '') +
+    ids.map(i => (todoId ? '' : `<div class="td-h"><span>${esc(todoName(i))}</span>${cache.apps[i] ? `<button data-do="write" data-id="${esc(i)}">＋ 書く</button>` : ''}</div>`) + l.filter(x => x.id === i).map(row).join('')).join('') +
+    (l.length || todoId ? '' : '<div class="empty">まだありません。アプリを開いて🏠を長押しすると書けます</div>') +
+    `<div class="acts"><button data-do="close">閉じる</button><button class="primary" data-do="copy">まとめてコピー${n ? `（${n}件）` : ''}</button></div>`;
+  const t = document.getElementById('tdText'); if (t) { t.value = todoDraft[todoId] || ''; t.oninput = () => { todoDraft[todoId] = t.value; }; }   // 書きかけは、閉じても残す
+}
+function addTodo() {   // 保存できなければ、書きかけのまま残す
+  const m = (todoDraft[todoId] || '').trim(), x = { k: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), id: todoId, m, t: Date.now(), v: ((cache.apps[todoId] || {}).sha || '').slice(0, 7), s: 0 };
+  if (!todoId || !m) return true;
+  state.todos.push(x);
+  if (!saveState()) { state.todos.pop(); alert('保存場所がいっぱいで、書き留められませんでした。'); return false; }
+  delete todoDraft[todoId]; return true;
+}
+function todoText(l) {   // アプリごとに、書いた順で並べる
+  return [...new Set(l.map(x => x.id))].map(id => `【${todoName(id)}】の直したい所（${id}）\n` +
+    l.filter(x => x.id === id).sort((x, y) => x.t - y.t).map((x, i) => `${i + 1}. ${x.m.replace(/\n/g, '\n   ')}（${changeDay(x.t)}${x.v ? '、GitHub の印 ' + x.v : ''}）`).join('\n')).join('\n\n');
+}
+function copyTodos() {   // 書きかけがあれば、書き留めてから。中身を見せ、コピーできたら「コピー済み」にする
+  if (!addTodo()) return;
+  const l = todosOf(todoId).filter(x => !x.s); drawTodos();
+  if (!l.length) return alert('まだコピーしていないメモはありません。コピー済みのものは「もう一度送る」を押すと入ります。');
+  openCondition(`${todoText(l)}\n\n${todoId && current && current.id === todoId ? '― アプリの調子 ―\n' + conditionText() : deviceLines().join('\n')}`, () => { l.forEach(x => { x.s = Date.now(); }); saveState(); drawTodos(); });
+}
+document.getElementById('todoBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-do]'), k = b && b.closest('[data-k]'), act = b && b.dataset.do; if (!b) return;
+  const x = k && [...state.todos, ...todoDone].find(y => y.k === k.dataset.k);
+  if (act === 'close') return closeSheet('todoBg');
+  if (act === 'copy') return copyTodos();
+  if (act === 'write') return openTodos(b.dataset.id);
+  if (act === 'add') { if (!addTodo()) return; }
+  else if (!x) return;
+  else if (act === 'done') { state.todos = state.todos.filter(y => y !== x); todoDone.push(x); saveState(); }
+  else if (act === 'undo') { todoDone = todoDone.filter(y => y !== x); state.todos.push(x); saveState(); }
+  else if (act === 'again') { x.s = 0; saveState(); }
+  const s = document.getElementById('todoBody'), y = s.scrollTop; drawTodos(); s.scrollTop = y;
+});
 
 // ===== 観測用（?diag=1） =====
 function toggleDiag() {
@@ -2582,6 +2652,7 @@ function importData(ev) {
       if (ng) { alert(ng + '\n今の設定は変えていません。'); return; }
       if (!confirm('現在の設定を取り込んだ内容で上書きします。よろしいですか？\n（今の設定は控えておくので、⚙︎ →「データ」から元に戻せます）')) return;
       keepBefore();
+      if (!('todos' in data)) data.todos = state.todos;   // 直したい所のメモがなかった頃のファイルなら、今のメモを残す
       if (!saveState(data)) throw new Error('保存場所がいっぱいです');
       location.reload();
     } catch (e) { alert('読み込みに失敗しました: ' + e.message); }
