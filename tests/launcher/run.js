@@ -402,6 +402,24 @@ const TESTS = {
       ok('メモのないファイルを復元しても、今のメモが残る', await p.evaluate(() => state.todos.length) === 2);
       return p;
     }],
+    ...['shelf', 'grid'].map(view => [`改訂されたら、新しい版で開けた時に1度だけ、直ったかを聞く（${view}）`, async (ctx, ok) => {
+      const u = `/x-fix-${view}.html`, N = Date.now(), NEW = page('新しい版'); let live = page('前の版'); LIVE[u] = () => ({ body: live, at: N - 6e4 });
+      await ctx.route(/api\.github\.com.*trees/, r => r.fulfill({ json: { tree: [{ path: 'a0.html', sha: sha(NEW) }] } }));
+      const T = (k, i, s) => ({ k, id: id(i), m: 'メモ' + k, t: N - 9e6, v: '', s });
+      const p = await open(ctx, { tab: 'all', state: { view, todos: [T('済み', 0, N - 8e6), T('まだ', 0, 0), T('後', 0, N + 9e6), T('別', 1, N - 8e6)] } });
+      await p.evaluate(([i, url, s]) => { Object.assign(cache.apps[i], { url, sha: s, revised: Date.now() }); saveCache(); }, [id(0), u, sha(NEW)]);
+      const go = async want => { if (view === 'grid') await p.evaluate(i => openApp(i), id(0)); else await use(p, 0);
+        await wait(p, t => document.querySelector('#frameWrap iframe')?.contentDocument?.title === t && document.querySelector('#frameWrap iframe').contentDocument.readyState === 'complete', want); await p.waitForTimeout(400); }, shown = () => p.locator('#fixAsk.show').count();
+      const leave = async () => { await p.evaluate(() => closeApp()); await quiet(p); };
+      await go('前の版'); await wait(p, () => document.querySelector('#verNote.show')); ok('公開の途中なら、まだ聞かない', !(await shown())); await leave();
+      live = NEW; await go('新しい版'); ok('新しい版で開けたら聞く', await shown() === 1); ok('コピーした後に改訂された分だけ数える', (await p.locator('#fixAsk').innerText()).includes('直したい所 1件'), await p.locator('#fixAsk').innerText());
+      await p.locator('#fixAsk button').first().click(); ok('押すとメモが出て、知らせは消える', await p.locator('#todoBg.show').count() === 1 && !(await shown()) && await p.locator('.td-r').count() === 3);
+      await p.locator('.td-r', { hasText: 'メモ済み' }).locator('[data-do=done]').click(); await p.click('#todoBody [data-do=close]'); ok('直ったら消える', await p.evaluate(() => state.todos.length) === 3); await leave();
+      await go('新しい版'); ok('次に開いた時は聞かない', !(await shown()));
+      await p.evaluate(i => { state.todos[0].s = 1; closeApp(); cache.apps[i].revised = Date.now(); }, id(0)); await quiet(p); await go('新しい版'); ok('また改訂されたら聞く', await shown() === 1);
+      await leave(); ok('閉じると消える', !(await shown()));
+      return p;
+    }]),
     ['保存できない時は、書きかけのまま知らせる', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); let said = ''; p.on('dialog', d => { said = d.message(); d.accept(); });
       await p.evaluate(i => { openTodos(i); Storage.prototype.setItem = () => { throw new Error('full'); }; }, id(3)); await p.fill('#tdText', '大事'); await p.click('#todoBody [data-do=add]');

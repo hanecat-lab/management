@@ -178,6 +178,11 @@
   /* アプリの版についての短い知らせ。アプリの操作は妨げない */
   #verNote { position: fixed; z-index: 1650; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 76px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 9px 14px;
     border-radius: 8px; background: rgba(40,30,22,.9); color: #fdf8ec; font-size: .8rem; line-height: 1.5; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  /* 直したアプリを開いた時の、メモの知らせ。本を開く動きの間は、本の後ろに隠れている */
+  #fixAsk { position: fixed; z-index: 1002; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 76px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); display: none; border-radius: 8px; background: rgba(40,30,22,.94); }
+  #fixAsk.show { display: flex; }
+  #fixAsk button { padding: 11px 14px; border: 0; background: none; color: #fdf8ec; font-size: .82rem; line-height: 1.5; text-align: left; }
+  #fixAsk button + button { flex: none; border-left: 1px solid rgba(253,248,236,.25); border-radius: 0; }
   #verNote.show { opacity: 1; visibility: visible; }
   #fbtns { position: fixed; z-index: 1001; display: none; gap: 2px; }
   #fbtns.show { display: flex; }
@@ -727,6 +732,7 @@
 <!-- アプリ表示 -->
 <div id="frameWrap"></div>
 <div id="verNote" role="status"></div>
+<div id="fixAsk" role="status"><button onclick="openTodos(current && current.id)"></button><button aria-label="閉じる" onclick="hideFixAsk()">✕</button></div>
 <div id="bookFx" onclick="onFxClick(event)"></div>
 <div id="bookBar">
   <button id="bbFav" onclick="bookFav()">★ よく使う</button>
@@ -2174,7 +2180,7 @@ function openApp(id, fromEl) {
   if (!navigator.onLine && !offOk.has(id) && !confirm(`いまは圏外のようです。「${nameOf(a)}」は開けないかもしれません。\n開きますか？`)) return;
   const rev = navigator.onLine && a.revised;   // 圏外では変更点を読めないので、帯を残す
   if (rev) {   // 開いたら改訂の帯を外す
-    a.revised = 0; a.unsure = Date.now(); saveCache(); revisedTab();
+    a.revised = 0; a.unsure = Date.now(); saveCache(); revisedTab(); markFixed(id, rev);
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
   if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
@@ -2274,7 +2280,7 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
   const f = document.createElement('iframe');   // 開くたびに作り直し、履歴が積み重ならないようにする
   f.setAttribute('allow', 'camera; microphone; fullscreen; autoplay; display-capture; clipboard-read; clipboard-write; geolocation; screen-wake-lock');
   f.setAttribute('allowfullscreen', '');
-  verNote(''); openedAt = Date.now();
+  verNote(''); hideFixAsk(); openedAt = Date.now();
   if (job === undefined) job = checkFresh(a);
   const done = () => {   // 栞紐の札を「読み込みました」にする
     const t = document.querySelector('#bookFx .tag.loading');
@@ -2290,6 +2296,7 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
     });
     wrap.appendChild(f); watchSound(f); watchErrors(f, id);
   }
+  loaded.then(() => askFixed(id));
   wrap.classList.add('show');
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
   wrap.style.transition = 'none'; wrap.style.opacity = viaBook ? '0' : '1'; wrap.style.zIndex = ''; wrap.style.willChange = viaBook ? 'opacity' : '';
@@ -2349,7 +2356,7 @@ function closeApp() {
   wrap.classList.remove('show');
   document.getElementById('fbtns').className = state.pos || 'tl';
   document.getElementById('diag').classList.remove('show');
-  current = null; markOpen(null); verNote('');
+  current = null; markOpen(null); verNote(''); hideFixAsk();
   lockSecret();   // アプリから戻ったらシークレットは隠す
   render();
   if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す
@@ -2528,14 +2535,14 @@ async function copyCondition(b) {   // コピーできない時は、全部を�
 }
 
 // ===== 直したい所のメモ =====
-// 使っているアプリを閉じずに書き留め、まとめてコピーする。state.todos = [{ k: 印, id: アプリ, m: 内容, t: 書いた時刻, v: その時の GitHub の印, s: コピーした時刻（まだなら 0） }]
+// 使っているアプリを閉じずに書き留め、まとめてコピーする。state.todos = [{ k: 印, id: アプリ, m: 内容, t: 書いた時刻, v: その時の GitHub の印, s: コピーした時刻（まだなら 0）, r: コピーした後に改訂され、まだ知らせていなければ 1 }]
 // 「直った」を押したら消す。画面を閉じるまでは戻せる。シークレットの本では書けず、後からシークレットにした本の分も出さない
 let todoId = '', todoDone = [], todoDraft = {};
 const todosOf = id => state.todos.filter(x => (!id || x.id === id) && !isSecret(x.id));
 const todoName = id => cache.apps[id] ? nameOf(cache.apps[id]) : id;
 function openTodos(id) {   // id がなければ、全アプリの分をまとめて出す
   if (id && isSecret(id)) return;
-  todoId = id || ''; todoDone = []; drawTodos();
+  hideFixAsk(); todoId = id || ''; todoDone = []; drawTodos();
   document.getElementById('todoBg').classList.add('show');
 }
 function drawTodos() {
@@ -2565,8 +2572,22 @@ function copyTodos() {   // 書きかけがあれば、書き留めてから。�
   if (!addTodo()) return;
   const l = todosOf(todoId).filter(x => !x.s); drawTodos();
   if (!l.length) return alert('まだコピーしていないメモはありません。コピー済みのものは「もう一度送る」を押すと入ります。');
-  openCondition(`${todoText(l)}\n\n${todoId && current && current.id === todoId ? '― アプリの調子 ―\n' + conditionText() : deviceLines().join('\n')}`, () => { l.forEach(x => { x.s = Date.now(); }); saveState(); drawTodos(); });
+  openCondition(`${todoText(l)}\n\n${todoId && current && current.id === todoId ? '― アプリの調子 ―\n' + conditionText() : deviceLines().join('\n')}`, () => { l.forEach(x => { x.s = Date.now(); x.r = 0; }); saveState(); drawTodos(); });
 }
+// 直ったか確かめる: コピー済みのメモがあるアプリが改訂されたら、新しい版で開けた時に1度だけ知らせる。
+// 公開の途中で前の版が開いた時は、知らせずに次へ持ち越す
+const FIX_SHOW = 10000; let fixTimer = null;
+function markFixed(id, at) {   // at: 改訂を見つけた時刻。その後にコピーした分は、まだ直っていない
+  const l = todosOf(id).filter(x => x.s && x.s < at); l.forEach(x => { x.r = 1; }); if (l.length) saveState();
+}
+function askFixed(id) {
+  const a = cache.apps[id]; if (!a || !current || current.id !== id || (a.unsure && Date.now() - a.unsure <= UNSURE_MS)) return;
+  const l = todosOf(id).filter(x => x.s && x.r); if (!l.length || document.querySelector('#todoBg.show')) return;
+  l.forEach(x => { x.r = 0; }); saveState();
+  const el = document.getElementById('fixAsk'); el.firstElementChild.textContent = `✏️ 改訂されました。直したい所 ${l.length}件が直ったか確かめる`;
+  el.classList.add('show'); clearTimeout(fixTimer); fixTimer = setTimeout(hideFixAsk, FIX_SHOW);
+}
+function hideFixAsk() { clearTimeout(fixTimer); document.getElementById('fixAsk').classList.remove('show'); }
 document.getElementById('todoBody').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'), k = b && b.closest('[data-k]'), act = b && b.dataset.do; if (!b) return;
   const x = k && [...state.todos, ...todoDone].find(y => y.k === k.dataset.k);
