@@ -175,6 +175,11 @@
   #frameWrap { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: none; }
   #frameWrap.show { display: block; }
   #frameWrap iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* アプリを開けなかった時の案内 */
+  #openFail { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; background: var(--bg); text-align: center; }
+  #openFail b { font-size: 1rem; }
+  #openFail p { max-width: 320px; margin-bottom: 8px; font-size: .85rem; line-height: 1.7; color: var(--text2); }
+  #openFail button { width: min(260px, 100%); padding: 12px; }
   /* アプリの版についての短い知らせ。アプリの操作は妨げない */
   #verNote { position: fixed; z-index: 1650; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 76px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 9px 14px;
     border-radius: 8px; background: rgba(40,30,22,.9); color: #fdf8ec; font-size: .8rem; line-height: 1.5; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
@@ -741,7 +746,7 @@
   <button class="main" onclick="shelveBook()">棚に戻す</button>
 </div>
 <div id="fbtns" class="tl">
-  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・直したい所・調子）">🏠</button>
+  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・直したい所・画面・調子）">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
   <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
 </div>
@@ -810,7 +815,7 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v), isIds = v 
 const STATE_SHAPE = {
   order: isIds, favs: isIds, recent: v => Array.isArray(v) && v.every(r => isMap(r) && typeof r.id === 'string'),
   folders: v => Array.isArray(v) && v.every(f => isMap(f) && typeof f.id === 'string' && typeof f.name === 'string'),
-  names: isMap, hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
+  names: isMap, awake: isMap, hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
   todos: v => Array.isArray(v) && v.every(x => isMap(x) && ['k', 'id', 'm'].every(n => typeof x[n] === 'string') && Number.isFinite(x.t)),
 };
 function loadState() {
@@ -839,7 +844,7 @@ function loadCache() {
 function saveCache() { return store(CACHE_KEY, cache); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
-                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {}, todos: [] }, loadState());
+                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {}, todos: [], awake: {} }, loadState());
 if (!state.opensSince) { state.opensSince = Date.now(); saveState(); }   // 開いた日の記録を始めた日（埃はここから数える）
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
@@ -935,7 +940,7 @@ function carryOver(old, found) {
   return moved;
 }
 function moveBook(from, to, all) {   // all でなければ（移った先を自分で整えてあれば）、使った日だけを足す
-  ['names', 'memos', 'folderOf', 'hidden'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
+  ['names', 'memos', 'folderOf', 'hidden', 'awake'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
   state.todos.forEach(x => { if (x.id === from) x.id = to; });
   if (all && state.favs.includes(from) && !state.favs.includes(to)) state.favs[state.favs.indexOf(from)] = to;
   state.favs = state.favs.filter(id => id !== from);
@@ -2253,7 +2258,7 @@ function verNote(msg, wait = 0, keep = 5000) {   // wait 後に出し、keep 後
   noteTimer = setTimeout(() => { el.textContent = msg; el.classList.add('show'); noteTimer = setTimeout(() => el.classList.remove('show'), keep); }, wait);
 }
 async function loadFresh(a, f, job) {   // 照合が済んでから読み込む
-  const here = () => f.isConnected && current === a && !switching, load = go => new Promise(res => { f.addEventListener('load', res, { once: true }); setTimeout(res, 15000); go(); watchSound(f); watchErrors(f, a.id); });
+  const here = () => f.isConnected && current === a && !switching, load = go => new Promise(res => { f.addEventListener('load', res, { once: true }); setTimeout(res, 15000); go(); watchSound(f); watchErrors(f, a.id); watchOpen(f, a); });
   verNote('新しい版を取り寄せています…', 700, FRESH_WAIT);
   const r = await Promise.race([job, new Promise(res => setTimeout(res, FRESH_WAIT, null))]);
   if (!here()) return;
@@ -2265,6 +2270,68 @@ async function loadFresh(a, f, job) {   // 照合が済んでから読み込む
   if (r && r.state === 'new') { const b = cache.apps[a.id] || a; b.unsure = 0; b.sha = r.sha; saveCache(); }
   verNote(r && r.state === 'new' ? '' : r && r.state === 'old' ? '新しい版は、まだ公開の途中です。前の版で開きました' : '最新の版かどうか、確かめられませんでした');
 }
+// ===== 開けなかった時の案内 =====
+// 置き場所が変わった（404）・通信が切れた・いつまでも白いまま、を見分けて、次にすることを選べるようにする
+function openTrouble(d) {   // 届いたページを見て、'gone'（見つからない）/ 'net'（うまく届かない）/ ''（問題なし）
+  let st = 0; try { st = d.defaultView.performance.getEntriesByType('navigation')[0].responseStatus || 0; } catch (e) {}
+  return st === 404 || /^(Page|Site) not found · GitHub Pages$/.test(d.title) ? 'gone' : st >= 400 ? 'net' : '';
+}
+function watchOpen(f, a) {
+  const t0 = Date.now(); let seen = false, asked = false, warned = false;
+  const end = why => { clearInterval(t); if (why) showOpenFail(f, a, why); };
+  const t = setInterval(() => {
+    if (!f.isConnected || current !== a) return end();
+    let d = null, blank = false; try { d = f.contentDocument; blank = !!d && d.location.href === 'about:blank'; } catch (e) {}
+    if (d && !blank) {
+      if (!seen) { seen = true; hideOpenFail(); }   // 遅れて届いた
+      if (d.readyState === 'complete') end(openTrouble(d)); else if (Date.now() - t0 > 60000) end();
+      return;
+    }
+    if (!d) return end(seen ? '' : 'net');   // 一度開いてから見えなくなったのは、アプリが外のページへ移ったため
+    if (Date.now() - t0 > 4000 && !asked) { asked = true; fetch(a.url, { method: 'HEAD', cache: 'no-store' }).catch(() => { if (!seen && f.isConnected && current === a) end('net'); }); }
+    if (Date.now() - t0 > 15000 && !warned) { warned = true; showOpenFail(f, a, 'slow'); }
+    if (Date.now() - t0 > 60000) end();
+  }, 100);
+}
+function hideOpenFail() { const e = document.getElementById('openFail'); if (e) e.remove(); }
+function showOpenFail(f, a, why) {
+  hideOpenFail();
+  const el = document.createElement('div'), off = !navigator.onLine; el.id = 'openFail';
+  const [head, text] = why === 'gone' ? ['見つかりません', '置き場所や名前が変わったか、公開から外れたようです。一覧を更新すると、移った先を探し直します。']
+    : why === 'slow' ? ['読み込みに時間がかかっています', 'このまま待つと開くことがあります。電波の弱い所では、場所を変えてから、もう一度開いてください。']
+    : ['読み込めませんでした', off ? 'いまは圏外のようです。電波が戻ってから、もう一度開いてください。' : '通信が途中で切れたようです。少し待ってから、もう一度開いてください。'];
+  const btns = [['もう一度開く', retryApp], ['一覧を更新する', () => { closeApp(); refresh(true); }], ['棚に戻る', closeApp]]; if (why === 'gone') btns.unshift(btns.splice(1, 1)[0]);
+  el.innerHTML = `<b>「${esc(nameOf(a))}」${why === 'gone' ? 'が' : why === 'slow' ? 'の' : 'を'}${head}</b><p>${text}</p>`;
+  btns.forEach(([t, fn], i) => { const b = document.createElement('button'); b.textContent = t; if (!i) b.className = 'primary'; b.onclick = fn; el.appendChild(b); });
+  f.parentNode.appendChild(el);
+  if (why !== 'gone') f.dispatchEvent(new Event('load'));   // 本を開いて待っている時は、待つのをやめて案内を見せる
+}
+function retryApp() {   // 開いた回数は重ねて数えない
+  const a = current; if (!a) return;
+  resume = { id: a.id, t: Date.now() }; launchApp(a, false);
+}
+// ===== 画面を消さない =====
+// state.awake = { アプリ: true }。そのアプリを開いている間だけ効く。裏に回ると端末が外すので、戻った時に掛け直す
+let wake = null, wakeBusy = null;
+const wantAwake = () => !!(current && state.awake[current.id] && !document.hidden && navigator.wakeLock);
+function keepAwake() {   // 今の設定に合わせて、掛けるか外す。掛けられなければ false
+  return wakeBusy = (wakeBusy || Promise.resolve()).then(async () => {
+    if (!wantAwake()) { const w = wake; wake = null; if (w) await w.release().catch(() => {}); return true; }
+    if (wake && !wake.released) return true;
+    try { wake = await navigator.wakeLock.request('screen'); return true; } catch (e) { return false; }
+  });
+}
+async function wakeApp(f) {   // 開いただけでは掛けられない端末では、アプリに1度触れた時に掛ける
+  if (await keepAwake()) return;
+  try { f.contentWindow.addEventListener('pointerup', () => keepAwake(), { once: true, capture: true }); } catch (e) {}
+}
+async function toggleAwake() {
+  closeSwitch(); const id = current && current.id; if (!id) return;
+  const on = !state.awake[id]; if (on) state.awake[id] = true; else delete state.awake[id];
+  const ok = await keepAwake(); if (!ok) delete state.awake[id];
+  saveState(); verNote(!ok ? 'この端末では、画面を消さないようにできませんでした' : on ? 'このアプリを開いている間は、画面が消えません' : '画面が消える、ふだんの設定に戻しました', 0, 3000);
+}
+document.addEventListener('visibilitychange', () => { keepAwake(); });
 // アプリを起動する。viaBook のときは透明のまま読み込み、読み込み完了で解決する Promise を返す
 function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
   const id = a.id; a = cache.apps[id] || a;   // 見開きの間に一覧が入れ替わっていたら、新しい方に印を付ける
@@ -2294,9 +2361,9 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
       f.addEventListener('load', () => { done(); res(); }, { once: true });
       setTimeout(res, 15000);   // 読み込み完了が届かなくても、15秒で出す
     });
-    wrap.appendChild(f); watchSound(f); watchErrors(f, id);
+    wrap.appendChild(f); watchSound(f); watchErrors(f, id); watchOpen(f, a);
   }
-  loaded.then(() => askFixed(id));
+  loaded.then(() => { askFixed(id); wakeApp(f); });
   wrap.classList.add('show');
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
   wrap.style.transition = 'none'; wrap.style.opacity = viaBook ? '0' : '1'; wrap.style.zIndex = ''; wrap.style.willChange = viaBook ? 'opacity' : '';
@@ -2330,7 +2397,7 @@ function openSwitch() {
   box.className = state.pos || 'tl';
   box.innerHTML = '<p>ほかの本へ移る</p>' + (l.map(a => `<button data-id="${esc(a.id)}"><span class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : esc([...nameOf(a)][0] || '?')}</span><span>${esc(nameOf(a))}</span></button>`).join('') || '<p>最近使った本は、まだありません</p>');
   if (!isSecret(current.id)) { const n = errs.filter(x => x.id === current.id && x.s === openedAt).length; const m = todosOf(current.id).length;
-    box.innerHTML += `<button class="cond" onclick="closeSwitch(); openTodos(current.id)">✏️ 直したい所を書く${m ? `（今 ${m}件）` : ''}</button><button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
+    box.innerHTML += `<button class="cond" onclick="closeSwitch(); openTodos(current.id)">✏️ 直したい所を書く${m ? `（今 ${m}件）` : ''}</button>${navigator.wakeLock ? `<button class="cond" onclick="toggleAwake()">🔆 画面を消さない：${state.awake[current.id] ? '入' : '切'}</button>` : ''}<button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
   box.querySelectorAll('button[data-id]').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
   document.getElementById('swBg').classList.add('show');
 }
@@ -2356,7 +2423,7 @@ function closeApp() {
   wrap.classList.remove('show');
   document.getElementById('fbtns').className = state.pos || 'tl';
   document.getElementById('diag').classList.remove('show');
-  current = null; markOpen(null); verNote(''); hideFixAsk();
+  current = null; markOpen(null); verNote(''); hideFixAsk(); keepAwake();
   lockSecret();   // アプリから戻ったらシークレットは隠す
   render();
   if (a && state.view !== 'grid') bookClose(a).then(() => fxEnd('閉じる'));   // 本を閉じて棚へ戻す

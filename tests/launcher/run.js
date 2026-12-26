@@ -427,6 +427,43 @@ const TESTS = {
       return p;
     }],
   ],
+  fail: [   // 開けなかった時の案内
+    ...['shelf', 'grid'].map(view => [`見つからない時は案内を出し、一覧を更新できる（${view}）`, async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all', state: { view } }); await p.evaluate(i => { cache.apps[i].url = '/nai.html'; saveCache(); window.asked = 0; refresh = async f => { asked += f ? 1 : 0; }; }, id(3));
+      if (view === 'grid') await p.evaluate(i => openApp(i), id(3)); else await use(p, 3);
+      await wait(p, () => document.querySelector('#openFail')); const t = await p.locator('#openFail').innerText();
+      ok('理由と、することが出る', /「本3」が見つかりません[^]*一覧を更新する[^]*もう一度開く[^]*棚に戻る/.test(t), t);
+      ok('🏠も押せる', await p.evaluate(() => { const r = document.querySelector('#homeBtn').getBoundingClientRect(); return document.elementFromPoint(r.x + 5, r.y + 5).id === 'homeBtn'; }));
+      const n = await p.evaluate(i => state.log && JSON.stringify(state.log), id(3));
+      await p.evaluate(() => retryApp()); await wait(p, () => document.querySelector('#openFail')); ok('開き直しても、回数を重ねて数えない', n === await p.evaluate(() => state.log && JSON.stringify(state.log)));
+      await p.locator('#openFail button').first().click(); await quiet(p); ok('棚に戻って、更新する', await p.evaluate(() => !current && asked === 1)); return p;
+    }]),
+    ['通信が切れた時は案内を出し、もう一度開ける', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }); let cut = true; await ctx.route('**/a3.html', r => cut ? r.abort() : r.continue());
+      await use(p, 3); await wait(p, () => document.querySelector('#openFail')); const t = await p.locator('#openFail').innerText(); ok('理由が出る', t.includes('「本3」を読み込めませんでした'), t);
+      cut = false; await p.locator('#openFail .primary').click(); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument?.title === '本3'); await p.waitForTimeout(300); ok('開けたら消える', !(await p.locator('#openFail').count())); return p;
+    }],
+    ['遅い時は待てて、届いたら消える。開けたアプリには出ない', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } }); let go; await ctx.route('**/a3.html', async r => { if (r.request().method() === 'HEAD') return r.fulfill({ body: '' }); await new Promise(f => { go = f; }); await r.continue(); });
+      await p.evaluate(i => { const D = Date.now; let add = 0; Date.now = () => D() + add; openApp(i); setTimeout(() => { add = 16000; }, 300); }, id(3)); await wait(p, () => document.querySelector('#openFail'));
+      ok('時間がかかっていると出る', (await p.locator('#openFail').innerText()).includes('時間がかかっています')); go(); await wait(p, () => !document.querySelector('#openFail')); ok('届いたら消える', true);
+      await p.evaluate(i => { closeApp(); openApp(i); }, id(4)); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument?.title === '本4'); await p.waitForTimeout(400); ok('開けたアプリには出ない', !(await p.locator('#openFail').count())); return p;
+    }],
+  ],
+  awake: [   // 画面を消さない
+    ['入れたアプリの間だけ掛け、裏から戻ったら掛け直す', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } }); const n = () => p.evaluate(() => [locks.filter(x => !x.released).length, locks.length].join());
+      await p.evaluate(() => { window.locks = []; window.deny = false; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { if (deny) throw new Error('x'); const l = { released: false, release: async () => { l.released = true; } }; locks.push(l); return l; } } }); });
+      const go = async i => { await p.evaluate(x => openApp(x), id(i)); await wait(p, t => document.querySelector('#frameWrap iframe').contentDocument?.title === t, '本' + i); await p.waitForTimeout(150); };
+      await go(3); ok('初めは掛けない', await n() === '0,0'); await p.evaluate(() => openSwitch()); await p.locator('#swBox .cond', { hasText: '画面を消さない：切' }).click(); await wait(p, () => locks.length === 1);
+      ok('押すと掛かる', await n() === '1,1'); await p.evaluate(() => { locks[0].released = true; }); await away(p); await wait(p, () => locks.length === 2); ok('戻ったら掛け直す', await n() === '1,2');
+      await p.evaluate(() => closeApp()); await p.waitForTimeout(100); ok('閉じると外す', await n() === '0,2');
+      await go(4); ok('ほかのアプリでは掛けない', await n() === '0,2'); await p.evaluate(() => closeApp());
+      await p.evaluate(() => { deny = true; }); await go(3); await p.evaluate(() => { deny = false; }); await p.frameLocator('#frameWrap iframe').locator('p').click({ position: { x: 200, y: 10 } }); await wait(p, () => locks.length === 3); ok('断られたら、触れた時に掛ける', true);
+      await p.evaluate(() => toggleAwake()); await p.waitForTimeout(100); ok('切ると外す', await n() === '0,3' && await p.evaluate(() => !Object.keys(state.awake).length));
+      await p.evaluate(() => { deny = true; return toggleAwake(); }); await wait(p, () => /できませんでした/.test(document.querySelector('#verNote.show')?.textContent)); ok('使えない端末では、入にしない', await p.evaluate(() => !Object.keys(state.awake).length)); return p;
+    }],
+  ],
   switch: [   // アプリからアプリへ・検索の改行
     ['🏠の長押しで、別の本へ移る', async (ctx, ok) => {
       const N = Date.now(), p = await open(ctx, { tab: 'all', state: { recent: [3, 5, 7, 4].map((n, i) => ({ id: id(n), t: N - 1000 * i })) } });
