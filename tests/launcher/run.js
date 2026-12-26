@@ -359,6 +359,12 @@ const TESTS = {
       ok('後からシークレットにした本の分は消える', await p.evaluate(() => JSON.parse(localStorage.getItem(ERR_KEY)).map(x => x.id).join()) === id(4));
       p.errs = []; return p;
     }],
+    ['Mac と名乗る iPhone・iPad を見分ける', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/27.2 Safari/605.1.15';
+      const r = await p.evaluate(m => [deviceName(m, 5, 390), deviceName(m, 5, 820), deviceName(m, 0, 900), deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)', 5, 390)], mac);
+      ok('端末の名前', r.join('|') === 'iPhone（デスクトップ用の表示）|iPad（デスクトップ用の表示）||iPhone', r);
+      return p;
+    }],
     ['エラーが続いても、ため込まない', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' });
       const r = await p.evaluate(([a, b]) => { let n = 0; const o = Storage.prototype.setItem; Storage.prototype.setItem = function (...x) { n++; return o.apply(this, x); }; for (let i = 0; i < 500; i++) noteErr(a, 'エラー', 'e' + i, ''); noteErr(b, 'エラー', 'x', ''); return { n, a: errs.filter(x => x.id === a).map(x => x.m), all: errs.length }; }, [id(3), id(4)]);

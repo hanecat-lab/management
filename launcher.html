@@ -2471,6 +2471,10 @@ function watchErrors(f, id) {
   };
   hook(); const t = setInterval(hook, 30); f.addEventListener('load', () => { hook(); clearInterval(t); }); setTimeout(() => clearInterval(t), 15000);
 }
+function deviceName(ua, touch, side) {   // デスクトップ用の表示では、iPhone も iPad も Mac と名乗る。指で触れる点の数と、画面の短い辺で見分ける
+  const m = /iPhone|iPad|iPod/.exec(ua); if (m) return m[0];
+  return /Macintosh/.test(ua) && touch > 1 ? (side < 600 ? 'iPhone' : 'iPad') + '（デスクトップ用の表示）' : '';
+}
 function conditionText() {
   const a = current, on = q => matchMedia(q).matches, yn = b => b ? 'オン' : 'オフ', at = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   let ver = '', pub = '', size = `${innerWidth}×${innerHeight}`, font = '';
@@ -2491,7 +2495,7 @@ function conditionText() {
     `画面: ${size}（端末 ${screen.width}×${screen.height}、${devicePixelRatio}倍）/ ${on('(display-mode: standalone)') || navigator.standalone ? 'ホーム画面から起動' : 'ブラウザで起動'}`,
     `設定: ダークモード ${yn(on('(prefers-color-scheme: dark)'))} / 視差効果を減らす ${yn(on('(prefers-reduced-motion: reduce)'))}${font}`,
     `通信: ${navigator.onLine ? 'つながっている' : '圏外'} / 保存場所: 約${Math.round(used / 1000)}千文字を使用${storeFull ? '（いっぱい）' : storeLow ? '（残りわずか）' : ''}`,
-    `端末: ${navigator.userAgent}`, `ランチャー: ver ${APP_VERSION}`].join('\n');
+    `端末: ${[deviceName(navigator.userAgent, navigator.maxTouchPoints, Math.min(screen.width, screen.height)), navigator.userAgent].filter(Boolean).join(' / ')}`, `ランチャー: ver ${APP_VERSION}`].join('\n');
 }
 function openCondition() {
   closeSwitch(); if (!current || isSecret(current.id)) return;
