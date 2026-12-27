@@ -536,6 +536,20 @@ const TESTS = {
       ok('短く押すと棚に戻る', await p.evaluate(() => !current) && await shown(p, 3));
       return p;
     }],
+    ['棚の時計のボタンで、最近開いた4冊から開く', async (ctx, ok) => {
+      const N = Date.now(), p = await open(ctx, { tab: 'all' }), ids = () => p.evaluate(() => [...document.querySelectorAll('#swBox button[data-id]')].map(x => x.dataset.id));
+      await p.click('#recentBtn'); ok('まだ1冊も開いていない時は、その案内だけ', !(await ids()).length && (await p.locator('#swBox').innerText()).includes('まだありません'));
+      await p.mouse.click(5, 600); ok('外を押すと閉じる', !(await p.locator('#swBg').isVisible()));
+      await p.evaluate(l => { state.recent = l; }, [3, 5, 7, 4, 0, 2, 1].map((n, i) => ({ id: id(n), t: N - 1000 * i })));
+      await p.click('#recentBtn'); const l = await ids();
+      ok('最近の順に4冊。シークレット・隠した本は出ない', l.join() === [3, 4, 0, 2].map(id).join(), l);
+      const b = await p.locator('#swBox').boundingBox(), v = await p.evaluate(() => innerWidth); ok('画面からはみ出さない', b.x >= 0 && b.x + b.width <= v, b);
+      await p.locator('#swBox button').nth(1).click(); await wait(p, i => current && current.id === i && document.querySelector('#frameWrap iframe').contentDocument.title === '本4', id(4));
+      ok('記録が付く', await p.evaluate(i => state.recent[0].id === i, id(4)));
+      await p.evaluate(() => openSwitch()); const h = await p.locator('#swBox').boundingBox(); ok('🏠の長押しの位置は変わらない', h.x === 6 && h.y === 36, h); await p.evaluate(() => closeSwitch());
+      await p.click('#homeBtn'); await quiet(p); ok('🏠で棚に戻る', await p.evaluate(() => !current) && await shown(p, 4));
+      return p;
+    }],
     ['途中の作業がある時は、確認してから移る', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
       await use(p, 0); await p.evaluate(() => { const w = document.querySelector('#frameWrap iframe').contentWindow; w.addEventListener('beforeunload', e => e.preventDefault()); });
