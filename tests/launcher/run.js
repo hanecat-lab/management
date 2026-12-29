@@ -557,12 +557,25 @@ const TESTS = {
       ok('断ると、そのまま残る', asked === 1 && await p.evaluate(i => current.id === i, id(0)));
       return p;
     }],
+    ['棚の上のボタンで、本をすぐ開くようにできる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), on = () => p.getAttribute('#quickBtn', 'aria-pressed');
+      ok('はじめは見開きを通す', await on() === 'false');
+      await p.click('#quickBtn'); ok('押すと切り替わる', await on() === 'true');
+      await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForSelector('#tabs .tab'); ok('開き直しても残る', await on() === 'true');
+      await p.locator(book(3)).first().click(); await wait(p, () => current);
+      ok('見開きを通さずに開く', await p.evaluate(i => current.id === i && !bookState && state.recent[0].id === i && document.getElementById('fbtns').classList.contains('show'), id(3)));
+      await p.click('#homeBtn'); await quiet(p); ok('🏠で棚に戻る', await shown(p, 3));
+      await pull(p, 0); ok('改訂の本は見開きを通す', await p.evaluate(() => !current)); await p.click('#bookBar .main'); await quiet(p);
+      await p.click('#quickBtn'); await pull(p, 4); ok('戻すと見開きを通す', await p.evaluate(() => !current)); await p.click('#bookBar .main'); await quiet(p);
+      await p.setViewportSize({ width: 320, height: 640 }); const q = await p.locator('#q').boundingBox(), g = await p.locator('.bar button').last().boundingBox(); ok('狭い画面でも収まる', q.width > 80 && g.x + g.width <= 320, [q, g]);
+      return p;
+    }],
     ['検索の改行で、先頭の本を開く', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' });
       await p.fill('#q', 'ひみつ'); await p.press('#q', 'Enter'); await p.waitForTimeout(500);
       ok('合言葉の改行では開かない', await p.evaluate(() => !bookState && secretOpen()));
-      await p.fill('#q', '本3'); await p.press('#q', 'Enter'); await wait(p, () => bookState && bookState.phase === 'spread');
-      ok('見つかった本が開く', await p.evaluate(i => bookState.a.id === i, id(3)));
+      await p.fill('#q', '本3'); await p.press('#q', 'Enter'); await wait(p, () => current);
+      ok('見つかった本が、見開きを通さずに開く', await p.evaluate(i => current.id === i && !bookState, id(3)));
       return p;
     }],
   ],

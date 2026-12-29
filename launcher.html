@@ -246,6 +246,9 @@
   .shelfview .top::before { content: ''; position: absolute; left: -11px; right: -11px; top: 0; height: 10px; border-radius: 3px 3px 2px 2px;   /* 飾り板 */
                     background: var(--grain), linear-gradient(var(--wood-hi) 0, var(--wood-hi) 2px, var(--wood) 2px, var(--wood) 6px, var(--wood-lo) 6px, var(--wood) 7px, var(--wood-lo)); box-shadow: 0 2px 3px rgba(60,35,12,.35); }
   .shelfview .bar { gap: 8px; }
+  #quickBtn svg { display: block; margin: auto; }
+  body:not(.shelfview) #quickBtn { display: none; }   /* アイコンの表示では、いつもすぐ開く */
+  .shelfview .bar #quickBtn[aria-pressed="true"] { color: #f6eeda; border-color: #24503f; background: radial-gradient(circle at 36% 28%, #4f8a72, #2f6350 48%, #1f4637); }
   .shelfview .bar input { border: 2px solid #b39a63; border-radius: 4px; background: #fdf8ec; color: var(--ink); box-shadow: inset 0 2px 3px rgba(90,60,25,.2), 0 1px 0 rgba(255,255,255,.5); }   /* 真鍮の枠に差した紙 */
   .shelfview .bar button { flex: none; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid #93763f; color: #3d2a14; font-size: 1rem;   /* 引き出しのつまみ */
                     background: radial-gradient(circle at 36% 28%, #fbeecb, #d9bd82 48%, #ad8b4f); box-shadow: 0 2px 3px rgba(60,35,12,.4), inset 0 -1px 2px rgba(80,50,15,.35); }
@@ -657,6 +660,7 @@
 <div class="top">
   <div class="bar">
     <input type="search" id="q" placeholder="アプリを探す" oninput="render()" onkeydown="searchEnter(event)" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button id="quickBtn" onclick="toggleQuick()" aria-label="本をすぐ開く"></button>
     <button id="recentBtn" onclick="openRecent()" title="最近開いた本" aria-label="最近開いた本"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;margin:auto" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></button>
     <button onclick="refresh(true)" title="一覧を更新">↻</button>
     <button onclick="openMenu()" title="設定">⚙︎</button>
@@ -1079,7 +1083,7 @@ function setStatus(msg) {
 function searchEnter(e) {   // 改行で、先頭に見つかった本を開く。漢字変換を決める改行と、シークレットの合言葉の改行では開かない
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
   const q = e.target; q.blur(); if (!q.value.trim() || secretOpen()) return;
-  setTimeout(() => { const el = document.querySelector('#list .app[data-id]'); if (el && q.value.trim() && !current && !bookState) openApp(el.dataset.id, el); }, 250);   // キーボードが下がるのを待つ
+  setTimeout(() => { const el = document.querySelector('#list .app[data-id]'); if (el && q.value.trim() && !current && !bookState) openApp(el.dataset.id, el, true); }, 250);   // キーボードが下がるのを待つ
 }
 // 検索用: 全角半角をそろえ、カタカナをひらがなにして小文字にする
 function norm(s) {
@@ -1433,6 +1437,18 @@ function rgbToHsl(r, g, b) {
   const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h / 6, s, l];
 }
+// 棚の上のボタンで、本の開き方を切り替える（見開きを通す ⇄ 押したらすぐ開く）
+function drawQuick() {
+  const b = document.getElementById('quickBtn'), on = state.quick === true;
+  b.setAttribute('aria-pressed', on); b.title = on ? '本の開き方：すぐ開く' : '本の開き方：見開きを通す';
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M13 2 4 14h7l-1 8 9-12h-7z' : 'M12 6.5C10 4.8 6.5 4.5 3 5v13.5c3.5-.5 7-.2 9 1.5 2-1.7 5.5-2 9-1.5V5c-3.5-.5-7-.2-9 1.5zM12 6.5V20'}"/></svg>`;
+}
+function toggleQuick() {
+  if (current || bookState) return;
+  state.quick = state.quick !== true; saveState(); drawQuick();
+  verNote(state.quick ? '本を押すと、すぐ開きます（改訂の本は見開きを通します）' : '本を押すと、見開きを通します', 0, 2500);
+}
+drawQuick();
 function toggleView() {
   state.view = state.view === 'grid' ? 'shelf' : 'grid';
   saveState(); closeSheet('menuBg'); render();
@@ -2196,7 +2212,7 @@ async function shelveBook() {
   fxEnd('閉じる');
 }
 function lastUsed(id) { const r = state.recent.find(x => x.id === id); return Math.max(0, r ? r.t : 0, ...(state.opens[id] || [])); }
-function openApp(id, fromEl) {
+function openApp(id, fromEl, now) {   // now: 見開きを通さずに開く
   const a = cache.apps[id];
   if (!a) return;
   if (!navigator.onLine && !offOk.has(id) && !confirm(`いまは圏外のようです。「${nameOf(a)}」は開けないかもしれません。\n開きますか？`)) return;
@@ -2205,8 +2221,9 @@ function openApp(id, fromEl) {
     a.revised = 0; a.unsure = Date.now(); saveCache(); revisedTab(); markFixed(id, rev);
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
-  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl)) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
+  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl) && !now && (rev || state.quick !== true)) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
   launchApp(a, false);
+  if (state.view !== 'grid' && fromEl) giftTaken(id);
 }
 // ===== 使っていたアプリに戻る =====
 // iPhone がランチャーを裏で読み直すと、開いていたアプリも閉じて棚に戻る。開いている間だけ印を残し、起動した時に印があれば「続きを開く」を出す。
