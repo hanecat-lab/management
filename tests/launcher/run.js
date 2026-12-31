@@ -550,6 +550,24 @@ const TESTS = {
       await p.click('#homeBtn'); await quiet(p); ok('🏠で棚に戻る', await p.evaluate(() => !current) && await shown(p, 4));
       return p;
     }],
+    ['最近の一覧から開いた本は、棚の見える所へ戻る', async (ctx, ok) => {
+      const N = Date.now(), p = await open(ctx, { tab: 'all' }); await p.setViewportSize({ width: 390, height: 640 });
+      await p.evaluate(t => {   // 棚を何段もの長さにする
+        for (let i = 10; i < 90; i++) { const k = `r/b${i}.html`; cache.apps[k] = { ...cache.apps['r/a3.html'], id: k, path: `b${i}.html`, name: '長' + i, title: '長' + i, url: '/a3.html' }; }
+        state.recent = ['r/b50.html', 'r/a3.html'].concat(Array.from({ length: 18 }, (_, i) => `r/b${i + 10}.html`)).map((id, i) => ({ id, t: t - i * 1000 })); saveCache(); saveState(); render();
+      }, N);
+      const at = k => p.evaluate(k => { const l = [...document.querySelectorAll(`#list .app[data-id="${k}"]`)], h = document.querySelector('.top').getBoundingClientRect().bottom, r = (l.find(bookSeen) || l[0]).getBoundingClientRect();
+        return { seen: l.some(bookSeen), off: Math.abs((r.top + r.bottom) / 2 - (h + innerHeight) / 2), y: scrollY, tab: currentTab() }; }, k);
+      const go = async k => { await p.click('#recentBtn'); await p.click(`#swBox button[data-id="${k}"]`); await wait(p, () => current); await p.click('#homeBtn'); const r = await at(k); await quiet(p); return r; };
+      const far = await go('r/b50.html'); ok('画面の下にある本が、真ん中に来る', far.seen && far.off < 3 && far.y > 100, far);
+      const still = await go('r/b50.html'); ok('見えている本なら、棚は動かない', still.y === far.y, [still, far]);
+      await p.click('#tabs [data-tab="recent"]'); await p.evaluate(() => scrollTo(0, 1e5)); const y0 = await p.evaluate(() => scrollY);
+      const top = await go('r/a3.html'); ok('「最近」では、いちばん上に載った本が見える', y0 > 50 && top.seen && top.tab === 'recent', [y0, top]);
+      await p.click('#tabs [data-tab="fav"]'); const none = await go('r/b50.html'); ok('選んだ札にない本は、「すべて」の棚の真ん中へ戻る', none.seen && none.off < 3 && none.tab === 'all', none);
+      await p.evaluate(() => { state.cat = false; setTab('rev'); }); const rev = await go('r/b50.html'); ok('「改訂」を見ている時も、猫がいなければ「すべて」の棚へ戻る', rev.seen && rev.tab === 'all', rev);
+      await p.fill('#q', '本1'); const hit = await go('r/b50.html'); ok('検索中でも、棚へ戻る', hit.seen && hit.tab === 'all', hit);
+      return p;
+    }],
     ['途中の作業がある時は、確認してから移る', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); let asked = 0; p.on('dialog', d => { asked++; d.dismiss(); });
       await use(p, 0); await p.evaluate(() => { const w = document.querySelector('#frameWrap iframe').contentWindow; w.addEventListener('beforeunload', e => e.preventDefault()); });

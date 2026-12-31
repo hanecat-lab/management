@@ -1745,10 +1745,22 @@ function stampToday() {   // 貸出カードの今日の欄に日付印を押す
   return fxWait(st.animate([{ opacity: 0, transform: base + ' scale(1.8)' }, { opacity: 1, transform: base + ' scale(.94)', offset: .7 },
                             { opacity: 1, transform: base + ' scale(1)' }], { duration: MS_STAMP, easing: 'ease-in', fill: 'forwards' }), MS_STAMP);
 }
+// 本が、上の段に隠れず画面に丸ごと見えているか。見えていなければ、見えている範囲の真ん中に来るまで棚を動かす
+function bookSeen(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= document.querySelector('.top').getBoundingClientRect().bottom && r.bottom <= innerHeight; }
+function centerBook(el) {
+  if (bookSeen(el)) return;
+  const r = el.getBoundingClientRect(), top = document.querySelector('.top').getBoundingClientRect().bottom;
+  window.scrollBy(0, (r.top + r.bottom) / 2 - (top + innerHeight) / 2);
+}
 async function bookClose(a, mode, dust, prefer) {
   const q = `[data-id="${CSS.escape(a.id)}"]`;
-  const shelfEl = (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || [...document.querySelectorAll(`#list .app${q}`)].find(e => !e.closest('.tidy'));
-  const tidy = shelfEl ? null : tidyLand(a), el = shelfEl || (tidy && tidy.lane.querySelector('.cover'));   // 「改訂」の一覧から外れた本とシークレットの本は、猫のところへ降ろして運んでもらう
+  const places = () => [...document.querySelectorAll(`#list .app${q}`)].filter(e => !e.closest('.tidy'));
+  const find = () => (prefer && document.querySelector(`#list .app.${prefer}${q}`)) || (!mode && places().find(bookSeen)) || places()[0];   // 同じ本が2か所にあれば、いま見えている方
+  let shelfEl = find();
+  const tidy = shelfEl ? null : tidyLand(a);
+  if (!mode && !shelfEl && !tidy && !state.hidden[a.id] && !isSecret(a.id) && cache.apps[a.id] && (jumped || currentTab() !== 'rev')) { setTab('all'); shelfEl = find(); }   // 選んでいる札にない本は、「すべて」の棚へ戻す（「改訂」の棚から読んだ本は、札を変えない）
+  const el = shelfEl || (tidy && tidy.lane.querySelector('.cover'));   // 「改訂」の一覧から外れた本とシークレットの本は、猫のところへ降ろして運んでもらう
+  if (!mode && el) centerBook(el);
   const r = el ? el.getBoundingClientRect() : null;
   const visible = r && r.width && (tidy || (r.bottom > 0 && r.top < innerHeight));   // 猫のいる段が画面の外なら、そこへ向かって画面の外まで動かす
   const front = visible && el.classList.contains('cover');
@@ -2212,10 +2224,12 @@ async function shelveBook() {
   fxEnd('閉じる');
 }
 function lastUsed(id) { const r = state.recent.find(x => x.id === id); return Math.max(0, r ? r.t : 0, ...(state.opens[id] || [])); }
+let jumped = false;   // 棚の本を押さずに、最近の一覧などから開いた
 function openApp(id, fromEl, now) {   // now: 見開きを通さずに開く
   const a = cache.apps[id];
   if (!a) return;
   if (!navigator.onLine && !offOk.has(id) && !confirm(`いまは圏外のようです。「${nameOf(a)}」は開けないかもしれません。\n開きますか？`)) return;
+  jumped = !fromEl;
   const rev = navigator.onLine && a.revised;   // 圏外では変更点を読めないので、帯を残す
   if (rev) {   // 開いたら改訂の帯を外す
     a.revised = 0; a.unsure = Date.now(); saveCache(); revisedTab(); markFixed(id, rev);
