@@ -879,6 +879,23 @@ async function gh(path) {
 }
 function baseOf(repo) { return repo.toLowerCase() === (OWNER + '.github.io').toLowerCase() ? '/' : '/' + repo + '/'; }
 
+// アプリが読み込む別ファイル（プログラムと見た目）。開いた時に実際に読み込んだものを、アプリごとに控える { 置き場所: GitHub の印 }。
+// これが変わった時も「改訂」にする。画像やデータは対象にしない
+const PART = /^(?!(.*\/)?sw\.js$).*\.(m?js|css)$/i, partUrl = (a, p) => baseOf(a.repo) + p.split('/').map(encodeURIComponent).join('/');
+function partsIn(f, a) {
+  try {
+    const base = baseOf(a.repo), all = f.contentWindow.performance.getEntriesByType('resource').map(e => new URL(e.name)).filter(u => u.origin === location.origin && u.pathname.startsWith(base));
+    return [...new Set(all.map(u => decodeURIComponent(u.pathname.slice(base.length))).filter(p => PART.test(p)))];
+  } catch (e) { return []; }
+}
+function noteParts(f, id) {
+  const a = cache.apps[id]; if (!a || !f) return;
+  const known = (cache.files || {})[a.repo], add = partsIn(f, a).filter(p => !(p in (a.parts || {})) && (!known || known[p])); if (!add.length) return;
+  a.parts = a.parts || {}; add.forEach(p => { a.parts[p] = known ? known[p] : ''; }); saveCache();
+}
+const shaAt = async (url, cache) => { const res = await fetch(url, { cache }); if (!res.ok) throw new Error('HTTP ' + res.status); return blobSha(await res.arrayBuffer()); };
+const treeOf = async a => (await gh('/repos/' + OWNER + '/' + a.repo + '/git/trees/HEAD?recursive=1')).tree || [];
+
 let refreshing = false;
 function paint() {   // 一覧の更新による描き直し。本が動いている間や見開きの間は、済んでから描く
   if (current) return;   // アプリを閉じる時に描き直す
@@ -895,9 +912,10 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
       .filter(r => r.has_pages && !r.archived)
       .sort((a, b) => a.name.localeCompare(b.name));
     const firstTime = Object.keys(cache.apps).length === 0;
-    const found = {};
+    const found = {}, files = {};   // files: リポジトリごとの、プログラムと見た目のファイルの印
     for (const r of repos) {
       const tree = await gh('/repos/' + OWNER + '/' + r.name + '/git/trees/' + encodeURIComponent(r.default_branch) + '?recursive=1');
+      files[r.name] = {}; (tree.tree || []).forEach(t => { if (PART.test(t.path)) files[r.name][t.path] = t.sha; });
       for (const t of tree.tree || []) {
         if (t.type !== 'blob' || !/\.html?$/i.test(t.path)) continue;
         if (t.path.split('/').some(seg => seg.startsWith('.') || seg === 'node_modules')) continue;
@@ -911,7 +929,9 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
     }
     // 前の一覧からの引き継ぎは、入れ替える直前にまとめて行う（集めている間に開いた本の印を、古い内容で消さないように）
     Object.values(found).forEach(a => {
-      const old = cache.apps[a.id];
+      const old = cache.apps[a.id], parts = old && old.parts || {}, now = files[a.repo], cut = Object.keys(parts).filter(p => parts[p] && now[p] && now[p] !== parts[p]);
+      a.parts = Object.fromEntries(Object.keys(parts).map(p => [p, now[p] || parts[p]]));
+      a.parted = [...new Set([...(old && old.parted || []), ...cut])];   // 変わった別ファイル。最新の版で開けたら空に戻す
       Object.assign(a, {
         title: old ? old.title : '',
         icon: old ? old.icon : '',
@@ -919,14 +939,14 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
         metaVer: old ? old.metaVer : 0,
         firstSeen: old ? old.firstSeen : (firstTime ? 0 : Date.now()),
         // ファイルの中身が変わった（sha が変わった）時刻。開くと 0 に戻し、帯を外す。「改訂」の札は、この時刻の新しい順に並べる
-        revised: old && old.sha && old.sha !== a.sha ? Date.now() : (old && old.revised) || 0,
+        revised: old && old.sha && (old.sha !== a.sha || cut.length) ? Date.now() : (old && old.revised) || 0,
         unsure: old && old.unsure || 0,   // 改訂を開いた時刻。最新の版で開けたと確かめるまで残す
         stamp: old && old.stamp || '',
       });
       if (old && old.spine) { a.spine = old.spine; a.spineTc = old.spineTc; }   // アイコンから作った背の色
     });
     const moved = carryOver(cache.apps, found);
-    cache.apps = found;
+    cache.apps = found; cache.files = files;
     cache.repos = repos.map(r => r.name).filter(n => Object.values(found).some(a => a.repo === n));
     cache.checkedAt = Date.now();
     if (moved.length) saveState();
@@ -1188,7 +1208,11 @@ function revisedHtml(title, draw) {   // 改訂を見つけた日ごとに、新
 }
 // 前に開いた後の、このファイルの更新の記録を GitHub から読む。まとめるだけの記録と、版の番号付けは除く。読めなければ null
 async function readChanges(a, last, n = 3) {
-  const ask = since => gh('/repos/' + OWNER + '/' + a.repo + '/commits?path=' + encodeURIComponent(a.path) + '&per_page=30' + (since ? '&since=' + new Date(since).toISOString() : ''));
+  const paths = [a.path, ...(a.parted || []).slice(0, 3)], one = (p, since) => gh('/repos/' + OWNER + '/' + a.repo + '/commits?path=' + encodeURIComponent(p) + '&per_page=30' + (since ? '&since=' + new Date(since).toISOString() : ''));
+  const ask = async since => {   // 別ファイルが変わった時は、その記録も合わせて新しい順に並べる
+    const l = await Promise.all(paths.map(p => one(p, since))); if (l.length === 1) return l[0];
+    return [...new Map(l.flat().map(c => [c.sha, c])).values()].sort((x, y) => Date.parse(y.commit.committer.date) - Date.parse(x.commit.committer.date));
+  };
   const base = a.path.split('/').pop().replace(/\.html?$/i, ''), heads = [base, a.title, nameOf(a)].filter(Boolean).map(x => x.toLowerCase());
   const pick = l => l.filter(c => c.parents.length < 2 && !/^chore: auto-stamp/.test(c.commit.message)).map(c => {
     let t = c.commit.message.split('\n')[0].trim(); const m = /^([^:：]{1,40})[:：]\s*(.+)$/.exec(t);
@@ -1772,9 +1796,10 @@ async function bookClose(a, mode, dust, prefer) {
   bk.style.transform = g.opened; lid.style.transform = 'rotateY(-165deg)'; desk.style.opacity = 1;
   // 表紙を閉じる動きと棚へ戻す動きを1つにつなげ、途中で止まって見えないようにする。
   // 表紙が6割閉じたところで棚へ向かい始め、本の動きは最初から最後まで1本の流れで動かす。
-  const lead = MS_CLOSE_LID * 0.6, total = lead + MS_CLOSE_BACK;
-  fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(MS_CLOSE_LID, 'cubic-bezier(.4,0,.6,1)')), MS_CLOSE_LID);
-  fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: lead, easing: 'ease-out', fill: 'forwards' }), lead + 380);
+  const k = !mode && state.quick === true ? .25 : 1, lid_ms = MS_CLOSE_LID * k;   // すぐ開く設定の時は、アプリから戻る動きも短くする
+  const lead = lid_ms * 0.6, total = lead + MS_CLOSE_BACK * k;
+  fxWait(lid.animate([{ transform: 'rotateY(-165deg)' }, { transform: 'rotateY(0deg)' }], opt(lid_ms, 'cubic-bezier(.4,0,.6,1)')), lid_ms);
+  fxWait(desk.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380 * k, delay: lead, easing: 'ease-out', fill: 'forwards' }), lead + 380 * k);
   const flow = { duration: total, easing: 'cubic-bezier(.4,.05,.45,1)', fill: 'forwards' };
   if (front) {
     coverMorph(bk, el, g, total);
@@ -1783,7 +1808,7 @@ async function bookClose(a, mode, dust, prefer) {
   else if (visible) {
     const sides = bk.querySelectorAll('.bk-back, .bk-edge, .bk-page, .bk-cover, .bk-inside');   // 透明にするのは葉の面だけ（立体の入れ物は平らになるため触らない）
     sides.forEach(f => fxWait(f.animate([{ opacity: 1 }, { opacity: 0 }],
-      { duration: 220, delay: total - 300, easing: 'ease-in', fill: 'forwards' }), total - 80));
+      { duration: 220 * k, delay: total - 300 * k, easing: 'ease-in', fill: 'forwards' }), total - 80 * k));
     await fxWait(bk.animate(spineBack(g), flow), total);
   } else {
     await fxWait(bk.animate([{ transform: g.opened, opacity: 1 }, { transform: g.placed, opacity: 1, offset: 0.3 },
@@ -2290,12 +2315,12 @@ function checkFresh(a) {
   return (async () => {
     const res = await fetch(a.url, { cache: 'no-cache' }); if (!res.ok) throw new Error('HTTP ' + res.status);
     const at = Date.parse(res.headers.get('Last-Modified')) || 0, buf = await res.arrayBuffer(), sha = await blobSha(buf), b = cache.apps[a.id] || a;
-    if (await quickSame(b, buf, sha, b.sha)) return { state: 'new', sha: b.sha, at };
+    if (await quickSame(b, buf, sha, b.sha)) return freshParts(b, { state: 'new', sha: b.sha, at });
     // 一覧を集めた後に、もう一度直されていることがある。今の最新を聞き直す
     try {
-      const t = ((await gh('/repos/' + OWNER + '/' + a.repo + '/git/trees/HEAD?recursive=1')).tree || []).find(x => x.path === a.path);
+      const tree = await treeOf(a), t = tree.find(x => x.path === a.path);
       if (!t) return { state: 'unknown', at };
-      return { state: await quickSame(b, buf, sha, t.sha) || await deepSame(b, buf, t.sha) ? 'new' : 'old', sha: t.sha, at };
+      return freshParts(b, { state: await quickSame(b, buf, sha, t.sha) || await deepSame(b, buf, t.sha) ? 'new' : 'old', sha: t.sha, at }, tree);
     } catch (e) { return { state: 'unknown', at }; }
   })().catch(() => ({ state: 'unknown', at: 0 }));
 }
@@ -2304,6 +2329,19 @@ function verNote(msg, wait = 0, keep = 5000) {   // wait 後に出し、keep 後
   const el = document.getElementById('verNote'); clearTimeout(noteTimer);
   if (!msg) return el.classList.remove('show');
   noteTimer = setTimeout(() => { el.textContent = msg; el.classList.add('show'); noteTimer = setTimeout(() => el.classList.remove('show'), keep); }, wait);
+}
+async function freshParts(a, r, tree) {   // 変わった別ファイルも取り寄せて、最新かを確かめる
+  if (r.state !== 'new') return r;
+  r.parts = {};
+  try {
+    for (const p of a.parted || []) {
+      const sha = await shaAt(partUrl(a, p), 'no-cache'); if (sha === a.parts[p]) continue;
+      tree = tree || await treeOf(a); const t = tree.find(x => x.path === p); if (!t) continue;   // もう使われていない
+      if (sha !== t.sha) return { ...r, state: 'old' };
+      r.parts[p] = t.sha;
+    }
+    return r;
+  } catch (e) { return { ...r, state: 'unknown' }; }
 }
 async function loadFresh(a, f, job) {   // 照合が済んでから読み込む
   const here = () => f.isConnected && current === a && !switching, load = go => new Promise(res => { f.addEventListener('load', res, { once: true }); setTimeout(res, 15000); go(); watchSound(f); watchErrors(f, a.id); watchOpen(f, a); });
@@ -2314,8 +2352,11 @@ async function loadFresh(a, f, job) {   // 照合が済んでから読み込む
   if (!here()) return;
   // 取り寄せたものより古い控えが開いていたら、1度だけ読み直す
   let old = false; try { old = !!(r && r.at) && Date.parse(f.contentDocument.lastModified) < r.at; } catch (e) {}
-  if (old) { await load(() => f.contentWindow.location.reload()); if (!here()) return; }
-  if (r && r.state === 'new') { const b = cache.apps[a.id] || a; b.unsure = 0; b.sha = r.sha; saveCache(); }
+  // 変わった別ファイルは、棚から取り寄せてもアプリの画面に残った控えが入れ替わらない。アプリの画面の中から取り寄せて、1度だけ読み直す
+  const cut = r && r.state === 'new' ? (cache.apps[a.id] || a).parted || [] : [];
+  if (cut.length) { try { await Promise.race([Promise.all(cut.map(p => f.contentWindow.fetch(partUrl(a, p), { cache: 'no-cache' }).then(x => x.arrayBuffer()))), new Promise(res => setTimeout(res, FRESH_WAIT))]); } catch (e) {} if (!here()) return; }
+  if (old || cut.length) { await load(() => f.contentWindow.location.reload()); if (!here()) return; }
+  if (r && r.state === 'new') { const b = cache.apps[a.id] || a; b.unsure = 0; b.sha = r.sha; b.parted = []; b.parts = { ...b.parts, ...r.parts }; saveCache(); }
   verNote(r && r.state === 'new' ? '' : r && r.state === 'old' ? '新しい版は、まだ公開の途中です。前の版で開きました' : '最新の版かどうか、確かめられませんでした');
 }
 // ===== 開けなかった時の案内 =====
@@ -2411,7 +2452,7 @@ function launchApp(a, viaBook, job) {   // job: 先に始めておいた照合
     });
     wrap.appendChild(f); watchSound(f); watchErrors(f, id); watchOpen(f, a);
   }
-  loaded.then(() => { askFixed(id); wakeApp(f); });
+  loaded.then(() => { askFixed(id); wakeApp(f); if (f.isConnected) noteParts(f, id); });
   wrap.classList.add('show');
   document.getElementById('diagBtn').style.display = DIAG ? '' : 'none';
   wrap.style.transition = 'none'; wrap.style.opacity = viaBook ? '0' : '1'; wrap.style.zIndex = ''; wrap.style.willChange = viaBook ? 'opacity' : '';
@@ -2439,8 +2480,17 @@ async function askLatest(a, f) {   // { same: 開いている版が公開中の�
   if (!f.lnKey && !(now.at && seen)) throw new Error('unknown');
   const r = { same: f.lnKey ? f.lnKey === now.key : seen >= now.at, state: 'unknown', at: now.at };
   try {
-    const t = ((await gh('/repos/' + OWNER + '/' + a.repo + '/git/trees/HEAD?recursive=1')).tree || []).find(x => x.path === a.path);
-    if (t) { r.sha = t.sha; r.state = await quickSame(b, now.buf, await blobSha(now.buf), t.sha) || await deepSame(b, now.buf, t.sha) ? 'new' : 'old'; }
+    const tree = await treeOf(a), t = tree.find(x => x.path === a.path);
+    if (t) {
+      r.sha = t.sha; let state = await quickSame(b, now.buf, await blobSha(now.buf), t.sha) || await deepSame(b, now.buf, t.sha) ? 'new' : 'old';
+      f.lnParts = f.lnParts || {}; r.parts = {}; r.cut = [];
+      for (const p of partsIn(f, a)) {   // 読み込んでいる別ファイルも同じように比べる。控えが最新なら、取り寄せない
+        const x = tree.find(y => y.path === p); if (!x) continue;
+        const url = partUrl(a, p), mine = f.lnParts[p] = f.lnParts[p] || await shaAt(url, 'force-cache'); r.parts[p] = x.sha; if (mine === x.sha) continue;
+        const live = await shaAt(url, 'no-cache'); if (live !== mine) { r.same = false; r.cut.push(p); } if (live !== x.sha) state = 'old';
+      }
+      r.state = state;
+    }
   } catch (e) {}
   return r;
 }
@@ -2458,7 +2508,7 @@ async function checkLatest() {
   const b = cache.apps[a.id] || a, t0 = Date.now(); switching = true; stopApp(f);   // 音が消えて、前の版が外れるのを待つ
   while (f.isConnected && Date.now() - t0 < 900) await new Promise(res => setTimeout(res, 20));
   switching = false; if (current !== a) return;
-  b.unsure = Date.now(); saveCache(); markFixed(b.id, Date.now());
+  b.unsure = Date.now(); b.parted = [...new Set([...(b.parted || []), ...(r.cut || [])])]; saveCache(); markFixed(b.id, Date.now());
   resume = { id: b.id, t: Date.now() }; launchApp(b, false, Promise.resolve(r));   // 開いた回数は重ねて数えない
 }
 // 🏠の長押しで、最近の4冊へ棚に戻らずに移る
@@ -2578,6 +2628,7 @@ function hushApp(f, all, why) {   // 鳴っている音を、無音にしてか�
 }
 function stopApp(f) {
   if (!f) return;
+  if (current) noteParts(f, current.id);   // 使っている間に読み込んだ分も控える
   const l = hushApp(f, true, '閉じる'); if (!l.length) return f.remove();
   Promise.race([Promise.all(l.map(x => x.done)), new Promise(r => setTimeout(r, 600))]).then(() => setTimeout(() => f.remove(), 80));
 }

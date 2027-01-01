@@ -328,6 +328,33 @@ const TESTS = {
       await p.evaluate(() => { closeSwitch(); checkLatest(); closeApp(); }); await wait(p, () => !asking); ok('確かめている間に閉じたら、知らせを出さない', !(await p.evaluate(() => current || document.querySelector('#verNote.show'))));
       return p;
     }],
+    ['別ファイルのプログラムだけが変わっても、改訂に気づき、新しい版で開く', async (ctx, ok) => {
+      const u = '/r/x-parts.html', N = Date.now(), H = page('別ファイル') + '<script src="lib/x.js"></script><script src="sw.js"></script>', HS = sha(H), js = v => `window.ver=${v};`;
+      let live = js(1), top = js(1); const commits = [], said = [];
+      LIVE[u] = () => ({ body: H, at: N - 864e5 }); LIVE['/r/lib/x.js'] = () => ({ body: live, at: N - 864e5 }); LIVE['/r/sw.js'] = () => ({ body: '', at: N });
+      await ctx.route(/api\.github\.com/, r => { const q = r.request().url();
+        if (/\/users\//.test(q)) return r.fulfill({ json: [{ name: 'r', has_pages: true, default_branch: 'main' }] });
+        if (/commits/.test(q)) { commits.push(decodeURIComponent(q)); return r.fulfill({ json: /x\.js/.test(q) ? [{ sha: 'c1', parents: [{}], commit: { message: '音を直す', committer: { date: new Date().toISOString() } } }] : [] }); }
+        return r.fulfill({ json: { tree: [{ type: 'blob', path: 'x-parts.html', sha: HS }, { type: 'blob', path: 'lib/x.js', sha: sha(top) }, { type: 'blob', path: 'sw.js', sha: 's' + N + Math.random() }, { type: 'blob', path: 'lib/other.js', sha: 'o' + Math.random() }] } }); });
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } }), K = 'r/x-parts.html'; p.on('dialog', d => { said.push(d.message()); d.accept(); });
+      const load = () => p.evaluate(() => refresh(true)), app = () => p.evaluate(k => cache.apps[k], K);
+      const ver = n => wait(p, n => { try { return document.querySelector('#frameWrap iframe').contentWindow.ver === n; } catch (e) { return false; } }, n);
+      const go = async n => { await p.evaluate(k => openApp(k), K); await ver(n); await wait(p, k => 'lib/x.js' in (cache.apps[k].parts || {}), K); };
+      await load(); await go(1); await p.evaluate(() => closeApp());
+      let a = await app(); ok('読み込んだファイルを控える（sw.js は除く）', Object.keys(a.parts).join() === 'lib/x.js' && a.parts['lib/x.js'] === sha(js(1)), a.parts);
+      await load(); ok('変わらなければ、改訂にしない', !(await app()).revised);
+      live = top = js(2); await load(); a = await app(); ok('別ファイルだけの変更で、改訂になる', a.revised > 0 && a.parted.join() === 'lib/x.js', a);
+      const note = await p.evaluate(k => readChanges(cache.apps[k], Date.now() - 864e5), K); ok('別ファイルの変更点も出る', note.length === 1 && note[0].t === '音を直す', [note, commits]);
+      await go(2); await wait(p, k => cache.apps[k].unsure === 0, K); a = await app(); ok('新しい版で開き、印が外れる', !a.revised && !a.parted.length && a.parts['lib/x.js'] === sha(js(2)), a);
+      const ask = async () => { await p.evaluate(() => checkLatest()); return p.evaluate(() => new Promise(r => setTimeout(() => r(document.querySelector('#verNote.show')?.textContent || ''), 60))); };
+      let n = await ask(); ok('開いたまま確かめると、最新', n === '最新の版です' && !said.length, [n, said]);
+      top = js(3); n = await ask(); ok('公開の途中', n.includes('公開の途中') && !said.length, [n, said]);
+      live = js(3); await ask(); await ver(3); ok('別ファイルだけの新しい版でも、聞いてから開き直す', said.length === 1, said); await wait(p, k => cache.apps[k].unsure === 0, K);
+      await p.evaluate(() => closeApp()); await load(); ok('もう改訂とは出ない', !(await app()).revised, await app());
+      top = js(4); await load(); await go(3); await wait(p, () => /公開の途中/.test(document.querySelector('#verNote.show')?.textContent)); a = await app(); ok('公開の途中で開いたら、次も確かめる', !!a.unsure && a.parted.length === 1, a);
+      await p.evaluate(() => closeApp()); live = js(4); await go(4); await wait(p, k => cache.apps[k].unsure === 0, K); ok('公開が済んだら、新しい版で開く', true);
+      return p;
+    }],
     ['取り寄せている間に閉じたら、後から開かない', async (ctx, ok) => {
       const u = '/x-close.html'; let frames = 0; LIVE[u] = q => { if (q.headers['sec-fetch-dest'] === 'iframe') frames++; return { body: page('新しい版'), at: Date.now() }; };
       const p = await open(ctx, { tab: 'rev', state: { view: 'grid' } });
@@ -607,7 +634,7 @@ const TESTS = {
       await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForSelector('#tabs .tab'); ok('開き直しても残る', await on() === 'true');
       await p.locator(book(3)).first().click(); await wait(p, () => current);
       ok('見開きを通さずに開く', await p.evaluate(i => current.id === i && !bookState && state.recent[0].id === i && document.getElementById('fbtns').classList.contains('show'), id(3)));
-      await p.click('#homeBtn'); await quiet(p); ok('🏠で棚に戻る', await shown(p, 3));
+      await back(p); await quiet(p); await wait(p, () => 'none' in rec.at); const ms = await p.evaluate(() => rec.at.none); ok('🏠で棚に戻る動きも短い', await shown(p, 3) && ms < 1100, ms);
       await pull(p, 0); ok('改訂の本は見開きを通す', await p.evaluate(() => !current)); await p.click('#bookBar .main'); await quiet(p);
       await p.click('#quickBtn'); await pull(p, 4); ok('戻すと見開きを通す', await p.evaluate(() => !current)); await p.click('#bookBar .main'); await quiet(p);
       await p.setViewportSize({ width: 320, height: 640 }); const q = await p.locator('#q').boundingBox(), g = await p.locator('.bar button').last().boundingBox(); ok('狭い画面でも収まる', q.width > 80 && g.x + g.width <= 320, [q, g]);
