@@ -224,6 +224,25 @@ const TESTS = {
       ok('背の色を引き継ぐ', r.spine === 'hsl(1, 2%, 40%)' && r.colors.length && r.colors.every(c => c.replace(/\s/g, '') === r.want.replace(/\s/g, '')), r); ok('見開きの間に入れ替わっても、NEW が外れる', r.a3 === 0, r);
       return p;
     }],
+    ['フォルダーに入れていないアプリを、まとめてフォルダーへ移す', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all', state: { folders: [{ id: 's', name: 'ひみつ', secret: true }, { id: 'w', name: '仕事', memo: '' }], folderOf: { 'r/a5.html': 's', 'r/a6.html': 's', 'r/a0.html': 'w' } } }), said = []; let name = '';
+      p.on('dialog', d => { said.push(d.message()); return d.type() === 'prompt' ? (name ? d.accept(name) : d.dismiss()) : d.accept(); });
+      const list = () => p.evaluate(() => [...document.querySelectorAll('#pickList input')].map(x => x.value.match(/\d/)[0]).sort().join('')), to = () => p.evaluate(() => JSON.stringify(state.folderOf));
+      const go = () => p.click('.loose-head button'), first = await to();
+      await go(); ok('フォルダーに入れていない本だけが並ぶ（シークレット・隠した本は出ない）', await list() === '1234', await list());
+      const o = await p.evaluate(() => [...document.querySelectorAll('#pickTo option')].map(x => x.textContent)); ok('移す先に、シークレットは出ない', o.join() === '選んでください,仕事,＋ 新しいフォルダーを作る', o);
+      await p.click('#pickOk'); await p.check(`#pickList input[value="${id(1)}"]`); await p.click('#pickOk');
+      ok('選び忘れを知らせ、移さない', said.length === 2 && said[0].includes('アプリを選んで') && said[1].includes('フォルダーを選んで') && await to() === first, said);
+      await p.check(`#pickList input[value="${id(3)}"]`); ok('選んだ数が出る', await p.textContent('#pickOk') === '移す（2件）');
+      await p.selectOption('#pickTo', 'w'); await p.click('#pickOk');
+      ok('選んだ本が移る', await p.evaluate(([a, b]) => state.folderOf[a] === 'w' && state.folderOf[b] === 'w', [id(1), id(3)]) && !(await p.isVisible('#pickBg')));
+      await go(); ok('移した本は、もう並ばない', await list() === '24', await list());
+      await p.check(`#pickList input[value="${id(2)}"]`); await p.selectOption('#pickTo', '__new'); await p.click('#pickOk'); ok('名前を入れなければ、そのまま', await p.isVisible('#pickBg') && await p.evaluate(() => state.folders.length === 2));
+      name = '趣味'; await p.click('#pickOk'); ok('新しいフォルダーを作って移せる', await p.evaluate(i => folderById(state.folderOf[i]).name === '趣味', id(2)));
+      await p.evaluate(() => openPicker('w')); ok('これまでの選択の画面は変わらない', await p.textContent('#pickOk') === '決定' && !(await p.isVisible('#pickTo')) && await p.evaluate(() => document.querySelectorAll('#pickList input:checked').length === 3));
+      await p.click('#pickOk'); ok('決定しても、中身はそのまま', await p.evaluate(() => Object.values(state.folderOf).filter(x => x === 'w').length === 3));
+      return p;
+    }],
     ['検索中に札を押すと、検索を消してその棚を出す', async (ctx, ok) => {
       const p = await open(ctx, { tab: 'all' }); await p.fill('#q', '本3'); await p.click('#tabs [data-tab="fav"]');
       ok('よく使うの棚が出る', (await titles(p)) === '本1' && (await p.inputValue('#q')) === '', await titles(p));

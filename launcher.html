@@ -153,6 +153,7 @@
   .sheet .acts { display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0;
                  background: var(--bg); padding-top: 10px; }
   .prow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #pickList.loose .prow { display: flex; margin: 0; }
   .prow input { width: 20px; height: 20px; flex: none; }
   .prow .ic { width: 36px; height: 36px; border-radius: 9px; font-size: 16px; flex: none; }
   .prow span { flex: 1; font-size: .85rem; word-break: break-all; }
@@ -370,7 +371,8 @@
                  overflow: hidden; text-overflow: ellipsis; }
   .plate.add { justify-content: center; color: var(--text2); font-weight: 400; background: transparent;
                border-style: dashed; box-shadow: none; }
-  .loose-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
+  .loose-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
+  .loose-head div { display: flex; gap: 6px; margin-left: auto; }
   .loose-head button { flex: none; min-height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid #d8c7aa; background: #fffaf0; color: var(--ink); font-size: .74rem; }
   .shelf-title { margin: 16px 2px 6px; font-size: .8rem; color: var(--text2); font-weight: 600; }
   /* 編集モードでフォルダーの順を1段ずつ動かす札 */
@@ -744,10 +746,11 @@
   <div class="sheet">
     <div class="sticky-head">
       <h3 id="pickTitle"></h3>
+      <div id="pickToRow"><label for="pickTo">移す先のフォルダー</label><select id="pickTo"></select></div>
       <input type="search" id="pickQ" placeholder="アプリを探す" oninput="filterPicker()">
     </div>
-    <div id="pickList"></div>
-    <div class="acts"><button onclick="closeSheet('pickBg')">キャンセル</button><button class="primary" onclick="savePicker()">決定</button></div>
+    <div id="pickList" onchange="pickCount()"></div>
+    <div class="acts"><button onclick="closeSheet('pickBg')">キャンセル</button><button class="primary" id="pickOk" onclick="savePicker()">決定</button></div>
   </div>
 </div>
 
@@ -1195,7 +1198,7 @@ function byOrder(list) {
 function looseHtml(loose, block) {
   if (!loose.length) return '';
   const repos = cache.repos.filter(r => loose.some(a => a.repo === r)), split = !!state.splitRepos;
-  return `<div class="loose-head"><span>フォルダーに入れていないアプリ</span>${repos.length > 1 ? `<button onclick="toggleRepos()">${split ? 'ひとつにまとめる' : 'リポジトリ別に分ける'}</button>` : ''}</div>` +
+  return `<div class="loose-head"><span>フォルダーに入れていないアプリ</span><div><button onclick="openPicker('')">📁 フォルダーへ移す</button>${repos.length > 1 ? `<button onclick="toggleRepos()">${split ? 'ひとつにまとめる' : 'リポジトリ別に分ける'}</button>` : ''}</div></div>` +
     (split ? repos.map(r => block(r, byOrder(loose.filter(a => a.repo === r)))).join('') : block('', byOrder(loose.slice())));
 }
 function toggleRepos() { state.splitRepos = !state.splitRepos; saveState(); render(); }
@@ -2011,12 +2014,14 @@ function deleteFolder() {
 }
 // フォルダーに入れるアプリを選ぶ（1つのアプリは1つのフォルダーにだけ入る）
 let pickFolderId = null;
-function openPicker(fid) {
-  const f = folderById(fid); if (!f) return;
+function openPicker(fid) {   // fid が空なら、フォルダーに入れていないアプリを選び、移す先も選ぶ
+  const f = folderById(fid); if (fid && !f) return;
   pickFolderId = fid;
-  document.getElementById('pickTitle').textContent = `「${f.name}」に入れるアプリを選ぶ`;
+  document.getElementById('pickTitle').textContent = f ? `「${f.name}」に入れるアプリを選ぶ` : 'フォルダーへ移すアプリを選ぶ';
+  document.getElementById('pickToRow').style.display = f ? 'none' : ''; document.getElementById('pickList').classList.toggle('loose', !f);
+  document.getElementById('pickTo').innerHTML = f ? '' : '<option value="">選んでください</option>' + publicFolders().map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('') + '<option value="__new">＋ 新しいフォルダーを作る</option>';
   document.getElementById('pickQ').value = '';
-  const apps = byOrder(visibleApps(secretOpen())).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
+  const apps = (f ? byOrder(visibleApps(secretOpen())) : byOrder(visibleApps().filter(a => !folderById(state.folderOf[a.id])))).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
   document.getElementById('pickList').innerHTML = apps.map(a => {
     const cur = folderById(state.folderOf[a.id]);
     const note = cur && cur.id !== fid ? `<br><small>「${esc(cur.name)}」から移動します</small>` : '';
@@ -2025,13 +2030,31 @@ function openPicker(fid) {
       <div class="ic" style="background:${colorOf(a.id)}">${a.icon ? `<img src="${esc(a.icon)}" alt="" onerror="this.remove()">` : ''}</div>
       <span>${esc(nameOf(a))}${state.memos[a.id] ? `<br><small>${esc(state.memos[a.id])}</small>` : ''}<br><small>${esc(a.repo)}</small>${note}</span></label>`;
   }).join('') || '<div class="empty">アプリがありません</div>';
+  pickCount();
   document.getElementById('pickBg').classList.add('show');
+}
+function pickCount() {   // 移す時は、選んだ数をボタンに出す
+  const n = document.querySelectorAll('#pickList input:checked').length;
+  document.getElementById('pickOk').textContent = pickFolderId ? '決定' : `移す${n ? `（${n}件）` : ''}`;
+}
+function moveLoose() {
+  const ids = [...document.querySelectorAll('#pickList input:checked')].map(x => x.value), sel = document.getElementById('pickTo');
+  if (!ids.length) return alert('移すアプリを選んでください。');
+  if (!sel.value) return alert('移す先のフォルダーを選んでください。');
+  let f = folderById(sel.value);
+  if (!f) {
+    const name = (prompt('新しいフォルダー名') || '').trim(); if (!name) return;
+    f = { id: 'f' + Date.now().toString(36), name, memo: '' }; state.folders.push(f);
+  }
+  ids.forEach(id => { state.folderOf[id] = f.id; });
+  saveState(); closeSheet('pickBg'); render(); verNote(`${ids.length}件を「${f.name}」へ移しました`, 0, 3000);
 }
 function filterPicker() {
   const q = norm(document.getElementById('pickQ').value.trim());
   document.querySelectorAll('#pickList .prow').forEach(r => { r.style.display = !q || r.dataset.hay.includes(q) ? '' : 'none'; });
 }
 function savePicker() {
+  if (!pickFolderId) return moveLoose();
   document.querySelectorAll('#pickList input[type=checkbox]').forEach(cb => {
     if (cb.checked) state.folderOf[cb.value] = pickFolderId;
     else if (state.folderOf[cb.value] === pickFolderId) delete state.folderOf[cb.value];
