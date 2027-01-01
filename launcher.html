@@ -766,7 +766,7 @@
   <button class="main" onclick="shelveBook()">棚に戻す</button>
 </div>
 <div id="fbtns" class="tl">
-  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・直したい所・画面・調子）">🏠</button>
+  <button id="homeBtn" onclick="homeClick()" title="ランチャーに戻る（長押しで、ほかの本へ・直したい所・画面・調子・最新の版）">🏠</button>
   <button onclick="moveBtns()" title="ボタンの位置を変える">⇄</button>
   <button id="diagBtn" onclick="toggleDiag()" style="display:none">ℹ︎</button>
 </div>
@@ -2426,6 +2426,41 @@ function appHolds(f) {
   } catch (e) { return false; }
 }
 function leaveOk() { return !appHolds(document.querySelector('#frameWrap iframe')) || confirm('途中の作業や、まだ保存していない内容があるようです。\n閉じると消えることがあります。閉じますか？'); }
+// ===== 開いたまま、最新の版かを確かめる（🏠の長押し） =====
+// 開いている版・公開されている版・GitHub の最新を比べる。新しい版があっても、読み直すのは「はい」の時だけ
+const LATEST_WAIT = 15000; let asking = false;
+async function askLatest(a, f) {   // { same: 開いている版が公開中の版と同じか, state: 公開中の版が最新か, sha, at }
+  const read = async cache => { const res = await fetch(a.url, { cache }); if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = await res.arrayBuffer(), at = Date.parse(res.headers.get('Last-Modified')) || 0; return { buf, at, key: await blobSha(new TextEncoder().encode(textOf(buf).replace(STAMP, '')).buffer) }; };
+  let seen = 0; try { seen = Date.parse(f.contentDocument.lastModified) || 0; } catch (e) {}
+  // 開いている版の中身は、端末の控えから読む。公開し直しただけで日時が変わるので、日時だけでは決めない。控えは次の取り寄せで入れ替わるため、初めの1回を覚えておく
+  if (f.lnKey === undefined) { const c = await read('force-cache').catch(() => null); f.lnKey = c && c.at && c.at === seen ? c.key : ''; }
+  const now = await read('no-cache'), b = cache.apps[a.id] || a;
+  if (!f.lnKey && !(now.at && seen)) throw new Error('unknown');
+  const r = { same: f.lnKey ? f.lnKey === now.key : seen >= now.at, state: 'unknown', at: now.at };
+  try {
+    const t = ((await gh('/repos/' + OWNER + '/' + a.repo + '/git/trees/HEAD?recursive=1')).tree || []).find(x => x.path === a.path);
+    if (t) { r.sha = t.sha; r.state = await quickSame(b, now.buf, await blobSha(now.buf), t.sha) || await deepSame(b, now.buf, t.sha) ? 'new' : 'old'; }
+  } catch (e) {}
+  return r;
+}
+async function checkLatest() {
+  closeSwitch(); const a = current, f = document.querySelector('#frameWrap iframe'); if (!a || !f || asking) return;
+  if (!navigator.onLine) return verNote('圏外のため、確かめられません', 0, 3000);
+  asking = true; verNote('最新の版か、確かめています…', 0, LATEST_WAIT + 1000);
+  const r = await Promise.race([askLatest(a, f).catch(() => null), new Promise(res => setTimeout(res, LATEST_WAIT, null))]);
+  asking = false;
+  if (current !== a || !f.isConnected || switching) return;   // 待つ間に閉じた・別の本へ移った
+  if (!r || (r.same && r.state === 'unknown')) return verNote('最新の版かどうか、確かめられませんでした');
+  if (r.same) return verNote(r.state === 'new' ? '最新の版です' : '新しい版は、まだ公開の途中です。今の版のまま使えます');
+  verNote('');
+  if (!confirm(`「${nameOf(a)}」の新しい版があります。開き直しますか？\n保存していない内容は、消えることがあります。`)) return;
+  const b = cache.apps[a.id] || a, t0 = Date.now(); switching = true; stopApp(f);   // 音が消えて、前の版が外れるのを待つ
+  while (f.isConnected && Date.now() - t0 < 900) await new Promise(res => setTimeout(res, 20));
+  switching = false; if (current !== a) return;
+  b.unsure = Date.now(); saveCache(); markFixed(b.id, Date.now());
+  resume = { id: b.id, t: Date.now() }; launchApp(b, false, Promise.resolve(r));   // 開いた回数は重ねて数えない
+}
 // 🏠の長押しで、最近の4冊へ棚に戻らずに移る
 let homeTimer = null, homeLong = false;
 {
@@ -2446,7 +2481,7 @@ function openSwitch() {
   box.className = state.pos || 'tl'; box.style.cssText = '';
   box.innerHTML = '<p>ほかの本へ移る</p>' + (l.map(swRow).join('') || '<p>最近使った本は、まだありません</p>');
   if (!isSecret(current.id)) { const n = errs.filter(x => x.id === current.id && x.s === openedAt).length; const m = todosOf(current.id).length;
-    box.innerHTML += `<button class="cond" onclick="closeSwitch(); openTodos(current.id)">✏️ 直したい所を書く${m ? `（今 ${m}件）` : ''}</button>${navigator.wakeLock ? `<button class="cond" onclick="toggleAwake()">🔆 画面を消さない：${state.awake[current.id] ? '入' : '切'}</button>` : ''}<button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
+    box.innerHTML += `<button class="cond" onclick="closeSwitch(); openTodos(current.id)">✏️ 直したい所を書く${m ? `（今 ${m}件）` : ''}</button>${navigator.wakeLock ? `<button class="cond" onclick="toggleAwake()">🔆 画面を消さない：${state.awake[current.id] ? '入' : '切'}</button>` : ''}<button class="cond" onclick="checkLatest()">🔄 最新の版か確かめる</button><button class="cond" onclick="openCondition()">🩺 調子をコピー${n ? `（エラー ${n}件）` : ''}</button>`; }
   box.querySelectorAll('button[data-id]').forEach(b => { b.onclick = () => switchTo(b.dataset.id); });
   document.getElementById('swBg').classList.add('show');
 }

@@ -303,6 +303,31 @@ const TESTS = {
         if (done) { await go(); ok('2回目は聞かずに分かる', n.trees === trees && n.blobs === blobs, n); }
         return p;
       }]),
+    ['開いたまま、🏠の長押しから最新の版か確かめられる', async (ctx, ok) => {
+      const u = '/x-latest.html', N = Date.now(), A = page('前の版'), B = page('新しい版'); let live = { body: A, at: N - 864e5 }, top = A, down = false, yes = false; const said = [];
+      LIVE[u] = () => live;
+      await ctx.route(/api\.github\.com.*trees/, r => down ? r.abort() : r.fulfill({ json: { tree: [{ path: 'a3.html', sha: sha(top) }] } }));
+      const p = await open(ctx, { tab: 'all', state: { view: 'grid' } }); p.on('dialog', d => { said.push(d.message()); return yes ? d.accept() : d.dismiss(); });
+      await p.evaluate(([i, url, s]) => { Object.assign(cache.apps[i], { url, sha: s }); saveCache(); openApp(i); }, [id(3), u, sha(A)]);
+      const title = () => p.evaluate(() => document.querySelector('#frameWrap iframe').contentDocument.title); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument.title === '前の版');
+      await p.evaluate(() => { document.querySelector('#frameWrap iframe').contentWindow.mark = 1; });
+      const kept = () => p.evaluate(() => document.querySelector('#frameWrap iframe').contentWindow.mark === 1);
+      const ask = async () => { await p.evaluate(() => openSwitch()); await p.locator('#swBox button', { hasText: '最新の版か' }).click(); await wait(p, () => !asking); return p.evaluate(() => { const e = document.querySelector('#verNote'); return e.classList.contains('show') ? e.textContent : ''; }); };
+      const note = async () => { await ask(); await p.waitForTimeout(50); return p.evaluate(() => document.querySelector('#verNote.show')?.textContent || ''); };
+      let n = await note(); ok('最新なら、そう出す', n === '最新の版です' && !said.length, n);
+      live = { body: A, at: N - 36e5 }; n = await note(); ok('公開し直しただけなら、最新のまま', n === '最新の版です' && !said.length, [n, said]);
+      top = B; n = await note(); ok('公開の途中なら、そう出す', n.includes('公開の途中') && !said.length, n);
+      down = true; n = await note(); ok('GitHub に聞けなければ、最新とは言わない', n.includes('確かめられませんでした'), n); down = false;
+      live = { body: B, at: N - 6e4 }; await note(); ok('新しい版があれば聞き、断ると読み直さない', said.length === 1 && said[0].includes('新しい版') && await kept(), said);
+      await note(); ok('断った後も、もう一度聞ける', said.length === 2 && await kept(), said);
+      yes = true; await ask(); await wait(p, () => document.querySelector('#frameWrap iframe')?.contentDocument?.title === '新しい版'); await wait(p, i => cache.apps[i].unsure === 0, id(3));
+      ok('「はい」で新しい版になり、印も新しくなる', await p.evaluate(([i, s]) => cache.apps[i].sha === s && state.opens[i].length === 1, [id(3), sha(B)]));
+      n = await note(); ok('開き直した後は最新', n === '最新の版です' && said.length === 3, [n, said]);
+      await p.evaluate(() => { closeApp(); openApp('r/a5.html'); }); await p.setViewportSize({ width: 375, height: 560 }); await p.evaluate(() => { closeApp(); openApp('r/a3.html'); openSwitch(); });
+      const b = await p.locator('#swBox').boundingBox(); ok('メニューが画面に収まる', b.y >= 0 && b.y + b.height <= 560, b);
+      await p.evaluate(() => { closeSwitch(); checkLatest(); closeApp(); }); await wait(p, () => !asking); ok('確かめている間に閉じたら、知らせを出さない', !(await p.evaluate(() => current || document.querySelector('#verNote.show'))));
+      return p;
+    }],
     ['取り寄せている間に閉じたら、後から開かない', async (ctx, ok) => {
       const u = '/x-close.html'; let frames = 0; LIVE[u] = q => { if (q.headers['sec-fetch-dest'] === 'iframe') frames++; return { body: page('新しい版'), at: Date.now() }; };
       const p = await open(ctx, { tab: 'rev', state: { view: 'grid' } });
