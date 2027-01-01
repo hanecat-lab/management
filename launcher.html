@@ -569,10 +569,12 @@
   #resume button.x { background: none; color: inherit; border: 0; padding: 10px 8px; }
   #bookBar { position: fixed; z-index: 1600; left: 8px; right: 8px; display: none; justify-content: center; gap: 6px;
     bottom: calc(env(safe-area-inset-bottom) + 24px); }
-  #bookBar.show { display: flex; }
+  #bookBar.show { display: flex; flex-wrap: wrap; }
   #bookBar button { flex: 1 1 0; max-width: 108px; padding: 11px 4px; border-radius: 4px; white-space: nowrap;
     background: #f4ecd8; color: var(--ink); border: 1px solid rgba(90,65,35,.35); box-shadow: 0 2px 4px rgba(60,40,20,.22);
     font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, serif; font-size: .8rem; letter-spacing: .04em; }
+  #bookBar #bbRemind { flex: 1 0 100%; max-width: 450px; background: #fff6df; border-color: #c7791b; font-weight: 700; }
+  #bookBar #bbRemind:disabled { opacity: 1; font-weight: 400; }
   #bookBar button.main { border-color: rgba(90,65,35,.6); font-weight: 700; }
   #bookBar button.warn { background: #f3dcd4; color: #8a2f24; border-color: rgba(138,47,36,.5); }
   body.bookopen .sheet { overscroll-behavior: contain; }
@@ -769,6 +771,7 @@
 <div id="fixAsk" role="status"><button onclick="openTodos(current && current.id)"></button><button aria-label="閉じる" onclick="hideFixAsk()">✕</button></div>
 <div id="bookFx" onclick="onFxClick(event)"></div>
 <div id="bookBar">
+  <button id="bbRemind" onclick="bookRemind()" style="display:none"></button>
   <button id="bbFav" onclick="bookFav()">★ よく使う</button>
   <button onclick="bookEdit()">✎ 書き込む</button>
   <button id="bbHide" onclick="bookHide()">隠す</button>
@@ -1480,7 +1483,7 @@ function drawQuick() {
 function toggleQuick() {
   if (current || bookState) return;
   state.quick = state.quick !== true; saveState(); drawQuick();
-  verNote(state.quick ? '本を押すと、すぐ開きます（改訂の本は見開きを通します）' : '本を押すと、見開きを通します', 0, 2500);
+  verNote(state.quick ? '本を押すと、すぐ開きます（改訂と警告の本は見開きを通します）' : '本を押すと、見開きを通します', 0, 2500);
 }
 drawQuick();
 function toggleView() {
@@ -1499,6 +1502,7 @@ const MS_SHOW = 450;    // アプリが浮かび上がる
 let fxAnims = [], fxDiag = null, fxSkipped = false;
 // 開いた日を記録する（同じ日は1件にまとめ、直近12日分を残す）
 function recordOpen(id) {
+  if (remindOn(id) && state.view === 'grid') clearRemind(id);   // 見開きのない表示では、開けば消す。本棚では、開く前に警告中かどうかだけを決めておく
   let arr = state.opens[id];
   if (!arr) { const r = state.recent.find(x => x.id === id); arr = r ? [r.t] : []; }   // 以前の「最近」から1件引き継ぐ
   if (!isSecret(id)) logOpen(id, Date.now(), arr.length ? (Date.now() - arr[arr.length - 1]) / 864e5 : 0);
@@ -2096,24 +2100,41 @@ function openAppInfo(id) {
   document.getElementById('editBg').classList.add('show');
 }
 // ===== 開いていない日数の知らせ =====
-// state.remind = { アプリ: { d: 日数, at: 決めた時刻 } } / state.remindOff = { アプリ: ✕を押した日 }。一度も開いていない本は、決めた日から数える
+// state.remind = { アプリ: { d: 日数, at: 決めた時刻, on: 警告中なら、数え始めの時刻, done: 最後に解除した時刻 } } / state.remindOff = { アプリ: ✕を押した日 }
+// 最後に開いた日か解除した日の、新しい方から数える（どちらもなければ、決めた日から）。一度出た警告は、開いただけでは消えず、見開きの「警告を解除する」で消える
 const REMIND_DAYS = [3, 7, 14, 30], REMIND_MAX = 3;
-function idleDays(id) {
-  const day = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
-  return Math.round((day(Date.now()) - day(lastUsed(id) || state.remind[id].at)) / 864e5);
+function daysFrom(t) { const day = x => { const d = new Date(x); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }; return Math.round((day(Date.now()) - day(t)) / 864e5); }
+function remindOn(id) {   // 警告中なら true。日数を過ぎていれば、ここで警告中にする。シークレットと隠した本は出さない
+  const r = state.remind[id]; if (!r || !cache.apps[id] || state.hidden[id] || isSecret(id)) return false;
+  if (!r.on) { const from = Math.max(lastUsed(id), r.done || 0) || r.at; if (daysFrom(from) >= r.d) { r.on = from; saveState(); } }
+  return !!r.on;
 }
-function remindList() {   // 決めた日数を過ぎた本を、長く開いていない順に。シークレットと隠した本は出さない
+function remindText(id) { return lastUsed(id) > state.remind[id].on ? '開きましたが、警告は解除していません' : `${daysFrom(state.remind[id].on)}日開いていません`; }
+function remindList() {   // 長く開いていない順
   const today = new Date().toDateString();
-  return Object.keys(state.remind).filter(id => cache.apps[id] && !state.hidden[id] && !isSecret(id) && state.remindOff[id] !== today && idleDays(id) >= state.remind[id].d).sort((x, y) => idleDays(y) - idleDays(x));
+  return Object.keys(state.remind).filter(id => remindOn(id) && state.remindOff[id] !== today).sort((x, y) => state.remind[x].on - state.remind[y].on);
 }
 function placeRemind() {
-  const el = document.getElementById('remind'), l = editing || document.getElementById('q').value.trim() ? [] : remindList();
-  el.innerHTML = l.slice(0, REMIND_MAX).map(id => `<div class="rmd" role="button" data-id="${esc(id)}"><span>⚠️ 「${esc(nameOf(cache.apps[id]))}」を${idleDays(id)}日開いていません</span><button aria-label="今日は出さない">✕</button></div>`).join('') +
+  const due = remindList(), el = document.getElementById('remind'), l = editing || document.getElementById('q').value.trim() ? [] : due;
+  el.innerHTML = l.slice(0, REMIND_MAX).map(id => { const t = remindText(id); return `<div class="rmd" role="button" data-id="${esc(id)}"><span>⚠️ 「${esc(nameOf(cache.apps[id]))}」${/^\d/.test(t) ? 'を' : 'は'}${t}</span><button aria-label="今日は出さない">✕</button></div>`; }).join('') +
     (l.length > REMIND_MAX ? `<div class="rmd-more">ほかに ${l.length - REMIND_MAX}件</div>` : '');
   el.querySelectorAll('.rmd').forEach(r => { r.onclick = e => {
     if (e.target.closest('button')) { state.remindOff[r.dataset.id] = new Date().toDateString(); saveState(); placeRemind(); }
-    else if (!current && !bookState) openApp(r.dataset.id);
+    else if (!current && !bookState && !document.querySelector('#bookFx.show')) openRemind(r.dataset.id);
   }; });
+}
+function openRemind(id) {   // 棚の本を真ん中に出してから、見開きを開く
+  if (state.view === 'grid') return openApp(id);
+  const find = () => { const l = [...document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"]`)].filter(e => !e.closest('.tidy, .gift-lane')); return l.find(bookSeen) || l[0]; };
+  let el = find(); if (!el) { setTab('all'); el = find(); }
+  if (el) centerBook(el);
+  openApp(id, el);
+}
+function clearRemind(id) { const r = state.remind[id]; delete r.on; r.done = Date.now(); delete state.remindOff[id]; saveState(); placeRemind(); }
+function bookRemind() {   // 見開きの「警告を解除する」
+  const bs = bookState; if (!bs || bs.phase !== 'spread' || !remindOn(bs.a.id)) return;
+  clearRemind(bs.a.id);
+  const b = document.getElementById('bbRemind'); b.textContent = '✓ 警告を解除しました'; b.disabled = true;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !current && !bookState) placeRemind(); });   // 日をまたいで戻ってきた時
 function remindField(id) {
@@ -2127,7 +2148,7 @@ function saveRemind(id) {   // 日数が正しくなければ false（画面は�
   const own = el.value === 'own', d = Number(own ? document.getElementById('eaDays').value.normalize('NFKC').trim() : el.value), old = state.remind[id];
   if (own && !(Number.isInteger(d) && d >= 1 && d <= 365)) { alert('日数は、1〜365の数字で入力してください。'); return false; }
   if (!d) { delete state.remind[id]; delete state.remindOff[id]; }
-  else if (!old || old.d !== d) { state.remind[id] = { d, at: old ? old.at : Date.now() }; delete state.remindOff[id]; }
+  else if (!old || old.d !== d) { state.remind[id] = { d, at: old ? old.at : Date.now(), ...(old && old.done ? { done: old.done } : {}) }; delete state.remindOff[id]; }
   return true;
 }
 function saveAppInfo() {
@@ -2237,6 +2258,9 @@ function showBookBar(on) {
   document.getElementById('bookBar').classList.toggle('show', on);
   document.body.classList.toggle('bookopen', on);
   if (on && bookState) {
+    const b = document.getElementById('bbRemind'), due = remindOn(bookState.a.id);
+    if (due) { b.disabled = false; b.textContent = `⚠️ 警告を解除する（${lastUsed(bookState.a.id) > state.remind[bookState.a.id].on ? '開いた後、未解除' : daysFrom(state.remind[bookState.a.id].on) + '日開いていません'}）`; }
+    b.style.display = due ? '' : 'none';
     document.getElementById('bbFav').textContent = state.favs.includes(bookState.a.id) ? '☆ 外す' : '★ よく使う';
     resetHide();
   }
@@ -2327,7 +2351,7 @@ function openApp(id, fromEl, now) {   // now: 見開きを通さずに開く
     a.revised = 0; a.unsure = Date.now(); saveCache(); revisedTab(); markFixed(id, rev);
     document.querySelectorAll(`#list .app[data-id="${CSS.escape(id)}"] .obi, #list .app[data-id="${CSS.escape(id)}"] .new`).forEach(e => e.remove());
   }
-  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl) && !now && (rev || state.quick !== true)) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
+  if (state.view !== 'grid' && fromEl && document.body.contains(fromEl) && !now && (rev || state.quick !== true || remindOn(id))) { const r = openBook(a, fromEl, rev); giftTaken(id); return r; }
   launchApp(a, false);
   if (state.view !== 'grid' && fromEl) giftTaken(id);
 }

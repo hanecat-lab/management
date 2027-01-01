@@ -394,7 +394,7 @@ const TESTS = {
     }],
   ],
   remind: [   // 開いていない日数の知らせ
-    ['決めた日数を過ぎたら棚の上に出て、開くか✕で消える', async (ctx, ok) => {
+    ['決めた日数を過ぎたら棚の上に出て、見開きの「警告を解除する」で消える', async (ctx, ok) => {
       const D = 864e5, N = Date.now(), at = n => N - n * D, rm = (d, n = 90) => ({ d, at: at(n) });
       const p = await open(ctx, { tab: 'all', state: { opens: { [id(0)]: [at(8)], [id(1)]: [at(6)], [id(3)]: [at(20)], [id(5)]: [at(50)], [id(7)]: [at(50)] },
         remind: { [id(0)]: rm(7), [id(1)]: rm(7), [id(3)]: rm(14), [id(4)]: rm(3, 4), [id(5)]: rm(3), [id(7)]: rm(3) } } });
@@ -404,9 +404,17 @@ const TESTS = {
       await p.locator('#remind .rmd button').first().click(); ok('✕で、その本だけ消える', await l() === '本08日,本44日', await l());
       await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForSelector('#tabs .tab'); ok('開き直しても、今日は出ない', await l() === '本08日,本44日');
       await p.evaluate(i => { state.remindOff[i] = new Date(Date.now() - 864e5).toDateString(); }, id(3)); await away(p); ok('次の日には、また出る', (await l()).startsWith('本320日'), await l());
-      await p.locator('#remind .rmd span').nth(1).click(); await wait(p, () => current); ok('押すと開く', await p.evaluate(i => current.id === i, id(0)));
-      await p.click('#homeBtn'); await quiet(p); ok('開いた本は消える', await l() === '本320日,本44日', await l());
-      await p.evaluate(() => { for (const n of [0, 1, 2]) { const i = `r/a${n}.html`; state.remind[i] = { d: 1, at: 1 }; state.opens[i] = [Date.now() - 2 * 864e5]; } state.recent = []; render(); });
+      const spread = () => wait(p, () => bookState && bookState.phase === 'spread'), bar = () => p.evaluate(() => { const b = document.getElementById('bbRemind'); return b.style.display === 'none' ? '' : b.textContent; });
+      await p.click('#quickBtn'); await p.click('#tabs [data-tab="fav"]');
+      await p.locator('#remind .rmd span').nth(1).click(); await spread(); ok('押すと、すぐ開く設定でも・今の札になくても見開きが出る', await p.evaluate(i => bookState.a.id === i, id(0)) && (await bar()).includes('8日開いていません'), await bar());
+      await p.evaluate(() => useBook()); await wait(p, () => current && document.getElementById('fbtns').classList.contains('show')); await p.click('#homeBtn'); await quiet(p);
+      ok('開いただけでは消えない', (await p.evaluate(() => [...document.querySelectorAll('#remind .rmd')].map(e => e.textContent).join())).includes('「本0」は開きましたが'), await l());
+      await p.click('#tabs [data-tab="all"]'); await p.locator(book(0)).first().click(); await spread(); ok('棚の本から開いても、ボタンが出る', (await bar()).includes('未解除'), await bar());
+      await p.click('#bbRemind'); ok('解除したと出る', (await bar()).includes('解除しました') && await p.isDisabled('#bbRemind')); await p.click('#bookBar .main'); await quiet(p); ok('警告が消える', await l() === '本320日,本44日', await l());
+      await p.click('#quickBtn'); await pull(p, 0); ok('警告のない本には、ボタンが出ない', await bar() === ''); await p.click('#bookBar .main'); await quiet(p);
+      await pull(p, 3); await p.click('#bbRemind'); await p.click('#bookBar .main'); await quiet(p); ok('使わなくても解除でき、解除した日から数え直す', await l() === '本44日' && await p.evaluate(i => { state.remind[i].done -= 14 * 864e5; const on = remindOn(i); return on && daysFrom(state.remind[i].on) === 14; }, id(3)), await l());
+      await p.evaluate(i => { toggleView(); openApp(i); closeApp(); }, id(4)); ok('アイコンの表示では、開けば消える', !(await l()).includes('本4'), await l()); await p.evaluate(() => toggleView());
+      await p.evaluate(() => { for (const n of [0, 1, 2]) { const i = `r/a${n}.html`; state.remind[i] = { d: 1, at: 1 }; state.opens[i] = [Date.now() - 2 * 864e5]; } state.remind['r/a4.html'] = { d: 1, at: 1, on: 5 }; state.recent = []; render(); });
       ok('多い時は3件までにして、残りの数を出す', (await l()).split(',').length === 3 && (await p.textContent('.rmd-more')) === 'ほかに 2件', await l());
       return p;
     }],
