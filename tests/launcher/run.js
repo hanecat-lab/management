@@ -239,7 +239,7 @@ const TESTS = {
       await go(); ok('移した本は、もう並ばない', await list() === '24', await list());
       await p.check(`#pickList input[value="${id(2)}"]`); await p.selectOption('#pickTo', '__new'); await p.click('#pickOk'); ok('名前を入れなければ、そのまま', await p.isVisible('#pickBg') && await p.evaluate(() => state.folders.length === 2));
       name = '趣味'; await p.click('#pickOk'); ok('新しいフォルダーを作って移せる', await p.evaluate(i => folderById(state.folderOf[i]).name === '趣味', id(2)));
-      await p.evaluate(() => openPicker('w')); ok('これまでの選択の画面は変わらない', await p.textContent('#pickOk') === '決定' && !(await p.isVisible('#pickTo')) && await p.evaluate(() => document.querySelectorAll('#pickList input:checked').length === 3));
+      await p.evaluate(() => openPicker('w')); const row = await p.locator('#pickList .prow').first().boundingBox(); ok('チェック欄・アイコン・名前が1行に並ぶ', row.height < 75, row); const head = await p.locator('#pickBg .sticky-head').boundingBox(); ok('1件目が見出しに隠れない', row.y >= head.y + head.height - 1, [row, head]); ok('これまでの選択の画面も使える', await p.textContent('#pickOk') === '決定' && !(await p.isVisible('#pickTo')) && await p.evaluate(() => document.querySelectorAll('#pickList input:checked').length === 3));
       await p.click('#pickOk'); ok('決定しても、中身はそのまま', await p.evaluate(() => Object.values(state.folderOf).filter(x => x === 'w').length === 3));
       return p;
     }],
@@ -390,6 +390,37 @@ const TESTS = {
       await p.evaluate(([i, url]) => Object.assign(cache.apps[i], { url, sha: 'f'.repeat(40) }), [id(3), u]);
       await p.locator(book(3)).first().click(); await wait(p, () => document.querySelector('#frameWrap iframe').contentDocument.title === 'そのまま');
       ok('1回読むだけ', from.join() === 'iframe', from);
+      return p;
+    }],
+  ],
+  remind: [   // 開いていない日数の知らせ
+    ['決めた日数を過ぎたら棚の上に出て、開くか✕で消える', async (ctx, ok) => {
+      const D = 864e5, N = Date.now(), at = n => N - n * D, rm = (d, n = 90) => ({ d, at: at(n) });
+      const p = await open(ctx, { tab: 'all', state: { opens: { [id(0)]: [at(8)], [id(1)]: [at(6)], [id(3)]: [at(20)], [id(5)]: [at(50)], [id(7)]: [at(50)] },
+        remind: { [id(0)]: rm(7), [id(1)]: rm(7), [id(3)]: rm(14), [id(4)]: rm(3, 4), [id(5)]: rm(3), [id(7)]: rm(3) } } });
+      const l = () => p.evaluate(() => [...document.querySelectorAll('#remind .rmd span')].map(e => e.textContent.replace(/[^本0-9日]/g, '')).join());
+      ok('過ぎた本だけが長い順に出る（シークレット・隠した本は出ない）', await l() === '本320日,本08日,本44日', await l());
+      await p.fill('#q', '本'); ok('検索中は出さない', await l() === ''); await p.fill('#q', ''); await p.evaluate(() => render());
+      await p.locator('#remind .rmd button').first().click(); ok('✕で、その本だけ消える', await l() === '本08日,本44日', await l());
+      await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForSelector('#tabs .tab'); ok('開き直しても、今日は出ない', await l() === '本08日,本44日');
+      await p.evaluate(i => { state.remindOff[i] = new Date(Date.now() - 864e5).toDateString(); }, id(3)); await away(p); ok('次の日には、また出る', (await l()).startsWith('本320日'), await l());
+      await p.locator('#remind .rmd span').nth(1).click(); await wait(p, () => current); ok('押すと開く', await p.evaluate(i => current.id === i, id(0)));
+      await p.click('#homeBtn'); await quiet(p); ok('開いた本は消える', await l() === '本320日,本44日', await l());
+      await p.evaluate(() => { for (const n of [0, 1, 2]) { const i = `r/a${n}.html`; state.remind[i] = { d: 1, at: 1 }; state.opens[i] = [Date.now() - 2 * 864e5]; } state.recent = []; render(); });
+      ok('多い時は3件までにして、残りの数を出す', (await l()).split(',').length === 3 && (await p.textContent('.rmd-more')) === 'ほかに 2件', await l());
+      return p;
+    }],
+    ['アプリの情報で、日数を決める・変える・やめる', async (ctx, ok) => {
+      const p = await open(ctx, { tab: 'all' }), said = []; p.on('dialog', d => { said.push(d.message()); d.accept(); });
+      const set = async (v, own) => { await p.evaluate(i => openAppInfo(i), id(3)); await p.selectOption('#eaRemind', v); if (own != null) await p.fill('#eaDays', own); await p.click('#editBody .primary'); return p.evaluate(i => state.remind[i] && state.remind[i].d, id(3)); };
+      await p.evaluate(i => openAppInfo(i), id(3)); ok('はじめは「なし」', await p.inputValue('#eaRemind') === '0' && !(await p.isVisible('#eaDays'))); await p.click('#editBody .primary'); ok('そのまま保存しても付かない', await p.evaluate(() => !Object.keys(state.remind).length));
+      ok('選んで決める', await set('7') === 7); ok('決めた日は、まだ出ない', !(await p.locator('#remind .rmd').count()));
+      ok('おかしな日数は保存しない', await set('own', '0') === 7 && said.length === 1 && await p.isVisible('#editBg'), said);
+      await p.fill('#eaDays', '１０'); await p.click('#editBody .primary'); ok('全角の数字でも入る', await p.evaluate(i => state.remind[i].d === 10, id(3)));
+      await p.evaluate(i => openAppInfo(i), id(3)); ok('次に開くと、決めた日数が出る', await p.inputValue('#eaRemind') === '10'); await p.evaluate(() => closeSheet('editBg'));
+      ok('やめられる', await set('0') === undefined);
+      await p.evaluate(i => openAppInfo(i), id(5)); ok('シークレットの本には出さない', !(await p.locator('#eaRemind').count()));
+      await p.evaluate(([a, b]) => { closeSheet('editBg'); state.remind[a] = { d: 5, at: 1 }; moveBook(a, b, true); }, [id(3), id(4)]); ok('置き場所が変わっても引き継ぐ', await p.evaluate(([a, b]) => !state.remind[a] && state.remind[b].d === 5, [id(3), id(4)]));
       return p;
     }],
   ],

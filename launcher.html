@@ -59,6 +59,10 @@
   .tab { white-space: nowrap; border-radius: 999px; padding: 6px 12px; font-size: .8rem; }
   .tab.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .status { font-size: .72rem; color: var(--text2); min-height: 1em; padding-top: 4px; }
+  .rmd { display: flex; align-items: center; gap: 8px; margin: 10px 2px 0; padding: 4px 4px 4px 12px; border: 1px solid #dcb26a; border-left: 5px solid #c7791b; border-radius: 6px; background: #fff6df; color: #3b2a1e; font-size: .84rem; cursor: pointer; }
+  .rmd span { flex: 1; min-width: 0; padding: 6px 0; line-height: 1.4; overflow-wrap: anywhere; }
+  .rmd button { flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: inherit; }
+  .rmd-more { margin: 4px 4px 0; font-size: .74rem; color: var(--text2); text-align: right; }
   .bknote { min-height: 0; color: #a5362a; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .bklist { max-height: 30vh; overflow: auto; font-size: .72rem; color: var(--text2); background: #faf6ee; border-radius: 6px; padding: 6px 8px; }
   .bklist div { display: flex; justify-content: space-between; gap: 8px; }
@@ -129,7 +133,8 @@
   }
   .sheet h3 { font-size: 1rem; margin-bottom: 12px; }
   /* シート内で、一覧をスクロールしても上に残す部分（見出しと検索欄） */
-  .sticky-head { position: sticky; top: 0; z-index: 2; background: var(--bg); margin-top: -16px; padding-top: 16px; }
+  .sticky-head { position: sticky; top: -16px;   /* シートの余白の分。0 だと、下の1件目に重なる */
+                 z-index: 2; background: var(--bg); margin-top: -16px; padding-top: 16px; }
   .sheet .col { display: flex; flex-direction: column; gap: 8px; }
   .sheet .col button { text-align: left; padding: 12px; }
   .hrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -153,7 +158,7 @@
   .sheet .acts { display: flex; gap: 8px; justify-content: flex-end; position: sticky; bottom: 0;
                  background: var(--bg); padding-top: 10px; }
   .prow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  #pickList.loose .prow { display: flex; margin: 0; }
+  #pickList .prow { display: flex; margin: 0; }
   .prow input { width: 20px; height: 20px; flex: none; }
   .prow .ic { width: 36px; height: 36px; border-radius: 9px; font-size: 16px; flex: none; }
   .prow span { flex: 1; font-size: .85rem; word-break: break-all; }
@@ -673,6 +678,7 @@
   <div class="status bknote" id="bkNote" onclick="openFullBackup()"></div>
 </div>
 
+<div id="remind"></div>
 <div id="mail"></div>
 <div id="list"></div>
 
@@ -838,7 +844,7 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v), isIds = v 
 const STATE_SHAPE = {
   order: isIds, favs: isIds, recent: v => Array.isArray(v) && v.every(r => isMap(r) && typeof r.id === 'string'),
   folders: v => Array.isArray(v) && v.every(f => isMap(f) && typeof f.id === 'string' && typeof f.name === 'string'),
-  names: isMap, awake: isMap, hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
+  names: isMap, awake: isMap, remindOff: isMap, remind: v => isMap(v) && Object.values(v).every(x => isMap(x) && x.d > 0 && Number.isFinite(x.at)), hidden: isMap, folderOf: isMap, memos: isMap, opens: v => isMap(v) && Object.values(v).every(Array.isArray),
   todos: v => Array.isArray(v) && v.every(x => isMap(x) && ['k', 'id', 'm'].every(n => typeof x[n] === 'string') && Number.isFinite(x.t)),
 };
 function loadState() {
@@ -867,7 +873,7 @@ function loadCache() {
 function saveCache() { return store(CACHE_KEY, cache); }
 
 let state = Object.assign({ order: [], favs: [], names: {}, hidden: {}, recent: [], pos: 'tl', tab: '',
-                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {}, todos: [], awake: {} }, loadState());
+                            folders: [], folderOf: {}, memos: {}, view: 'shelf', opens: {}, todos: [], awake: {}, remind: {}, remindOff: {} }, loadState());
 if (!state.opensSince) { state.opensSince = Date.now(); saveState(); }   // 開いた日の記録を始めた日（埃はここから数える）
 let cache = Object.assign({ checkedAt: 0, repos: [], apps: {} }, loadCache());
 let editing = false;
@@ -968,7 +974,7 @@ async function refresh(force, quiet) {   // quiet: 戻ってきた時の自動�
 // 先に消して後から足した時のため、相手が見つからない本の設定は残し、中身の印（sha）を cache.gone に控える
 function carryOver(old, found) {
   const gone = cache.gone || {}, keep = {}, moved = [], base = id => id.split('/').pop().toLowerCase();
-  const kept = ['names', 'memos', 'folderOf', 'hidden', 'opens'];
+  const kept = ['names', 'memos', 'folderOf', 'hidden', 'remind', 'opens'];
   const lost = [...new Set([...kept.flatMap(k => Object.keys(state[k] || {})), ...state.favs, ...state.recent.map(r => r.id)])].filter(id => !found[id]);
   const last = id => Math.max(0, ...(state.opens[id] || []));
   lost.sort((x, y) => last(y) - last(x)).forEach(from => {
@@ -983,7 +989,7 @@ function carryOver(old, found) {
   return moved;
 }
 function moveBook(from, to, all) {   // all でなければ（移った先を自分で整えてあれば）、使った日だけを足す
-  ['names', 'memos', 'folderOf', 'hidden', 'awake'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
+  ['names', 'memos', 'folderOf', 'hidden', 'awake', 'remind'].forEach(k => { const m = state[k]; if (all && from in m && !(to in m)) m[to] = m[from]; delete m[from]; });
   state.todos.forEach(x => { if (x.id === from) x.id = to; });
   if (all && state.favs.includes(from) && !state.favs.includes(to)) state.favs[state.favs.indexOf(from)] = to;
   state.favs = state.favs.filter(id => id !== from);
@@ -1269,6 +1275,7 @@ function setTab(k) { state.tab = k; openFolderId = null; document.getElementById
 
 function render() {
   document.body.classList.toggle('shelfview', state.view !== 'grid');
+  placeRemind();
   placeMail();
   placeDen();
   if (state.view !== 'grid') return renderShelf();
@@ -2018,7 +2025,7 @@ function openPicker(fid) {   // fid が空なら、フォルダーに入れて�
   const f = folderById(fid); if (fid && !f) return;
   pickFolderId = fid;
   document.getElementById('pickTitle').textContent = f ? `「${f.name}」に入れるアプリを選ぶ` : 'フォルダーへ移すアプリを選ぶ';
-  document.getElementById('pickToRow').style.display = f ? 'none' : ''; document.getElementById('pickList').classList.toggle('loose', !f);
+  document.getElementById('pickToRow').style.display = f ? 'none' : '';
   document.getElementById('pickTo').innerHTML = f ? '' : '<option value="">選んでください</option>' + publicFolders().map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('') + '<option value="__new">＋ 新しいフォルダーを作る</option>';
   document.getElementById('pickQ').value = '';
   const apps = (f ? byOrder(visibleApps(secretOpen())) : byOrder(visibleApps().filter(a => !folderById(state.folderOf[a.id])))).sort((x, y) => (state.folderOf[y.id] === fid) - (state.folderOf[x.id] === fid));
@@ -2082,13 +2089,50 @@ function openAppInfo(id) {
       ${state.folders.filter(f => !f.secret || secretOpen() || f.id === cur).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${f.secret ? '🔒 ' : ''}${esc(f.name)}</option>`).join('')}
       <option value="__new">＋ 新しいフォルダーを作る</option>
     </select>
+    ${isSecret(id) ? '' : remindField(id)}
     <details class="chg" ontoggle="fillChanges(this, infoId)"><summary>最近の変更</summary><div class="revlist"></div></details>
     <div class="appurl"><span id="eaUrl">${esc(shownUrl(a))}</span><button onclick="copyAppUrl(this)">コピー</button></div>
     <div class="acts"><button onclick="closeSheet('editBg')">キャンセル</button><button class="primary" onclick="saveAppInfo()">保存</button></div>`;
   document.getElementById('editBg').classList.add('show');
 }
+// ===== 開いていない日数の知らせ =====
+// state.remind = { アプリ: { d: 日数, at: 決めた時刻 } } / state.remindOff = { アプリ: ✕を押した日 }。一度も開いていない本は、決めた日から数える
+const REMIND_DAYS = [3, 7, 14, 30], REMIND_MAX = 3;
+function idleDays(id) {
+  const day = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((day(Date.now()) - day(lastUsed(id) || state.remind[id].at)) / 864e5);
+}
+function remindList() {   // 決めた日数を過ぎた本を、長く開いていない順に。シークレットと隠した本は出さない
+  const today = new Date().toDateString();
+  return Object.keys(state.remind).filter(id => cache.apps[id] && !state.hidden[id] && !isSecret(id) && state.remindOff[id] !== today && idleDays(id) >= state.remind[id].d).sort((x, y) => idleDays(y) - idleDays(x));
+}
+function placeRemind() {
+  const el = document.getElementById('remind'), l = editing || document.getElementById('q').value.trim() ? [] : remindList();
+  el.innerHTML = l.slice(0, REMIND_MAX).map(id => `<div class="rmd" role="button" data-id="${esc(id)}"><span>⚠️ 「${esc(nameOf(cache.apps[id]))}」を${idleDays(id)}日開いていません</span><button aria-label="今日は出さない">✕</button></div>`).join('') +
+    (l.length > REMIND_MAX ? `<div class="rmd-more">ほかに ${l.length - REMIND_MAX}件</div>` : '');
+  el.querySelectorAll('.rmd').forEach(r => { r.onclick = e => {
+    if (e.target.closest('button')) { state.remindOff[r.dataset.id] = new Date().toDateString(); saveState(); placeRemind(); }
+    else if (!current && !bookState) openApp(r.dataset.id);
+  }; });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !current && !bookState) placeRemind(); });   // 日をまたいで戻ってきた時
+function remindField(id) {
+  const d = (state.remind[id] || {}).d || 0, l = [...new Set([...REMIND_DAYS, ...(d ? [d] : [])])].sort((x, y) => x - y);
+  return `<label>開いていない時に知らせる</label><select id="eaRemind" onchange="document.getElementById('eaDays').style.display = this.value === 'own' ? '' : 'none'">
+      <option value="0">なし</option>${l.map(n => `<option value="${n}"${n === d ? ' selected' : ''}>${n}日開いていない時</option>`).join('')}<option value="own">日数を自分で入力</option></select>
+    <input type="text" id="eaDays" inputmode="numeric" maxlength="3" placeholder="日数（1〜365）" style="display:none">`;
+}
+function saveRemind(id) {   // 日数が正しくなければ false（画面は閉じない）
+  const el = document.getElementById('eaRemind'); if (!el) return true;
+  const own = el.value === 'own', d = Number(own ? document.getElementById('eaDays').value.normalize('NFKC').trim() : el.value), old = state.remind[id];
+  if (own && !(Number.isInteger(d) && d >= 1 && d <= 365)) { alert('日数は、1〜365の数字で入力してください。'); return false; }
+  if (!d) { delete state.remind[id]; delete state.remindOff[id]; }
+  else if (!old || old.d !== d) { state.remind[id] = { d, at: old ? old.at : Date.now() }; delete state.remindOff[id]; }
+  return true;
+}
 function saveAppInfo() {
   const id = infoId;
+  if (!saveRemind(id)) return;
   const n = document.getElementById('eaName').value.trim();
   if (n) state.names[id] = n; else delete state.names[id];
   const m = document.getElementById('eaMemo').value.trim();
